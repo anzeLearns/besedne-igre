@@ -1,415 +1,241 @@
 import { advanceState, clearEffects, guessLetter, prepareGame, useHint } from "./game/na-crko-engine.js";
-import { bindKeyboardHandlers } from "./game/na-crko-keyboard.js";
-import { renderApp, updateAppInPlace } from "./game/na-crko-render.js";
-import { ALPHABET, createGameState } from "./game/na-crko-state.js";
+import { ALPHABET, createGameState, normalizeInput } from "./game/na-crko-state.js";
 import { loadIntroSeen, resetProfile, saveIntroSeen } from "./game/na-crko-storage.js";
-import { getIntroFocusableElements } from "./ui/intro-overlay.js";
-
-const root = document.querySelector("#app");
-const state = createGameState(resetProfile());
-
-let introSeen = loadIntroSeen();
-let introOpen = !introSeen;
-let clearEffectsTimer = 0;
-let categoryTransitionTimer = 0;
-let categoryTransition = null;
-let autoAdvanceTimer = 0;
-let autoAdvanceTicker = 0;
-let autoAdvance = null;
+import { isNative, setupNative } from "./native.js";
+import { StillStage } from "./ui/fallback.js";
+import { View } from "./ui/view.js";
 
 const AUTO_ADVANCE_DELAYS = {
   "word-solved": 2300,
-  "word-failed": 2800,
-  "letter-complete": 3200
+  "word-failed": 2800
 };
+const CATEGORY_CHANGE_LOCK = 510;
+const GAME_OVER_DELAY = 2600;
 
-function shouldSkipAnimatedCategoryTransition() {
-  if (typeof navigator === "undefined") {
-    return false;
-  }
+const root = document.querySelector("#app");
+const canvas = document.querySelector("#scene");
+const state = createGameState(resetProfile());
+const view = new View(root);
 
-  const userAgent = navigator.userAgent || "";
-  const isAppleMobile = /iPhone|iPad|iPod/.test(userAgent);
-  const isWebKit = /WebKit/.test(userAgent) && !/CriOS|FxiOS|EdgiOS/.test(userAgent);
-  return isAppleMobile && isWebKit;
+let introSeen = loadIntroSeen();
+let introOpen = !introSeen;
+let gameOverShown = false;
+let locked = false;
+let autoAdvance = null;
+let effectsTimer = 0;
+let lockTimer = 0;
+let gameOverTimer = 0;
+let advanceTimer = 0;
+let advanceTicker = 0;
+let stage;
+
+// ---------------------------------------------------------------- rendering
+function overlayKind() {
+  if (introOpen) return "rules";
+  return gameOverShown ? "game-over" : "";
 }
 
 function render() {
-  renderApp(root, state, ALPHABET, {
-    isIntroOpen: introOpen,
-    isFirstVisit: !introSeen,
-    categoryTransition,
-    autoAdvance
-  });
-
-  document.body.classList.toggle("has-modal-open", introOpen || state.round.status === "game-over");
-
-  if (introOpen) {
-    const overlay = root.querySelector("[data-intro-overlay]");
-    const primaryAction = overlay?.querySelector("[data-intro-primary]");
-    const focusable = getIntroFocusableElements(overlay);
-    (primaryAction || focusable[0])?.focus();
-  }
+  view.update(state);
+  view.setCountdown(autoAdvance);
+  view.showOverlay(overlayKind(), state, !introSeen);
 }
 
-function updateInPlace() {
-  updateAppInPlace(root, state, {
-    autoAdvance
-  });
-  document.body.classList.toggle("has-modal-open", introOpen || state.round.status === "game-over");
+function syncStage() {
+  stage.setProgress(state.round.wrongGuessCount, state.round.maxWrongGuesses);
 }
 
-function getRenderSnapshot() {
-  return {
-    introOpen,
-    currentLetter: state.run.currentLetter,
-    categoryId: state.round.categoryId,
-    currentCategoryIndex: state.run.currentCategoryIndex,
-    selectedCategoryIds: state.run.selectedCategoryIds.join("|"),
-    maxWrongGuesses: state.round.maxWrongGuesses,
-    status: state.round.status
-  };
-}
-
-function canUpdateInPlace(previousSnapshot) {
-  return (
-    !introOpen &&
-    !previousSnapshot.introOpen &&
-    !categoryTransition &&
-    previousSnapshot.status !== "game-over" &&
-    state.round.status !== "game-over" &&
-    previousSnapshot.currentLetter === state.run.currentLetter &&
-    previousSnapshot.categoryId === state.round.categoryId &&
-    previousSnapshot.currentCategoryIndex === state.run.currentCategoryIndex &&
-    previousSnapshot.selectedCategoryIds === state.run.selectedCategoryIds.join("|") &&
-    previousSnapshot.maxWrongGuesses === state.round.maxWrongGuesses
-  );
-}
-
-function renderWithEffectsReset() {
-  const previousSnapshot = getRenderSnapshot();
-  window.clearTimeout(clearEffectsTimer);
-  if (canUpdateInPlace(previousSnapshot)) {
-    updateInPlace();
-  } else {
-    render();
-  }
-
-  const hasEffects = Object.values(state.effects).some(Boolean);
-  if (!hasEffects) {
-    return;
-  }
-
-  const effectsDelay = state.effects.hintRevealedLetter || state.effects.hintUnavailable ? 1400 : 420;
-  clearEffectsTimer = window.setTimeout(() => {
-    clearEffects(state);
-    if (canUpdateInPlace(previousSnapshot)) {
-      updateInPlace();
-    } else {
-      render();
-    }
-  }, effectsDelay);
-}
-
-function clearCategoryTransition() {
-  window.clearTimeout(categoryTransitionTimer);
-  categoryTransition = null;
-}
-
-function clearAutoAdvance(shouldRender = false) {
-  window.clearTimeout(autoAdvanceTimer);
-  window.clearInterval(autoAdvanceTicker);
-  autoAdvanceTimer = 0;
-  autoAdvanceTicker = 0;
-
-  if (!autoAdvance) {
-    return;
-  }
-
-  autoAdvance = null;
-
-  if (shouldRender) {
-    render();
-  }
-}
-
-function isCategoryAdvanceTransition() {
-  if (state.round.status !== "word-solved" && state.round.status !== "word-failed") {
-    return false;
-  }
-
-  return state.run.currentCategoryIndex < state.run.selectedCategoryIds.length - 1;
-}
-
-function isLetterCompleteTransition() {
-  if (state.round.status !== "word-solved" && state.round.status !== "word-failed") {
-    return false;
-  }
-
-  return state.run.currentCategoryIndex >= state.run.selectedCategoryIds.length - 1;
-}
-
-function canAutoAdvance() {
-  return (
-    !introOpen &&
-    !categoryTransition &&
-    (isCategoryAdvanceTransition() || isLetterCompleteTransition()) &&
-    Boolean(AUTO_ADVANCE_DELAYS[state.round.status])
-  );
-}
-
-function getAutoAdvanceStatus() {
-  return isLetterCompleteTransition() ? "letter-complete" : "next-category";
-}
-
-function getAutoAdvanceCountdownText() {
-  if (!autoAdvance?.active) {
-    return "";
-  }
-
-  const remaining = Math.max(0, autoAdvance.endsAt - Date.now());
-  const seconds = Math.max(0, Math.ceil(remaining / 1000));
-  return `Čez ${seconds}s`;
-}
-
-function updateAutoAdvanceCountdown() {
-  const countdownText = getAutoAdvanceCountdownText();
-  const countdownElements = root.querySelectorAll("[data-auto-advance-countdown]");
-
-  countdownElements.forEach((element) => {
-    if (element.textContent !== countdownText) {
-      element.textContent = countdownText;
-    }
-  });
-}
-
-function performAdvance() {
-  const previousSnapshot = getRenderSnapshot();
-  window.clearTimeout(clearEffectsTimer);
-
-  if (isCategoryAdvanceTransition()) {
-    runCategoryAdvanceTransition();
-    return;
-  }
-
-  clearCategoryTransition();
-  advanceState(state);
-  if (canUpdateInPlace(previousSnapshot)) {
-    updateInPlace();
-    window.clearTimeout(clearEffectsTimer);
-    const hasEffects = Object.values(state.effects).some(Boolean);
-    if (hasEffects) {
-      const effectsDelay = state.effects.hintRevealedLetter || state.effects.hintUnavailable ? 1400 : 420;
-      clearEffectsTimer = window.setTimeout(() => {
-        clearEffects(state);
-        if (canUpdateInPlace(previousSnapshot)) {
-          updateInPlace();
-        } else {
-          render();
-        }
-      }, effectsDelay);
-    }
-  } else {
-    renderWithEffectsReset();
-  }
-}
-
-function syncAutoAdvance() {
-  if (!canAutoAdvance()) {
-    clearAutoAdvance();
-    return;
-  }
-
-  const delay = AUTO_ADVANCE_DELAYS[state.round.status];
-  const now = Date.now();
-  const nextAutoAdvance = {
-    active: true,
-    status: getAutoAdvanceStatus(),
-    delay,
-    startedAt: now,
-    endsAt: now + delay
-  };
-
-  if (
-    autoAdvance?.status !== nextAutoAdvance.status ||
-    autoAdvance?.endsAt !== nextAutoAdvance.endsAt
-  ) {
-    autoAdvance = nextAutoAdvance;
-    updateAutoAdvanceCountdown();
-  }
-
-  if (!autoAdvanceTicker) {
-    autoAdvanceTicker = window.setInterval(() => {
-      if (autoAdvance?.active) {
-        updateAutoAdvanceCountdown();
-      }
-    }, 200);
-  }
-
-  if (!autoAdvanceTimer) {
-    autoAdvanceTimer = window.setTimeout(() => {
-      autoAdvanceTimer = 0;
-
-      if (!canAutoAdvance()) {
-        clearAutoAdvance();
-        return;
-      }
-
-      clearAutoAdvance();
-      performAdvance();
-    }, delay);
-  }
-}
-
-function runCategoryAdvanceTransition() {
-  const previousCategoryId = state.round.categoryId;
-  clearAutoAdvance();
-  clearCategoryTransition();
-  window.clearTimeout(clearEffectsTimer);
-
-  if (shouldSkipAnimatedCategoryTransition()) {
-    advanceState(state);
-    renderWithEffectsReset();
-    return;
-  }
-
-  categoryTransition = {
-    phase: "out",
-    previousCategoryId
-  };
+function renderWithEffects() {
+  window.clearTimeout(effectsTimer);
   render();
-
-  categoryTransitionTimer = window.setTimeout(() => {
-    advanceState(state);
-    categoryTransition = {
-      phase: "in",
-      previousCategoryId
-    };
-    renderWithEffectsReset();
-
-    categoryTransitionTimer = window.setTimeout(() => {
-      categoryTransition = null;
-      render();
-    }, 360);
-  }, 150);
+  if (!Object.values(state.effects).some(Boolean)) return;
+  const long = state.effects.hintRevealedLetter || state.effects.hintUnavailable || state.effects.wrongLetter;
+  effectsTimer = window.setTimeout(() => {
+    clearEffects(state);
+    render();
+  }, long ? 1400 : 700);
 }
 
-function handleGuess(letter) {
-  if (introOpen || categoryTransition) {
+function layout() {
+  view.fitWord();
+  stage.resize(window.innerWidth, window.innerHeight, view.stageRect());
+}
+
+// ---------------------------------------------------------------- auto advance
+function stopAutoAdvance() {
+  window.clearTimeout(advanceTimer);
+  window.clearInterval(advanceTicker);
+  autoAdvance = null;
+  view.setCountdown(null);
+}
+
+function startAutoAdvance() {
+  stopAutoAdvance();
+  const delay = AUTO_ADVANCE_DELAYS[state.round.status];
+  if (!delay || introOpen || locked) return;
+  const startedAt = Date.now();
+  autoAdvance = { delay, startedAt, endsAt: startedAt + delay };
+  view.setCountdown(autoAdvance);
+  advanceTicker = window.setInterval(() => view.setCountdown(autoAdvance), 200);
+  advanceTimer = window.setTimeout(advance, delay);
+}
+
+// ---------------------------------------------------------------- moves
+function advance() {
+  stopAutoAdvance();
+  if (state.round.status === "playing" || state.round.status === "game-over") return;
+
+  const category = state.round.categoryId;
+  advanceState(state);
+
+  if (state.round.status === "letter-complete") {
+    stage.react("complete");
+    renderWithEffects();
     return;
   }
 
-  clearAutoAdvance();
+  if (state.round.categoryId !== category) {
+    locked = true;
+    window.clearTimeout(lockTimer);
+    lockTimer = window.setTimeout(() => (locked = false), CATEGORY_CHANGE_LOCK);
+  }
+  enterRound();
+}
+
+function enterRound() {
+  stage.setWorld(state.round.categoryId, state.round.answer).catch(() => {});
+  syncStage();
+  renderWithEffects();
+  stage.preload([...new Set(state.run.selectedCategoryIds)]);
+}
+
+function afterMove() {
+  const { status } = state.round;
+  const { correctLetter, wrongLetter, hintRevealedLetter } = state.effects;
+  syncStage();
+  if (status === "word-solved") stage.react("solved");
+  else if (wrongLetter) stage.react("wrong");
+  else if (correctLetter || hintRevealedLetter) stage.react("correct");
+
+  renderWithEffects();
+  startAutoAdvance();
+
+  if (status === "game-over") {
+    window.clearTimeout(gameOverTimer);
+    gameOverTimer = window.setTimeout(() => {
+      gameOverShown = true;
+      render();
+    }, GAME_OVER_DELAY);
+  }
+}
+
+function guess(letter) {
+  if (introOpen || locked || state.round.status !== "playing") return;
   guessLetter(state, letter);
-  renderWithEffectsReset();
-  syncAutoAdvance();
+  afterMove();
 }
 
-function trapIntroFocus(event) {
-  if (!introOpen) {
-    return false;
-  }
-
-  if (event.key === "Escape") {
-    event.preventDefault();
-    if (!introSeen) {
-      return true;
-    }
-
-    introOpen = false;
-    render();
-    return true;
-  }
-
-  if (event.key !== "Tab") {
-    return false;
-  }
-
-  const focusable = getIntroFocusableElements(root.querySelector("[data-intro-overlay]"));
-  if (focusable.length === 0) {
-    event.preventDefault();
-    return true;
-  }
-
-  const currentIndex = focusable.indexOf(document.activeElement);
-  const nextIndex = event.shiftKey
-    ? (currentIndex <= 0 ? focusable.length : currentIndex) - 1
-    : (currentIndex + 1) % focusable.length;
-
-  event.preventDefault();
-  focusable[nextIndex]?.focus();
-  return true;
-}
-
-function handleAction(actionOrEvent) {
-  if (typeof actionOrEvent !== "string") {
-    return trapIntroFocus(actionOrEvent);
-  }
-
-  if (actionOrEvent === "open-intro") {
-    clearAutoAdvance();
+const ACTIONS = {
+  "open-intro"() {
+    stopAutoAdvance();
     introOpen = true;
     render();
-    return;
-  }
-
-  if (actionOrEvent === "dismiss-intro") {
-    clearAutoAdvance();
+  },
+  "dismiss-intro"() {
     introOpen = false;
     render();
-    return;
-  }
-
-  if (actionOrEvent === "accept-intro") {
-    clearAutoAdvance();
+    startAutoAdvance();
+  },
+  "accept-intro"() {
     introSeen = true;
     introOpen = false;
     saveIntroSeen(true);
     render();
-    return;
-  }
-
-  if (introOpen) {
-    return;
-  }
-
-  if (actionOrEvent === "restart") {
-    clearAutoAdvance();
-    clearCategoryTransition();
+    startAutoAdvance();
+  },
+  restart() {
+    window.clearTimeout(gameOverTimer);
+    gameOverShown = false;
     prepareGame(state, ALPHABET);
-    render();
-    return;
-  }
-
-  if (actionOrEvent === "hint") {
-    clearAutoAdvance();
-    if (categoryTransition) {
-      return;
-    }
-
+    enterRound();
+  },
+  hint() {
+    if (introOpen || locked) return;
     useHint(state);
-    renderWithEffectsReset();
-    syncAutoAdvance();
+    afterMove();
+  },
+  advance() {
+    if (!introOpen && !locked) advance();
+  }
+};
+
+// ---------------------------------------------------------------- input
+root.addEventListener("click", (event) => {
+  const key = event.target.closest("[data-key]")?.dataset.key;
+  if (key) return guess(key);
+  const action = event.target.closest("[data-action]")?.dataset.action;
+  if (action) return ACTIONS[action]();
+  if (event.target.closest("[data-stage]")) stage.tap(event.clientX, event.clientY);
+});
+
+window.addEventListener("keydown", (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (introOpen) {
+    if (event.key === "Escape" && introSeen) ACTIONS["dismiss-intro"]();
     return;
   }
+  const letter = normalizeInput(event.key);
+  if (!ALPHABET.includes(letter)) return;
+  event.preventDefault();
+  guess(letter);
+});
 
-  if (actionOrEvent === "advance") {
-    clearAutoAdvance();
+// ---------------------------------------------------------------- start
+function createStage() {
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const lite = window.matchMedia("(pointer: coarse)").matches || (navigator.deviceMemory || 8) <= 4;
+  // Loaded on demand so that the game still works where WebGL does not.
+  return import("./scene/stage.js")
+    .then(({ Stage }) => new Stage(canvas, { lite, calm }))
+    .catch((error) => {
+      console.warn("3D ni na voljo, uporabljam slike.", error);
+      return new StillStage(canvas);
+    });
+}
 
-    if (categoryTransition) {
-      return;
+async function start() {
+  prepareGame(state, ALPHABET);
+  view.update(state);
+
+  const native = await setupNative({
+    onBack() {
+      if (!introOpen) return false;
+      ACTIONS["dismiss-intro"]();
+      return true;
     }
+  });
+  stage = await createStage();
+  layout();
+  syncStage();
 
-    performAdvance();
+  const patience = new Promise((resolve) => window.setTimeout(resolve, 12000));
+  const assets = Promise.allSettled([stage.load(), stage.setWorld(state.round.categoryId, state.round.answer), document.fonts?.ready]);
+  await Promise.race([assets, patience]);
+  layout();
+  stage.run(true);
+
+  new ResizeObserver(layout).observe(view.$("stage"));
+  window.addEventListener("resize", layout);
+
+  render();
+  document.querySelector("#boot").classList.add("done");
+  window.setTimeout(() => document.querySelector("#boot")?.remove(), 700);
+  native.ready();
+  stage.preload(state.run.selectedCategoryIds);
+
+  if (!isNative() && "serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
 }
 
-prepareGame(state, ALPHABET);
-render();
-bindKeyboardHandlers(root, ALPHABET, handleGuess, handleAction);
-
-window.addEventListener("beforeunload", () => {
-  window.clearTimeout(clearEffectsTimer);
-  clearCategoryTransition();
-  clearAutoAdvance();
-});
+start();

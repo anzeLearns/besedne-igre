@@ -1,0 +1,136 @@
+// One world per category: camera window of the pre-rendered plates, light that
+// matches them, ambient particles and the 3D items that can turn up.
+
+export const CAMERA = { distance: 17, height: 2.1 };
+
+// Visible rectangle of each plate on the plane that goes through the stage.
+export const PLATES = {
+  L: { x0: -3.52, x1: 8.21, y0: -1.32, y1: 5.28 },
+  P: { x0: -2.8125, x1: 2.8125, y0: -4.5, y1: 5.5 }
+};
+
+// `answers` lists words that the item would give away; the item is then skipped.
+export const WORLDS = {
+  hrana: {
+    sun: { az: -38, el: 42, color: "#fff0cf", power: 3.0 },
+    env: { top: "#7cc8f2", horizon: "#e6f5f6", ground: "#9fcf7a", power: 0.75 },
+    rim: { color: "#ffd9ea", power: 1.4 },
+    exposure: 1.0,
+    tufts: true,
+    particles: { colors: ["#ff7ab0", "#ffd23f", "#ffffff", "#7ad8ff"], count: 46, size: 0.055, fall: 0.22, sway: 0.5, glow: 0 },
+    items: {
+      burger: [],
+      pizza: ["PICA", "SALAMA"],
+      apple: ["JABOLKO"],
+      icecream: ["SLADOLED", "VANILIJA"],
+      cheese: ["SIR", "GORGONZOLA"],
+      carrot: ["KORENJE"],
+      donut: [],
+      melon: []
+    }
+  },
+  zival: {
+    sun: { az: -30, el: 44, color: "#a9d4ff", power: 2.1 },
+    env: { top: "#0d3a52", horizon: "#2b8f95", ground: "#0f3b3a", power: 0.85 },
+    rim: { color: "#5dffd8", power: 3.2 },
+    exposure: 1.02,
+    tufts: true,
+    particles: { colors: ["#fff59a", "#b4ffda", "#8affea"], count: 70, size: 0.075, fall: -0.05, sway: 1.1, glow: 1 },
+    items: {
+      bee: ["ČEBELA", "ČMRLJ"],
+      owl: ["SOVA", "UHARICA"],
+      frog: ["ŽABA"],
+      snail: ["POLŽ"],
+      fish: ["RIBA"],
+      penguin: ["PINGVIN"],
+      bear: ["MEDVED"],
+      ladybird: []
+    }
+  },
+  predmet: {
+    sun: { az: 62, el: 38, color: "#ffe0b0", power: 2.7 },
+    env: { top: "#e8d3b0", horizon: "#ffe9c8", ground: "#9a5f34", power: 0.7 },
+    rim: { color: "#ffd08a", power: 2.0 },
+    exposure: 0.98,
+    tufts: false,
+    particles: { colors: ["#fff2c8", "#ffe0a0"], count: 60, size: 0.04, fall: -0.03, sway: 0.7, glow: 1 },
+    items: {
+      umbrella: ["DEŽNIK"],
+      bulb: ["ŽARNICA", "LUČ"],
+      key: ["KLJUČ"],
+      clock: ["BUDILKA", "URA"],
+      book: ["KNJIGA"],
+      ball: ["ŽOGA"],
+      pencil: ["SVINČNIK", "RADIRKA", "BARVICA", "PISALO"],
+      cup: ["SKODELICA", "LONČEK"]
+    }
+  },
+  drzava: {
+    sun: { az: -58, el: 30, color: "#ffc9a0", power: 2.6 },
+    env: { top: "#8a5fae", horizon: "#ffb08c", ground: "#7d8a55", power: 0.8 },
+    rim: { color: "#ff9a6b", power: 3.0 },
+    exposure: 1.0,
+    tufts: true,
+    particles: { colors: ["#ffd9e6", "#ffb9a0", "#ffffff"], count: 40, size: 0.06, fall: 0.14, sway: 1.2, glow: 0 },
+    items: {
+      globe: [],
+      eiffel: ["FRANCIJA"],
+      pyramid: ["EGIPT"],
+      torii: ["JAPONSKA"],
+      windmill: ["NIZOZEMSKA"],
+      bigben: ["ZDRUŽENO KRALJESTVO"],
+      maple: ["KANADA"],
+      balloon: []
+    }
+  },
+  poklic: {
+    sun: { az: -44, el: 38, color: "#ffeecd", power: 3.0 },
+    env: { top: "#6cc4dc", horizon: "#e6f7f2", ground: "#cfa777", power: 0.72 },
+    rim: { color: "#fff1c9", power: 1.4 },
+    exposure: 1.0,
+    tufts: false,
+    particles: { colors: ["#ffffff", "#ffd23f", "#ff7a5a"], count: 26, size: 0.05, fall: 0.18, sway: 0.9, glow: 0 },
+    items: {
+      chefhat: ["KUHAR", "PEK", "PEKAR", "SLAŠČIČAR"],
+      hardhat: ["ZIDAR", "RUDAR", "INŽENIR"],
+      stetho: ["ZDRAVNIK", "KARDIOLOG", "PEDIATER"],
+      firehat: ["GASILEC"],
+      palette: ["SLIKAR", "PLESKAR", "ILUSTRATOR"],
+      camera: ["FOTOGRAF", "SNEMALEC"],
+      hammer: ["MEHANIK", "AVTOMEHANIK", "MIZAR", "TESAR", "MONTER", "SERVISER"],
+      scissors: ["FRIZER", "BRIVEC", "KROJAČ", "ŠIVILJA"]
+    }
+  },
+  mesto: {
+    sun: { az: -48, el: 34, color: "#ffc3a4", power: 2.0 },
+    env: { top: "#3a4a9c", horizon: "#d98f86", ground: "#4c4766", power: 0.85 },
+    rim: { color: "#ffb45e", power: 3.2 },
+    exposure: 1.04,
+    tufts: false,
+    particles: { colors: ["#ffd98a", "#ffb45e", "#fff0c4"], count: 54, size: 0.07, fall: -0.09, sway: 0.8, glow: 1 },
+    items: {
+      townhouse: [],
+      bled: ["BLED"],
+      castle: [],
+      lamp: [],
+      dragon: ["LJUBLJANA"],
+      bridge: [],
+      tram: []
+    }
+  }
+};
+
+export const CATEGORY_IDS = Object.keys(WORLDS);
+
+export function pickItems(categoryId, answer, count, random = Math.random) {
+  const pool = Object.entries(WORLDS[categoryId].items)
+    .filter(([, answers]) => !answers.includes(answer))
+    .map(([name]) => name);
+
+  for (let i = pool.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+
+  return pool.slice(0, count);
+}

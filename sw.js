@@ -1,0 +1,41 @@
+// Offline support. Big, rarely changing art is served from the cache first;
+// everything else comes from the network with the cache as a fallback.
+const CACHE = "vislice-v1";
+const SHELL = [
+  "./", "./index.html", "./styles.css", "./manifest.webmanifest", "./vendor/three.js",
+  "./src/main.js", "./src/native.js",
+  "./src/data/na-crko-data.js", "./src/game/na-crko-engine.js", "./src/game/na-crko-state.js", "./src/game/na-crko-storage.js",
+  "./src/scene/stage.js", "./src/scene/backdrop.js", "./src/scene/effects.js", "./src/scene/hangman.js", "./src/scene/tween.js", "./src/scene/worlds.js",
+  "./src/ui/view.js", "./src/ui/rules.js", "./src/ui/fallback.js"
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
+});
+
+async function store(request, response) {
+  if (response.ok) (await caches.open(CACHE)).put(request, response.clone());
+  return response;
+}
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== location.origin) return;
+
+  if (url.pathname.includes("/assets/") || url.pathname.includes("/vendor/")) {
+    event.respondWith(caches.match(request).then((hit) => hit || fetch(request).then((r) => store(request, r))));
+    return;
+  }
+  event.respondWith(
+    fetch(request).then((r) => store(request, r)).catch(() => caches.match(request, { ignoreSearch: true }).then((hit) => hit || caches.match("./index.html")))
+  );
+});
