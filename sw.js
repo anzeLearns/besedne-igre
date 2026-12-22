@@ -21,8 +21,11 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-async function store(request, response) {
-  if (response.ok) (await caches.open(CACHE)).put(request, response.clone());
+function store(request, response) {
+  if (response.status === 200) {
+    const copy = response.clone();
+    caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
+  }
   return response;
 }
 

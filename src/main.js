@@ -1,3 +1,4 @@
+import { naCrkoCategories } from "./data/na-crko-data.js";
 import { advanceState, clearEffects, guessLetter, prepareGame, useHint } from "./game/na-crko-engine.js";
 import { ALPHABET, createGameState, normalizeInput } from "./game/na-crko-state.js";
 import { loadIntroSeen, resetProfile, saveIntroSeen } from "./game/na-crko-storage.js";
@@ -203,6 +204,23 @@ function createStage() {
     });
 }
 
+// The first visit loads its files before the service worker is in charge, so ask
+// for them again, together with the worlds that have not been shown yet.
+async function keepForOffline() {
+  const { serviceWorker, connection } = navigator;
+  const controlled = serviceWorker.controller || new Promise((resolve) => serviceWorker.addEventListener("controllerchange", resolve, { once: true }));
+  await serviceWorker.register("./sw.js");
+  if (connection?.saveData) return;
+  await controlled;
+  const urls = new Set(performance.getEntriesByType("resource").map((entry) => entry.name).filter((url) => url.startsWith(location.origin)));
+  for (const { id } of naCrkoCategories) {
+    for (const file of [`worlds/${id}-L.webp`, `worlds/${id}-L-depth.webp`, `worlds/${id}-P.webp`, `worlds/${id}-P-depth.webp`, `models/items-${id}.glb`, `icons/cat-${id}.webp`]) {
+      urls.add(new URL(`./assets/${file}`, document.baseURI).href);
+    }
+  }
+  for (const url of urls) await fetch(url);
+}
+
 async function start() {
   prepareGame(state, ALPHABET);
   view.update(state);
@@ -236,7 +254,7 @@ async function start() {
   stage.preload(state.run.selectedCategoryIds);
 
   if (!isNative() && "serviceWorker" in navigator && window.isSecureContext) {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    keepForOffline().catch(() => {});
   }
 }
 

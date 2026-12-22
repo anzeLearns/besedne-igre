@@ -191,13 +191,10 @@ def cobble(x, y, s=1.8):
 def hrana():
     sky("#3fb4ee", "#bfeaf7", "#fff0d8", 1.0, "#7dd3f5")
     sun(3.3, 42, -38, "#fff0cf", 4)
-    # frosting hills with a chocolate river
-    river = lambda x, y: abs(x - (2.2 + 2.6 * math.sin(y * .16 + .5) + .10 * y))
+    # frosting hills
     def h(x, y):
         c = clearing(x, y, 3.8, 9)
         z = c * (.55 * _n(x, y, .16, 1) + .25 + (.075 * max(0, y - 5)) + 1.4 * max(0, _n(x, y, .06, 4)))
-        if y > 4.5:
-            z -= (2.4 * (1 - smooth(1.2, 2.0, river(x, y)))) * min(1, (y - 4.5) / 2)
         return z
     def col(q):
         n = fbm(q, .35, 3, 2)
@@ -206,7 +203,6 @@ def hrana():
         d = np.hypot(q[:, 0] * .8, (q[:, 1] + .6) * .9) + .5 * fbm(q, .8, 2, 6)                           # biscuit clearing
         return mix(c, rgb("#f0c98c"), smooth(4.2, 3.7, d))
     terrain(h, col, rough=.75)
-    choc = grid(lambda u, v: (2.2 + 2.6 * math.sin((4 + 40 * v) * .16 + .5) + .10 * (4 + 40 * v) + (u - .5) * 3.2, 4 + 40 * v, .02 + .075 * max(0, 40 * v - 1) + .02 + .03 * math.sin(v * 90 + u * 5)), 24, 260, color="#5a2a14", rough=.08, coat=1)
     # biscuits forming a path
     bis = []
     for i in range(3):
@@ -249,13 +245,13 @@ def hrana():
     paint(cc, lambda q: mix(np.tile(np.array(rgb("#ffffff")), (len(q), 1)), rgb("#e63950"), smooth(-.1, .1, np.sin((q[:, 2] - q[:, 0] * .8) * 18 + np.arctan2(q[:, 1], q[:, 0] - .0) * 1)))); cc = lib_(cc)
     for x, y, r, s in ((-3.1, 2.6, 0, 1.1), (4.3, 3.6, 180, 1.15), (9.6, 3.4, 0, 1.4), (-6.2, 2.2, 180, 1.2), (1.4, 8.2, 0, 1.2)): inst(cc, (x, y, h(x, y) - .05), r, s)
     st = lib_(join([lathe([(0, .30), (.09, .33), (.21, .27), (.20, .10), (.09, -.08), (0, -.12)], "#e4243a", seg=40, sub=8, rough=.25, coat=.5)] + [ell((.05, .02, .09), (.10 * math.cos(a), .10 * math.sin(a), .33), "#4fa832", n=12, rot=(0, 60, math.degrees(a))) for a in np.linspace(0, TAU, 7)[:-1]]))
-    scatter([st], 16, h, (-6, 12), (-1, 7), (1.0, 1.7), lambda x, y: clearing(x, y, 3.5, 5) > .6 and river(x, y) > 2, -.10, 14)
+    scatter([st], 16, h, (-6, 12), (-1, 7), (1.0, 1.7), lambda x, y: clearing(x, y, 3.5, 5) > .6, -.10, 14)
     gd = lib_(join([ell((.13, .13, .10), (0, 0, .07), "#ff7ab0", n=24, rough=.35, coat=.6)])); gd2 = lib_(ell((.13, .13, .10), (0, 0, .07), "#ffd23f", n=24, rough=.35, coat=.6)); gd3 = lib_(ell((.13, .13, .10), (0, 0, .07), "#63c7f2", n=24, rough=.35, coat=.6))
-    scatter([gd, gd2, gd3], 90, h, (-8, 15), (-9, 12), (.45, 1.0), lambda x, y: clearing(x, y, 3.2, 4.6) > .5 and river(x, y) > 1.9)
+    scatter([gd, gd2, gd3], 90, h, (-8, 15), (-9, 12), (.45, 1.0), lambda x, y: clearing(x, y, 3.2, 4.6) > .5)
     g = [tuft(("#63b544", "#b7ea72")) for _ in range(4)]
-    scatter(g, 1500, h, (-9, 16), (-11, 13), (.6, 1.2), lambda x, y: clearing(x, y, 3.6, 5) > .45 and river(x, y) > 1.8)
+    scatter(g, 1500, h, (-9, 16), (-11, 13), (.6, 1.2), lambda x, y: clearing(x, y, 3.6, 5) > .45)
     fl = [flower(c) for c in ("#ffffff", "#ff8fb5", "#ffd23f")]
-    scatter(fl, 170, h, (-9, 16), (-11, 12), (.9, 1.5), lambda x, y: clearing(x, y, 3.6, 5) > .4 and river(x, y) > 1.9)
+    scatter(fl, 170, h, (-9, 16), (-11, 12), (.9, 1.5), lambda x, y: clearing(x, y, 3.6, 5) > .4)
     cl = [cloud(i, "#ffffff", "#ffd3e4") for i in range(4)]
     for i, (x, y, z, s) in enumerate(((-7, 38, 11.3, 3.2), (3, 44, 12.2, 3.8), (12, 40, 10.8, 3.0), (21, 46, 12.6, 4.2), (-1.5, 30, 9.7, 1.7), (28, 42, 10, 3), (-14, 44, 10, 3))): inst(cl[i % 4], (x, y, z), 0, s)
     return dict(fog=("#cfe9f6", 26, .008, .42), ev=-.12)
