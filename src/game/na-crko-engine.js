@@ -3,6 +3,7 @@ import {
   LETTER_COMPLETE_BONUS,
   MAX_LIVES,
   PERFECT_LETTER_BONUS,
+  STAGE_CONFIGS,
   UNUSED_MISTAKE_POINTS,
   WORD_BASE_POINTS,
   createEmptyEffects,
@@ -10,13 +11,25 @@ import {
   getCategoryPoolForCompletedLetters,
   getMaxAnswerLettersForCompletedLetters,
   getMaxWrongGuessesForCompletedLetters,
-  getAllowedDifficultiesForCompletedLetters,
+  getTargetLevel,
   normalizeInput
 } from "./na-crko-state.js";
 import { saveProfile } from "./na-crko-storage.js";
+import { wordLevel } from "./word-level.js";
+
+const LETTERS_BEFORE_REPEAT = 5;
 
 function randomItem(items) {
   return items[Math.floor(Math.random() * items.length)];
+}
+
+function shuffle(items) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
 }
 
 function getHiddenLetters(state) {
@@ -29,86 +42,65 @@ function getCategoryById(categoryId) {
   return naCrkoCategories.find((category) => category.id === categoryId);
 }
 
-function getAnswersForLetter(category, letter, usedAnswers, allowedDifficulties, completedLettersCount) {
+// Unused words for a letter, each with its distance from the difficulty the
+// player should meet at this point of the run.
+function getOptions(state, categoryId, letter, categoryIndex) {
+  const { completedLettersCount, usedAnswers } = state.run;
   const maxAnswerLetters = getMaxAnswerLettersForCompletedLetters(completedLettersCount);
+  const target = getTargetLevel(completedLettersCount, categoryIndex);
 
-  return category.answers.filter((entry) => {
-    return (
-      entry.word.startsWith(letter) &&
-      entry.word.replaceAll(" ", "").length <= maxAnswerLetters &&
-      allowedDifficulties.includes(entry.difficulty) &&
-      !usedAnswers.has(entry.word)
-    );
-  });
-}
-
-function buildLetterCandidates(state, allowedDifficulties) {
-  const categoryPool = getCategoryPoolForCompletedLetters(state.run.completedLettersCount);
-  const neededCategories = getCategoryCountForCompletedLetters(state.run.completedLettersCount);
-  const poolCategories = categoryPool.map((categoryId) => getCategoryById(categoryId)).filter(Boolean);
-  const candidates = [];
-
-  for (const letter of state.profileAlphabet) {
-    const eligibleCategories = poolCategories.filter((category) => {
-      return getAnswersForLetter(
-        category,
-        letter,
-        state.run.usedAnswers,
-        allowedDifficulties,
-        state.run.completedLettersCount
-      ).length > 0;
+  return getCategoryById(categoryId).answers
+    .filter((entry) => {
+      return (
+        entry.word.startsWith(letter) &&
+        entry.word.replaceAll(" ", "").length <= maxAnswerLetters &&
+        !usedAnswers.has(entry.word)
+      );
+    })
+    .map((entry) => {
+      const above = wordLevel(entry) - target;
+      const tooHard = above > 0 && [1, 2].includes(completedLettersCount) ? 2 : 1; // hard words come later
+      return { word: entry.word, distance: Math.abs(above) * tooHard };
     });
-
-    if (eligibleCategories.length >= neededCategories) {
-      candidates.push({
-        letter,
-        eligibleCategories: eligibleCategories.slice(0, neededCategories)
-      });
-    }
-  }
-
-  return candidates;
 }
 
-function pickPlayableSetup(state, previousLetter = "") {
-  const difficulties = getAllowedDifficultiesForCompletedLetters(state.run.completedLettersCount);
-  const candidates = buildLetterCandidates(state, difficulties);
+// How far from the wanted difficulty a word may be: loose at the start, where
+// there are few short words, so that no two games begin alike.
+const tolerance = (state) => (state.run.completedLettersCount < 3 ? 0.5 : 0.28);
 
-  if (candidates.length > 0) {
-    const filtered = candidates.filter((candidate) => candidate.letter !== previousLetter);
-    return {
-      ...randomItem(filtered.length ? filtered : candidates),
-      difficulties,
-      mode: "normal"
-    };
+const nearest = (options) => Math.min(...options.map((option) => option.distance));
+
+// Letters with a word in every category, and how well those words fit.
+function rateLetters(state, categoryIds) {
+  return state.profileAlphabet
+    .map((letter) => ({
+      letter,
+      distance: categoryIds.reduce((sum, id, i) => sum + nearest(getOptions(state, id, letter, i)), 0) / categoryIds.length
+    }))
+    .filter((candidate) => Number.isFinite(candidate.distance));
+}
+
+function pickLetter(state, categoryIds) {
+  let candidates = rateLetters(state, categoryIds);
+
+  // When fitting words run out, all of them come back rather than easier ones.
+  if (!candidates.length || nearest(candidates) > 0.5) {
+    state.run.usedAnswers = new Set();
+    candidates = rateLetters(state, categoryIds);
   }
+  if (!candidates.length) throw new Error("No playable setup available for Vislice Na črko.");
 
-  state.run.usedAnswers = new Set();
-  const resetCandidates = buildLetterCandidates(state, difficulties);
-
-  if (resetCandidates.length > 0) {
-    const filtered = resetCandidates.filter((candidate) => candidate.letter !== previousLetter);
-    return {
-      ...randomItem(filtered.length ? filtered : resetCandidates),
-      difficulties,
-      mode: "reset"
-    };
-  }
-
-  throw new Error("No playable setup available for Vislice Na črko.");
+  const fresh = candidates.filter((candidate) => !state.run.recentLetters.includes(candidate.letter));
+  const pool = fresh.length ? fresh : candidates;
+  const limit = Math.max(tolerance(state), nearest(pool) + 0.08);
+  return randomItem(pool.filter((candidate) => candidate.distance <= limit)).letter;
 }
 
 function buildNewWordRound(state) {
   const categoryId = state.run.selectedCategoryIds[state.run.currentCategoryIndex];
-  const category = getCategoryById(categoryId);
-  const options = getAnswersForLetter(
-    category,
-    state.run.currentLetter,
-    state.run.usedAnswers,
-    state.run.activeDifficulties,
-    state.run.completedLettersCount
-  );
-  const selectedEntry = randomItem(options);
+  const options = getOptions(state, categoryId, state.run.currentLetter, state.run.currentCategoryIndex);
+  const limit = Math.max(tolerance(state), nearest(options) + 0.08);
+  const selectedEntry = randomItem(options.filter((option) => option.distance <= limit));
   const maxWrongGuesses = getMaxWrongGuessesForCompletedLetters(state.run.completedLettersCount);
   const startingWrongGuessCount = Math.min(state.run.carriedWrongGuessCount, maxWrongGuesses);
 
@@ -129,12 +121,16 @@ function buildNewWordRound(state) {
   state.effects = createEmptyEffects();
 }
 
-function setupNextLetter(state, previousLetter = "") {
+function setupNextLetter(state) {
   state.run.categoryCountForLetter = getCategoryCountForCompletedLetters(state.run.completedLettersCount);
-  const chosen = pickPlayableSetup(state, previousLetter);
-  const selectedCategories = chosen.eligibleCategories.map((category) => category.id);
+  // Words get harder from category to category. Once all six are in play their
+  // order changes, so that the hardest word is not always a place.
+  const { completedLettersCount } = state.run;
+  const pool = getCategoryPoolForCompletedLetters(completedLettersCount);
+  const selectedCategories = completedLettersCount >= STAGE_CONFIGS.length - 1 ? shuffle(pool) : [...pool];
 
-  state.run.currentLetter = chosen.letter;
+  state.run.currentLetter = pickLetter(state, selectedCategories);
+  state.run.recentLetters = [...state.run.recentLetters, state.run.currentLetter].slice(-LETTERS_BEFORE_REPEAT);
   state.run.selectedCategoryIds = selectedCategories;
   state.run.categoryResults = selectedCategories.map(() => "pending");
   state.run.currentCategoryIndex = 0;
@@ -142,8 +138,6 @@ function setupNextLetter(state, previousLetter = "") {
   state.run.failedWordThisLetter = false;
   state.run.hintAvailableForLetter = true;
   state.run.hintUsedForCurrentLetter = false;
-  state.run.difficultyMode = chosen.mode;
-  state.run.activeDifficulties = [...chosen.difficulties];
   buildNewWordRound(state);
 }
 
@@ -190,6 +184,7 @@ export function startNewRun(state) {
   state.run.runPoints = 0;
   state.run.completedLettersCount = 0;
   state.run.usedAnswers = new Set();
+  state.run.recentLetters = [];
   state.run.carriedWrongGuessCount = 0;
   state.run.hintAvailableForLetter = true;
   state.run.hintUsedForCurrentLetter = false;
@@ -320,8 +315,7 @@ export function advanceState(state) {
   }
 
   if (state.round.status === "letter-complete") {
-    const previousLetter = state.run.currentLetter;
-    setupNextLetter(state, previousLetter);
+    setupNextLetter(state);
   }
 }
 

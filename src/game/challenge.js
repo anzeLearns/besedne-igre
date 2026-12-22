@@ -1,4 +1,5 @@
 import { naCrkoCategories } from "../data/na-crko-data.js";
+import { hardness, lettersOf } from "./word-level.js";
 import { UNUSED_MISTAKE_POINTS, WORD_BASE_POINTS, createEmptyEffects, createGameState, normalizeInput } from "./na-crko-state.js";
 
 // The daily challenge: the same twelve hard words for everybody, one attempt a
@@ -6,7 +7,7 @@ import { UNUSED_MISTAKE_POINTS, WORD_BASE_POINTS, createEmptyEffects, createGame
 export const WORDS_PER_DAY = 12;
 export const CHALLENGE_LIVES = 3;
 export const CHALLENGE_MISTAKES = 4;
-const WEEKS = 3; // all 252 words are used once before they are shuffled again
+export const WEEKS = 10; // all 840 words are used once before they are shuffled again
 const STORAGE_KEY = "vislice-izziv-v1";
 
 // ---------------------------------------------------------------- the calendar
@@ -40,28 +41,15 @@ function shuffle(list, random) {
   return copy;
 }
 
-const lettersOf = (word) => new Set(word.replaceAll(" ", ""));
-
-// Hard to guess: rare letters, and few different ones to stumble upon.
-function hardness(word, share) {
-  const hidden = [...lettersOf(word)].filter((letter) => letter !== word[0]);
-  const rarity = hidden.reduce((sum, letter) => sum - Math.log2(share.get(letter)), 0) / hidden.length;
-  return rarity + 5 / hidden.length;
-}
-
 let tiers;
 function wordTiers() {
   if (tiers) return tiers;
-  const all = naCrkoCategories.flatMap((category) => category.answers.map((answer) => answer.word));
-  const share = new Map();
-  for (const word of all) for (const letter of lettersOf(word)) share.set(letter, (share.get(letter) || 0) + 1 / all.length);
-
   const seen = new Set();
   const size = WORDS_PER_DAY * WEEKS;
   const words = naCrkoCategories
     .flatMap((category) => category.answers
       .filter((answer) => answer.difficulty === "hard" && lettersOf(answer.word).size > 1)
-      .map((answer) => ({ word: answer.word, categoryId: category.id, hardness: hardness(answer.word, share) })))
+      .map((answer) => ({ word: answer.word, categoryId: category.id, hardness: hardness(answer.word) })))
     .filter(({ word }) => !seen.has(word) && seen.add(word))
     .sort((a, b) => a.hardness - b.hardness || (a.word < b.word ? -1 : 1))
     .slice(-size * 7);
@@ -94,6 +82,7 @@ function save(state) {
   const { run, round } = state;
   memory = {
     day: run.day,
+    words: state.words,
     index: run.currentCategoryIndex,
     lives: run.lives,
     points: run.runPoints,
@@ -134,10 +123,10 @@ function setWord(state, index) {
   state.effects = createEmptyEffects();
 }
 
-function emptyState(day) {
+function emptyState(day, words = wordsForDay(day)) {
   const state = createGameState({ totalPoints: 0, bestRunPoints: 0, bestCompletedLetters: 0 });
   state.mode = "challenge";
-  state.words = wordsForDay(day);
+  state.words = words;
   Object.assign(state.run, {
     day,
     lives: CHALLENGE_LIVES,
@@ -167,7 +156,9 @@ export function startChallenge(today = dayNumber()) {
 
 export function resumeChallenge() {
   const record = readRecord();
-  const state = emptyState(record.day);
+  // The saved words stay valid when an update of the game brings a new list.
+  // Attempts from before they were saved go on with a new word.
+  const state = emptyState(record.day, record.words);
   setWord(state, record.index);
   Object.assign(state.run, { lives: record.lives, runPoints: record.points, categoryResults: record.results });
   Object.assign(state.round, {
@@ -177,6 +168,13 @@ export function resumeChallenge() {
     status: record.status,
     pointsAwardedLastStep: record.lastPoints
   });
+  if (!record.words) {
+    if (record.status === "game-over") state.unknownWord = true;
+    else {
+      setWord(state, record.index);
+      state.run.categoryResults[record.index] = "pending";
+    }
+  }
   return state;
 }
 

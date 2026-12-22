@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { naCrkoCategories } from "../src/data/na-crko-data.js";
 import {
-  CHALLENGE_LIVES, CHALLENGE_MISTAKES, WORDS_PER_DAY, advanceChallenge, challengeStatus, dayNumber, guessChallenge,
+  CHALLENGE_LIVES, CHALLENGE_MISTAKES, WEEKS, WORDS_PER_DAY, advanceChallenge, challengeStatus, dayNumber, guessChallenge,
   msToNextDay, resumeChallenge, solvedCount, startChallenge, weekday, wordsForDay
 } from "../src/game/challenge.js";
 
@@ -26,9 +26,10 @@ test("every day has its own hard words, the same for everybody", () => {
     assert.deepEqual(words, wordsForDay(day));
     words.forEach(({ word }) => assert.ok(hard.has(word), word));
   }
-  const start = Math.ceil((MONDAY + 3) / 21) * 21 - 3;
-  const threeWeeks = Array.from({ length: 21 }, (_, i) => wordsForDay(start + i).map((w) => w.word)).flat();
-  assert.equal(new Set(threeWeeks).size, 21 * WORDS_PER_DAY);
+  const days = WEEKS * 7;
+  const start = Math.ceil((MONDAY + 3) / days) * days - 3;
+  const cycle = Array.from({ length: days }, (_, i) => wordsForDay(start + i).map((w) => w.word)).flat();
+  assert.equal(new Set(cycle).size, days * WORDS_PER_DAY);
   for (let i = 0; i < 30; i += 1) {
     const both = [...wordsForDay(MONDAY + i), ...wordsForDay(MONDAY + i + 1)].map((w) => w.word);
     assert.equal(new Set(both).size, WORDS_PER_DAY * 2);
@@ -78,4 +79,20 @@ test("solving all words finishes the challenge", () => {
 
 test("the next challenge starts at local midnight", () => {
   assert.equal(msToNextDay(new Date(2026, 11, 22, 23, 30)), 30 * 60000);
+});
+
+test("a new word list does not change an attempt that is under way", () => {
+  const state = startChallenge(MONDAY + 7);
+  miss(state);
+  const saved = JSON.parse(store.get("vislice-izziv-v1"));
+  saved.words[0] = { word: "ZMAJ", categoryId: "zival" };
+  store.set("vislice-izziv-v1", JSON.stringify(saved));
+  assert.equal(resumeChallenge().round.answer, "ZMAJ");
+
+  delete saved.words; // saved by the first version
+  store.set("vislice-izziv-v1", JSON.stringify(saved));
+  const old = resumeChallenge();
+  assert.equal(old.round.status, "playing");
+  assert.equal(old.round.wrongGuessCount, 0);
+  assert.equal(old.run.lives, CHALLENGE_LIVES);
 });

@@ -1,10 +1,10 @@
 // Offline support. Big, rarely changing art is served from the cache first;
 // everything else comes from the network with the cache as a fallback.
-const CACHE = "vislice-v3";
+const CACHE = "vislice-v4";
 const SHELL = [
   "./", "./index.html", "./styles.css", "./manifest.webmanifest", "./vendor/three.js",
   "./src/main.js", "./src/native.js",
-  "./src/data/na-crko-data.js", "./src/game/na-crko-engine.js", "./src/game/na-crko-state.js", "./src/game/na-crko-storage.js", "./src/game/challenge.js",
+  "./src/data/na-crko-data.js", "./src/game/na-crko-engine.js", "./src/game/na-crko-state.js", "./src/game/na-crko-storage.js", "./src/game/challenge.js", "./src/game/word-level.js",
   "./src/scene/stage.js", "./src/scene/backdrop.js", "./src/scene/effects.js", "./src/scene/hangman.js", "./src/scene/tween.js", "./src/scene/worlds.js",
   "./src/ui/view.js", "./src/ui/rules.js", "./src/ui/fallback.js"
 ];

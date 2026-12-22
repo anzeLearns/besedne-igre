@@ -3,8 +3,9 @@ import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { naCrkoCategories } from "../src/data/na-crko-data.js";
 import { advanceState, guessLetter, prepareGame, useHint } from "../src/game/na-crko-engine.js";
-import { ALPHABET, MAX_LIVES, STAGE_CONFIGS, createGameState } from "../src/game/na-crko-state.js";
+import { ALPHABET, LETTER_LEVELS, MAX_LIVES, STAGE_CONFIGS, createGameState, getTargetLevel } from "../src/game/na-crko-state.js";
 import { createDefaultProfile } from "../src/game/na-crko-storage.js";
+import { wordLevel } from "../src/game/word-level.js";
 import { WORLDS, pickItems } from "../src/scene/worlds.js";
 
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
@@ -49,8 +50,8 @@ test("a perfect player moves through the letters as before", () => {
   const state = newGame();
   for (const config of [STAGE_CONFIGS[0], STAGE_CONFIGS[1], STAGE_CONFIGS[2], STAGE_CONFIGS[3], STAGE_CONFIGS[3]]) {
     assert.equal(state.round.maxWrongGuesses, config.maxMistakes);
-    assert.equal(state.run.selectedCategoryIds.length, config.categoriesPerLetter);
-    for (let i = 0; i < config.categoriesPerLetter; i += 1) {
+    assert.equal(state.run.selectedCategoryIds.length, config.categoryPool.length);
+    for (let i = 0; i < config.categoryPool.length; i += 1) {
       assert.ok(state.round.answer.startsWith(state.run.currentLetter));
       solve(state);
       assert.equal(state.round.status, "word-solved");
@@ -76,4 +77,41 @@ test("failed words cost lives until the game is over", () => {
     }
   }
   assert.equal(state.round.status, "game-over");
+});
+
+test("the word list is clean", () => {
+  for (const { id, answers } of naCrkoCategories) {
+    const words = answers.map((a) => a.word);
+    assert.equal(new Set(words).size, words.length, `${id} repeats a word`);
+    for (const word of words) assert.ok(new Set(word.replaceAll(" ", "")).size > 2, word);
+    for (const word of words) assert.ok([...word].every((l) => l === " " || ALPHABET.includes(l)), word);
+  }
+});
+
+test("words get harder through the categories and through the letters", () => {
+  for (let n = 0; n < LETTER_LEVELS.length; n += 1) {
+    const last = STAGE_CONFIGS[Math.min(n, 3)].categoryPool.length - 1;
+    for (let i = 1; i <= last; i += 1) assert.ok(getTargetLevel(n, i) > getTargetLevel(n, i - 1));
+    if (n) assert.ok(getTargetLevel(n, 0) > getTargetLevel(n - 1, 0));
+  }
+
+  const levels = Array.from({ length: 30 }, () => []);
+  const starts = new Set();
+  const byWord = new Map(naCrkoCategories.flatMap((c) => c.answers.map((a) => [c.id + a.word, a])));
+  for (let game = 0; game < 25; game += 1) {
+    const state = newGame();
+    starts.add(state.run.currentLetter);
+    while (state.run.completedLettersCount < levels.length) {
+      const n = state.run.completedLettersCount;
+      levels[n].push(wordLevel(byWord.get(state.round.categoryId + state.round.answer)));
+      solve(state);
+      advanceState(state);
+      if (state.round.status === "letter-complete") advanceState(state);
+    }
+  }
+  const average = levels.map((list) => list.reduce((a, b) => a + b, 0) / list.length);
+  for (let n = 1; n < 8; n += 1) assert.ok(average[n] > average[n - 1], `letter ${n + 1}: ${average[n]} after ${average[n - 1]}`);
+  for (let n = 8; n < levels.length; n += 1) assert.ok(average[n] > 2.3, `letter ${n + 1}: ${average[n]}`);
+  for (const level of levels.slice(8, 20).flat()) assert.ok(level >= 1.5);
+  assert.ok(starts.size >= 5, "games start with different letters");
 });

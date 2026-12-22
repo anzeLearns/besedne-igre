@@ -19,14 +19,14 @@ export const WORLDS = {
     tufts: true,
     particles: { colors: ["#ff7ab0", "#ffd23f", "#ffffff", "#7ad8ff"], count: 46, size: 0.055, fall: 0.22, sway: 0.5, glow: 0 },
     items: {
-      burger: [],
+      burger: ["HAMBURGER"],
       pizza: ["PICA", "SALAMA"],
-      apple: ["JABOLKO"],
+      apple: ["JABOLKO", "JABOLČNI ZAVITEK"],
       icecream: ["SLADOLED", "VANILIJA"],
-      cheese: ["SIR", "GORGONZOLA"],
+      cheese: ["SIR", "GORGONZOLA", "PARMEZAN", "EMENTALEC", "MOCARELA", "TOLMINC"],
       carrot: ["KORENJE"],
-      donut: [],
-      melon: []
+      donut: ["KROF"],
+      melon: ["LUBENICA"]
     }
   },
   zival: {
@@ -38,13 +38,13 @@ export const WORLDS = {
     particles: { colors: ["#fff59a", "#b4ffda", "#8affea"], count: 70, size: 0.075, fall: -0.05, sway: 1.1, glow: 1 },
     items: {
       bee: ["ČEBELA", "ČMRLJ"],
-      owl: ["SOVA", "UHARICA"],
-      frog: ["ŽABA"],
-      snail: ["POLŽ"],
-      fish: ["RIBA"],
-      penguin: ["PINGVIN"],
-      bear: ["MEDVED"],
-      ladybird: []
+      owl: ["SOVA", "UHARICA", "ČUK"],
+      frog: ["ŽABA", "KRASTAČA", "ZELENA REGA", "URH", "HRIBSKI URH"],
+      snail: ["POLŽ", "VRTNI POLŽ"],
+      fish: ["RIBA", "ZLATA RIBICA"],
+      penguin: ["PINGVIN", "CESARSKI PINGVIN"],
+      bear: ["MEDVED", "RJAVI MEDVED", "BELI MEDVED", "GRIZLI"],
+      ladybird: ["PIKAPOLONICA"]
     }
   },
   predmet: {
@@ -56,12 +56,12 @@ export const WORLDS = {
     particles: { colors: ["#fff2c8", "#ffe0a0"], count: 60, size: 0.04, fall: -0.03, sway: 0.7, glow: 1 },
     items: {
       umbrella: ["DEŽNIK"],
-      bulb: ["ŽARNICA", "LUČ"],
-      key: ["KLJUČ"],
-      clock: ["BUDILKA", "URA"],
-      book: ["KNJIGA"],
+      bulb: ["ŽARNICA", "LUČ", "HALOGENKA"],
+      key: ["KLJUČ", "KLJUČAVNICA"],
+      clock: ["BUDILKA", "URA", "ŽEPNA URA", "SONČNA URA"],
+      book: ["KNJIGA", "UČBENIK", "ENCIKLOPEDIJA"],
       ball: ["ŽOGA"],
-      pencil: ["SVINČNIK", "RADIRKA", "BARVICA", "PISALO"],
+      pencil: ["SVINČNIK", "ŠILČEK", "RADIRKA", "BARVICA", "PISALO"],
       cup: ["SKODELICA", "LONČEK"]
     }
   },
@@ -92,12 +92,12 @@ export const WORLDS = {
     particles: { colors: ["#ffffff", "#ffd23f", "#ff7a5a"], count: 26, size: 0.05, fall: 0.18, sway: 0.9, glow: 0 },
     items: {
       chefhat: ["KUHAR", "PEK", "PEKAR", "SLAŠČIČAR"],
-      hardhat: ["ZIDAR", "RUDAR", "INŽENIR"],
-      stetho: ["ZDRAVNIK", "KARDIOLOG", "PEDIATER"],
-      firehat: ["GASILEC"],
-      palette: ["SLIKAR", "PLESKAR", "ILUSTRATOR"],
-      camera: ["FOTOGRAF", "SNEMALEC"],
-      hammer: ["MEHANIK", "AVTOMEHANIK", "MIZAR", "TESAR", "MONTER", "SERVISER"],
+      hardhat: ["ZIDAR", "RUDAR", "INŽENIR", "GRADBINEC"],
+      stetho: ["ZDRAVNIK", "KARDIOLOG", "PEDIATER", "DRUŽINSKI ZDRAVNIK", "PULMOLOG", "MEDICINSKA SESTRA"],
+      firehat: ["GASILEC", "POKLICNI GASILEC"],
+      palette: ["SLIKAR", "PLESKAR", "ILUSTRATOR", "UMETNIK"],
+      camera: ["FOTOGRAF", "SNEMALEC", "FOTOREPORTER"],
+      hammer: ["MEHANIK", "AVTOMEHANIK", "MIZAR", "TESAR", "MONTER", "SERVISER", "LETALSKI MEHANIK"],
       scissors: ["FRIZER", "BRIVEC", "KROJAČ", "ŠIVILJA"]
     }
   },

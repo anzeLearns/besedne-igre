@@ -26,7 +26,8 @@ export function renderRules(firstVisit) {
             "Dobiš črko in kategorijo. Beseda se začne na prikazano črko.",
             "Ugibaj črke s tipkovnico. Ko uganeš besedo, greš na naslednjo kategorijo.",
             "Ko zaključiš vse kategorije pri isti črki, dobiš novo črko.",
-            "Vsaka nova črka je težja: prva ima 3 kategorije, druga 4, tretja 5, od četrte naprej pa 6."
+            "Vsaka nova črka je težja: prva ima 3 kategorije, druga 4, tretja 5, od četrte naprej pa 6.",
+            "Besede so vse težje: iz kategorije v kategorijo in iz črke v črko."
           ])}
           ${card("cat-zival", "Življenja in napake", [
             "Začneš s 5 življenji. Vsaka beseda ima omejeno število napak.",

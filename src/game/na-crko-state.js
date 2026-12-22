@@ -45,45 +45,29 @@ export const UNUSED_MISTAKE_POINTS = 10;
 export const LETTER_COMPLETE_BONUS = 250;
 export const PERFECT_LETTER_BONUS = 150;
 
+const ALL_CATEGORIES = ["hrana", "zival", "predmet", "drzava", "poklic", "mesto"];
+
 export const STAGE_CONFIGS = [
-  {
-    id: "letter-1",
-    letterNumber: 1,
-    categoriesPerLetter: 3,
-    categoryPool: ["hrana", "zival", "predmet"],
-    allowedDifficulties: ["easy"],
-    maxAnswerLetters: 5,
-    maxMistakes: 6
-  },
-  {
-    id: "letter-2",
-    letterNumber: 2,
-    categoriesPerLetter: 4,
-    categoryPool: ["hrana", "zival", "predmet", "drzava"],
-    allowedDifficulties: ["easy", "medium"],
-    maxMistakes: 6
-  },
-  {
-    id: "letter-3",
-    letterNumber: 3,
-    categoriesPerLetter: 5,
-    categoryPool: ["hrana", "zival", "predmet", "drzava", "poklic"],
-    allowedDifficulties: ["easy", "medium"],
-    maxMistakes: 5
-  },
-  {
-    id: "letter-4-plus",
-    letterNumber: 4,
-    categoriesPerLetter: 6,
-    categoryPool: ["hrana", "zival", "predmet", "drzava", "poklic", "mesto"],
-    allowedDifficulties: ["easy", "medium", "hard"],
-    maxMistakes: 4
-  }
+  { categoryPool: ALL_CATEGORIES.slice(0, 3), maxMistakes: 6, maxAnswerLetters: 5 },
+  { categoryPool: ALL_CATEGORIES.slice(0, 4), maxMistakes: 6 },
+  { categoryPool: ALL_CATEGORIES.slice(0, 5), maxMistakes: 5 },
+  { categoryPool: ALL_CATEGORIES, maxMistakes: 4 }
 ];
 
 export function getStageConfig(completedLettersCount) {
-  const letterNumber = completedLettersCount + 1;
-  return STAGE_CONFIGS[Math.min(letterNumber, STAGE_CONFIGS.length) - 1];
+  return STAGE_CONFIGS[Math.min(completedLettersCount, STAGE_CONFIGS.length - 1)];
+}
+
+// How hard the words of each letter are, from its first category to its last
+// (see word-level.js: 0-1 easy, 1-2 medium, 2-3 hard). It never goes down again.
+export const LETTER_LEVELS = [
+  [0, 0.8], [0.3, 1.2], [0.7, 1.6], [1.1, 2], [1.5, 2.3], [1.8, 2.5], [2, 2.7], [2.2, 2.8], [2.4, 2.9], [2.5, 3]
+];
+
+export function getTargetLevel(completedLettersCount, categoryIndex) {
+  const [from, to] = LETTER_LEVELS[Math.min(completedLettersCount, LETTER_LEVELS.length - 1)];
+  const last = getStageConfig(completedLettersCount).categoryPool.length - 1;
+  return from + ((to - from) * categoryIndex) / last;
 }
 
 export function createGameState(profile) {
@@ -103,8 +87,7 @@ export function createGameState(profile) {
       failedWordThisLetter: false,
       hintAvailableForLetter: true,
       hintUsedForCurrentLetter: false,
-      difficultyMode: "normal",
-      activeDifficulties: ["easy"]
+      recentLetters: []
     },
     round: {
       answer: "",
@@ -140,7 +123,7 @@ export function createEmptyEffects() {
 }
 
 export function getCategoryCountForCompletedLetters(completedLettersCount) {
-  return getStageConfig(completedLettersCount).categoriesPerLetter;
+  return getStageConfig(completedLettersCount).categoryPool.length;
 }
 
 export function getMaxWrongGuessesForCompletedLetters(completedLettersCount) {
@@ -149,10 +132,6 @@ export function getMaxWrongGuessesForCompletedLetters(completedLettersCount) {
 
 export function getMaxAnswerLettersForCompletedLetters(completedLettersCount) {
   return getStageConfig(completedLettersCount).maxAnswerLetters || Number.POSITIVE_INFINITY;
-}
-
-export function getAllowedDifficultiesForCompletedLetters(completedLettersCount) {
-  return getStageConfig(completedLettersCount).allowedDifficulties;
 }
 
 export function getCategoryPoolForCompletedLetters(completedLettersCount) {

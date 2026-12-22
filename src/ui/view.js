@@ -359,7 +359,7 @@ export class View {
   renderChallengeOver(state) {
     const { run, round, words } = state;
     const solved = solvedCount(state);
-    const lead = run.lives > 0 ? "Danes ni več besed. Kavboj je preživel." : `Zadnja beseda je bila <b>${escapeHtml(round.answer)}</b>.`;
+    const lead = run.lives > 0 ? "Danes ni več besed. Kavboj je preživel." : state.unknownWord ? "Jutri te čakajo nove besede." : `Zadnja beseda je bila <b>${escapeHtml(round.answer)}</b>.`;
     return `
       <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="over-title">
         <section class="sheet small">
