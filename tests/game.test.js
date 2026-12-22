@@ -18,9 +18,9 @@ const solve = (state) => [...new Set(state.round.answer.replaceAll(" ", ""))].fo
 const fail = (state) => ALPHABET.filter((letter) => !state.round.answer.includes(letter)).forEach((letter) => guessLetter(state, letter));
 
 test("every category has a world, both backgrounds, items and a badge", () => {
-  assert.deepEqual(naCrkoCategories.map((c) => c.id).sort(), Object.keys(WORLDS).sort());
+  assert.deepEqual([...naCrkoCategories.map((c) => c.id), "izziv"].sort(), Object.keys(WORLDS).sort());
   for (const { id } of naCrkoCategories) {
-    for (const file of [`worlds/${id}-L.webp`, `worlds/${id}-P.webp`, `models/items-${id}.glb`, `icons/cat-${id}.webp`]) {
+    for (const file of [`worlds/${id}-L.webp`, `worlds/${id}-P.webp`, `models/items-${id}.glb`, `models/items-${id}-lite.glb`, `icons/cat-${id}.webp`]) {
       assert.ok(existsSync(`assets/${file}`), file);
     }
   }

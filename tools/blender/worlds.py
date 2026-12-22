@@ -590,7 +590,89 @@ def mesto():
     return dict(fog=("#8f86c4", 40, .007, .42), ev=.35)
 
 
-W_ = dict(hrana=hrana, zival=zival, predmet=predmet, drzava=drzava, poklic=poklic, mesto=mesto)
+def izziv():
+    """Daily challenge: graveyard under a blood moon."""
+    sky("#0b0713", "#8e1d1c", "#a3281c", .62, "#2c0c20")
+    sun(1.0, 34, -38, "#ff8a5c", 4)
+    area((-7, -14, 9), (0, 0, 1), 1500, "#7f86ff", 7); area((9, -10, 7), (4, 2, 1), 520, "#ff5a3c", 6)
+    def h(x, y):
+        c = clearing(x, y, 3.6, 8)
+        return c * (.9 * _n(x, y, .17, 5) + .25 + .045 * max(0, y - 4)) - .10 * (1 - c) * 0
+    def col(q):
+        n = fbm(q, .5, 4, 2); v = np.array([cobble(x, y, 1.15)[0] for x, y in q[:, :2]])
+        c = mix(np.tile(np.array(rgb("#3a2c3c")), (len(q), 1)), rgb("#171019"), np.clip(.5 + n, 0, 1))
+        d = np.hypot(q[:, 0] * .8, (q[:, 1] + .6) * .8) + .7 * fbm(q, .7, 2, 6); st = smooth(4.3, 3.4, d)
+        c = mix(c, mix(rgb("#5b4a55"), rgb("#7a6268"), np.clip(.5 + n, 0, 1)), st)
+        return mix(c, rgb("#ff3a12"), st * smooth(.075, .02, v) * .75)                              # ember light in the cracks
+    t = terrain(h, col, rough=.95)
+    ring_ = lambda r, n, k: [inst(k, (r * math.cos(a) * 1.18, r * math.sin(a) * 1.05 - .4, 0), R.uniform(0, 360), R.uniform(.5, .9)) for a in np.linspace(0, TAU, n + 1)[:-1] if not (-2.4 < a - TAU * .75 < 2.4 and math.sin(a) < -.55)]
+    ring_(4.0, 34, rocks("#5a4a58", "#2a2030", 3)[0])
+    # blood moon and torn clouds
+    m = ell(1, n=140, rough=1, emit=1.0); paint(m, lambda q: mix(mix(np.tile(np.array(rgb("#ff7a45")), (len(q), 1)), rgb("#d8321d"), np.clip(.45 + 1.1 * fbm(q, 1.7, 4, 3), 0, 1)), rgb("#8a1712"), .7 * smooth(.12, .42, fbm(q, 2.6, 4, 8)))); m.data.materials[0] = material(rough=1, emit=.95); place(m, (5.5, 100, 15.5), scale=10.5)
+    cl = [cloud(i + 20, "#5a1f2c", "#150a16", flat=.22) for i in range(4)]
+    for i, (x, y, z, sc) in enumerate(((-9, 84, 13.6, 8), (17, 88, 18.4, 9), (2, 80, 20.4, 7.5), (30, 86, 12.5, 9), (-20, 86, 19, 9), (13, 78, 10.2, 5.5), (41, 90, 20, 10), (-2, 82, 8.8, 5))): inst(cl[i % 4], (x, y, z), 0, sc)
+    # jagged peaks, castle on its crag
+    M = [mountain(i + 3, "#4a2434", "#1a0d1a", "#6b2a30", 13, 12, .75) for i in range(3)]
+    for x, y, sc, k in ((-18, 70, .8, 0), (-7, 76, .62, 1), (19, 74, .78, 2), (32, 70, 1.0, 0), (45, 76, 1.0, 1), (-30, 74, 1.1, 2)): inst(M[k], (x, y, 0), x * 31, (sc, sc, sc * 1.15))
+    cf = lathe([(0, 7.4), (1.5, 7.3), (2.0, 6.0), (2.1, 4.0), (3.0, 1.8), (4.6, -.6), (0, -1)], seg=110, sub=10, rough=.95); displace(cf, 1.3, .7, 5, 6); displace(cf, .3, 2.6, 3, 2); paint(cf, noisy("#3b2536", "#150c17", .9, 1.3)); place(cf, (7.4, 40, -.2), scale=1.1)
+    tw = []
+    def spire(x, y, z, r, hh, rh, lean, lit=3):
+        q = lathe([(r * 1.15, 0), (r * .92, hh * .3), (r * .86, hh * .85), (r * 1.2, hh * .95), (r * 1.2, hh)], seg=30, sub=6, rough=.9); paint(q, noisy("#43304a", "#1d1322", 1.6, 1.1)); k = lathe([(r * 1.42, 0), (r * .6, rh * .4), (r * .22, rh * .72), (0, rh)], "#1c1020", seg=24, sub=6, rough=.7); place(k, (0, 0, hh)); g = [q, k]
+        for i in range(lit): a = -math.pi / 2 + R.uniform(-.8, .8); g.append(box((r * .34, r * .2, r * .75), (r * .92 * math.cos(a), r * .92 * math.sin(a), hh * (.32 + .22 * i)), "#ff9a2e", rot=(0, 0, math.degrees(a) + 90), bev=r * .1, seg=2, emit=5))
+        place(place(join(g), rot=(0, lean, 0)), (x, y, z))
+    for a in ((7.3, 40, 7.2, .72, 4.6, 2.5, -2, 3), (6.0, 39.4, 6.6, .42, 3.3, 1.7, -7, 2), (8.8, 39.5, 6.4, .48, 3.7, 2.0, 6, 2), (8.0, 38.8, 6.2, .34, 2.1, 1.3, 3, 2), (6.7, 38.7, 6.0, .32, 1.8, 1.2, -4, 1), (9.7, 40, 5.6, .30, 2.2, 1.3, 11, 1)): spire(*a)
+    wl = box((3.4, .5, 1.7), (7.4, 39, 6.9), bev=.05, dens=.15); paint(wl, noisy("#3c2a42", "#1a111e", 1.5)); light((4.5, 32, 9.5), 2600, "#8f7dff", 1.5)
+    # dead trees
+    def dead(k):
+        r = random.Random(k); o = []
+        def grow(p, d, L, w, n):
+            q = [np.array(p)]; v = np.array(d, float)
+            for _ in range(4): v = v + np.array([r.gauss(0, .30), r.gauss(0, .22), r.gauss(.05, .16)]); v /= np.linalg.norm(v); q.append(q[-1] + v * L / 4)
+            o.append(tube([tuple(a) for a in q], [w, w * .85, w * .72, w * .6, w * .42 if n else .006], seg=max(6, int(18 * w ** .3)), sub=5))
+            if n:
+                for i in range(3 if n > 1 else 2):
+                    a = r.uniform(0, TAU); s_ = q[2 + i % 3]; grow(tuple(s_), v * .55 + np.array([math.cos(a), math.sin(a) * .7, .25 + r.random() * .4]), L * r.uniform(.55, .74), w * .45, n - 1)
+        grow((0, 0, -.3), (r.uniform(-.15, .15), 0, 1), 3.0, .30, 4)
+        for a in np.linspace(0, TAU, 6)[:-1] + r.random(): o.append(tube([(.1 * math.cos(a), .1 * math.sin(a), .55), (.42 * math.cos(a), .42 * math.sin(a), .14), (.95 * math.cos(a + .2), .95 * math.sin(a + .2), -.12)], [.17, .11, .03], seg=12))
+        t = join(o); paint(t, noisy("#37263a", "#130b16", 2.2, 1.2)); return lib_(t)
+    T = [dead(k) for k in (4, 9, 12)]
+    for x, y, s, k in ((-4.7, 3.2, 1.25, 0), (8.6, 3.6, 1.35, 1), (-3.7, 12, 1.3, 2), (12.2, 11, 1.7, 0), (4.4, 17, 1.2, 1), (-8.5, 9, 1.7, 1), (15, 19, 1.8, 2), (.4, 24, 1.1, 0), (-9, 22, 1.7, 2), (21, 24, 1.9, 1)): inst(T[k], (x, y, h(x, y) - .1), x * 77, s)
+    # gravestones
+    G = []
+    stone = noisy("#8d8296", "#4a4052", 5, 1.1)
+    for k in range(4):
+        if k < 2: q = prism([(-.27, 0), (.27, 0), (.27, .55)] + [(.27 * math.cos(a), .55 + (.27 if k == 0 else .16) * math.sin(a)) for a in np.linspace(.1, math.pi - .1, 16)] + [(-.27, .55)], .13, bev=.025, rough=.95)
+        elif k == 2: q = join([box((.15, .13, .95), (0, 0, .47), bev=.025, dens=.05), box((.58, .13, .15), (0, 0, .66), bev=.025, dens=.05)])
+        else: q = join([box((.5, .42, .16), (0, 0, .08), bev=.02, dens=.05), box((.36, .30, .10), (0, 0, .20), bev=.02, dens=.05), lathe([(.13, .24), (.10, .8), (.06, 1.12), (0, 1.2)], seg=5, sub=6, rough=.95)])
+        modify(q, "TRIANGULATE"); modify(q, "SUBSURF", subdivision_type="SIMPLE", levels=2, render_levels=2); displace(q, .025, 6, 3, k); paint(q, lambda c: mix(stone(c), rgb("#3f5a3a"), .6 * smooth(.25, 0, c[:, 2]))); G.append(lib_(q))
+    for x, y, k, s in ((-3.4, 1.9, 0, 1.15), (-2.5, 3.9, 2, 1.1), (3.0, 4.1, 1, 1.15), (4.3, 3.0, 0, 1.25), (5.5, 3.9, 2, 1.35), (6.9, 2.5, 3, 1.3), (1.0, 5.6, 3, 1.05), (-.9, 6.2, 1, 1.0), (2.2, 7.4, 2, 1.1), (4.6, 7.0, 0, 1.2), (7.9, 6.3, 1, 1.3), (-5.6, 5.2, 3, 1.2), (.2, 9.2, 0, 1.1), (6.5, 10, 3, 1.4), (9.8, 1.2, 0, 1.2), (3.3, 11, 1, 1.2), (-2.4, 9.8, 0, 1.1), (10.6, 7.8, 2, 1.5)): inst(G[k], (x, y, h(x, y) - .06), R.uniform(-22, 22), s, R.uniform(-9, 9), R.uniform(-10, 10))
+    # iron fence behind the graves
+    pk = lib_(join([tube([(0, 0, -.1), (0, 0, 1.15)], .022, "#17121c", seg=8, rough=.4, metal=.6), lathe([(.045, 1.13), (.03, 1.2), (0, 1.36)], "#17121c", seg=8, sub=3, rough=.4, metal=.6)]))
+    fx = lambda t: (-9 + 24 * t, 13.4 + 1.2 * math.sin(t * 5))
+    for i in range(84):
+        x, y = fx(i / 83)
+        if 1.2 < x < 2.8: continue
+        inst(pk, (x, y, h(x, y)), 0, 1.25 if i % 7 else 1.6, R.uniform(-4, 4), R.uniform(-5, 5))
+    for z in (.30, 1.05):
+        for a, b in ((0, .42), (.50, 1)): tube([(*fx(t), h(*fx(t)) + z * 1.25) for t in np.linspace(a, b, 30)], .020, "#17121c", seg=6, sub=2, rough=.4, metal=.6)
+    # pumpkins, candles, skulls
+    pu, ca, sk = item("pumpkin"), item("candle"), item("skull")
+    for x, y, s, r in ((-3.1, .55, .72, 22), (-2.55, .95, .45, 10), (3.55, 1.5, .85, -16), (4.35, 1.15, .52, -24), (6.1, .6, 1.0, -20), (8.2, .1, .75, -26), (-4.7, 1.4, .9, 26), (2.0, 5.2, .7, 0), (7.4, -2.6, .7, -28), (-2.2, 6.6, .8, 10), (-1.95, -5.2, .55, 24), (2.05, -6.2, .62, -20)): inst(pu, (x, y, h(x, y) - .03), r, s); light((x, y - .62 * s, h(x, y) + .28 * s), 13 * s * s, "#ff8a22", .1)
+    for x, y, s in ((-2.85, 1.65, .55), (3.1, 3.4, .6), (4.9, 2.2, .65), (7.0, 1.6, .7), (.7, 5.0, .6), (5.2, -.6, .55), (-2.3, -3.6, .5), (2.4, -4.2, .5)): inst(ca, (x, y, h(x, y) - .02), x * 40, s); light((x, y - .2, h(x, y) + 1.0 * s), 20 * s, "#ffb454", .08)
+    for x, y, s, r in ((2.85, 2.35, .42, -30), (5.6, 1.5, .50, 14), (-3.75, .1, .42, 34), (9.0, -1.4, .5, -20), (1.7, -5.0, .40, 20)): inst(sk, (x, y, h(x, y) - .04), r, s)
+    # ravens and bats
+    rv = lib_(join([ell((.10, .20, .11), (0, 0, .16), "#17131f", rot=(-24, 0, 0), rough=.35), ell((.075, .085, .075), (0, -.16, .30), "#17131f", rough=.35), lathe([(.030, 0), (.016, .06), (0, .11)], "#3a3340", seg=12, sub=3), prism([(-.05, 0), (.05, 0), (.07, .26), (-.07, .26)], .02, "#100d17", bev=.006)] + [ell(.014, (s * .058, -.205, .32), "#ff3b1f", n=10, emit=6) for s in (-1, 1)]))
+    for x, y, z, r, s in ((5.5, 3.85, 1.36, 40, 1.25), (-2.5, 3.85, 1.08, -30, 1.1), (6.9, 2.5, 1.62, -60, 1.2)): inst(rv, (x, y, z + h(x, y) - .14), r, s)
+    bt = item("bat")
+    for x, y, z, s, r in ((1.0, 40, 10.2, 1.5, 20), (3.4, 46, 12.6, 1.2, -20), (-.8, 44, 12.8, 1.1, 0), (11, 42, 13, 1.5, 14), (-4.6, 40, 9.4, 1.2, 30), (15.5, 40, 10.6, 1.3, -24)): inst(bt, (x, y, z), r, s, 0, r * .6)
+    g = [tuft(("#1d1722", "#5a4038"), h=.36) for _ in range(4)]
+    scatter(g, 1500, h, (-9, 17), (-12, 14), (.7, 1.6), lambda x, y: clearing(x, y, 3.0, 4.4) > .5)
+    scatter(rocks("#5d4f60", "#251c2a"), 60, h, (-8, 15), (-10, 11), (.4, 1.7), lambda x, y: clearing(x, y, 3.4, 5) > .6, .05)
+    for i in range(170): x, y = R.uniform(-9, 17), R.uniform(-3, 20); ell(R.uniform(.010, .020), (x, y, R.uniform(.2, 5.2)), R.choice(["#ff7a2a", "#ffb347", "#ff4a1f"]), n=6, emit=9)
+    return dict(fog=("#54254a", 22, .017, .50), skyfog=.12, ev=.62)
+
+
+W_ = dict(izziv=izziv, hrana=hrana, zival=zival, predmet=predmet, drzava=drzava, poklic=poklic, mesto=mesto)
 
 
 def render(name, outd, which, scale, samples):

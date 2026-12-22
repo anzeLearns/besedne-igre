@@ -335,7 +335,7 @@ export class Hangman {
     const calm = this.calm ? 0.35 : 1;
     const wind = Math.sin(now * 0.9) * 0.10 + Math.sin(now * 0.37 + 1) * 0.08;
 
-    for (let left = Math.min(dt, 0.05); left > 0; left -= 1 / 120) {
+    for (let left = dt; left > 0; left -= 1 / 120) {
       const h = Math.min(left, 1 / 120);
       const spring = (value, speed, k, c, force = 0) => speed + (-k * value - c * speed + force) * h;
       s.vz = spring(s.z, s.vz, 8.5 + 60 * Math.max(0, Math.abs(s.z) - 0.2), 1.0, wind * 1.6 * calm);
@@ -391,7 +391,7 @@ export class Hangman {
     for (const [key, limb] of Object.entries(this.limbs)) {
       const [tz, tx] = T[key];
       const k = key === "head" || key === "torso" ? 60 : 70;
-      for (let left = Math.min(dt, 0.05); left > 0; left -= 1 / 120) {
+      for (let left = dt; left > 0; left -= 1 / 120) {
         const h = Math.min(left, 1 / 120);
         limb.vz += ((tz - limb.z) * k - limb.vz * 6.5) * h;
         limb.vx += ((tx - limb.x) * k - limb.vx * 6.5) * h;

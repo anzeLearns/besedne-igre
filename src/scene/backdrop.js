@@ -16,7 +16,7 @@ varying vec2 vUv;
 vec4 world(sampler2D tex, sampler2D dep, vec2 uv) {
   vec2 p = uv;
   float inv = 1.0;
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < STEPS; i++) {
     inv = texture2D(dep, p).r * 4.0;
     p = uv - shift * (1.0 - min(inv, 2.2));
   }
@@ -65,7 +65,7 @@ export function loadPlate(categoryId, orientation) {
 }
 
 export class Backdrop {
-  constructor() {
+  constructor(lite) {
     this.uniforms = {
       tA: { value: null }, dA: { value: null }, tB: { value: null }, dB: { value: null },
       crop: { value: new Vector4(0, 0, 1, 1) },
@@ -74,7 +74,7 @@ export class Backdrop {
       dim: { value: 1 }
     };
     this.mesh = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
-      uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT,
+      uniforms: this.uniforms, defines: { STEPS: lite ? 2 : 4 }, vertexShader: VERTEX, fragmentShader: FRAGMENT,
       depthTest: false, depthWrite: false, toneMapped: false
     }));
     this.mesh.frustumCulled = false;

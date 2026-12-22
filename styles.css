@@ -34,6 +34,9 @@ body[data-world="predmet"] { --ink: #40200d; --accent: #ffb83d; }
 body[data-world="drzava"] { --ink: #3a1450; --accent: #ff9a6b; }
 body[data-world="poklic"] { --ink: #0c3a4a; --accent: #ffc83d; }
 body[data-world="mesto"] { --ink: #17173f; --accent: #ffb75e; }
+body[data-world="izziv"] { --ink: #1b0a16; --accent: #ff5a2a; }
+/* Fading these recalculates every element in every frame: too much for phones. */
+@media (pointer: coarse) { body { transition: none; } }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
@@ -103,6 +106,14 @@ button:disabled { cursor: default; }
   font: 400 21px/1 var(--display); color: var(--ink);
   background: var(--tile-face); box-shadow: 0 3px 0 var(--tile-edge), 0 6px 12px color-mix(in srgb, var(--ink) 40%, transparent);
 }
+.mode-button {
+  position: relative; flex: none; display: inline-flex; align-items: center; gap: 8px; height: 42px; min-width: 42px; padding: 0 4px; border-radius: 99px;
+  font-weight: 900; font-size: 16px; color: #ffe9dc; background: #2a0f1a; box-shadow: 0 3px 0 #0e0409, 0 0 0 2px #ff5a2a; white-space: nowrap;
+}
+.mode-button img { width: 34px; height: 34px; object-fit: contain;  border-radius: 50%; }
+.mode-button span { display: none; padding-right: 12px; }
+.mode-button.fresh::after { content: ""; position: absolute; right: -2px; top: -2px; width: 13px; height: 13px; border-radius: 50%; background: var(--gold); border: 2px solid #2a0f1a; }
+.mode-button:active { transform: translateY(2px); box-shadow: 0 1px 0 #0e0409, 0 0 0 2px #ff5a2a; }
 .round-button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--tile-edge); }
 
 /* ------------------------------------------------------------- category */
@@ -122,6 +133,11 @@ button:disabled { cursor: default; }
 .steps .current { background: var(--tile-face); box-shadow: 0 0 0 3px var(--accent); }
 .steps .solved { background: var(--good); }
 .steps .failed { background: var(--bad); }
+.steps.dots { gap: 5px; align-items: center; padding: 5px 7px; border-radius: 99px; background: rgb(20 6 16 / .72); }
+.steps.dots li { width: 12px; height: 12px; border: 2px solid rgb(255 255 255 / .5); }
+.steps.dots .current { background: var(--gold); border-color: #fff; box-shadow: none; }
+.steps.dots .solved { background: #46d08a; border-color: transparent; }
+.steps.dots .failed { background: var(--bad); border-color: #ffd9cf; }
 .steps b { position: absolute; right: -4px; bottom: -4px; width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; line-height: 1; background: #fff; color: var(--good-edge); }
 .steps .failed b { color: var(--bad-edge); }
 
@@ -229,6 +245,35 @@ button:disabled { cursor: default; }
 .summary dt { font-size: 13px; }
 .summary dd { font: 900 27px/1.15 var(--body); font-variant-numeric: tabular-nums; }
 
+/* ------------------------------------------------------------- daily challenge */
+.preview .word, .preview .category-copy, .preview .category-icon { visibility: hidden; }
+[data-mode="challenge"] .stat.extra, [data-mode="challenge"] .level { display: none !important; }
+[data-mode="challenge"] .sheet { color: #f6e3da; background: #26121f; box-shadow: 0 0 0 2px #ff5a2a, 0 0 60px rgb(255 74 31 / .35), 0 30px 60px #000; }
+[data-mode="challenge"] .sheet-actions { background: #26121f; }
+[data-mode="challenge"] .sheet .primary { background: #e0431b; box-shadow: 0 4px 0 #8f210c; }
+[data-mode="challenge"] .summary { grid-template-columns: 1fr 1fr; }
+[data-mode="challenge"] .summary div { background: #3a1c2c; }
+[data-mode="challenge"] :is(.key, .round-button, .mode-button, .result) { --tile-face: #472539; --tile-edge: #15070f; color: #ffe9dc; }
+[data-mode="challenge"] .mode-button { background: var(--tile-face); box-shadow: 0 3px 0 var(--tile-edge); }
+[data-mode="challenge"] .result[data-tone="good"] .result-title { color: #6fe3a6; }
+[data-mode="challenge"] .result[data-tone="bad"] .result-title { color: #ff8a72; }
+[data-mode="challenge"] .key { border: 1px solid rgb(255 150 110 / .22); }
+[data-mode="challenge"] .key.clue { color: #4a2a00; }
+[data-mode="challenge"] .key.wrong { background: rgb(27 10 22 / .7); color: rgb(255 255 255 / .5); border-color: transparent; }
+[data-mode="challenge"] .overlay { background: rgb(12 3 10 / .55); }
+.sheet-badge { width: clamp(84px, 24vw, 120px); height: auto; filter: drop-shadow(0 0 22px rgb(255 90 42 / .6)); }
+.threat { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
+.outcome { display: grid; grid-template-columns: repeat(6, 24px); justify-content: center; gap: 7px; margin: 14px 0 4px; }
+.threat i { width: 26px; height: 8px; border-radius: 4px; background: #4a2636; }
+.threat i.on { background: #ff5a2a; }
+.outcome li { width: 24px; height: 24px; border-radius: 7px; background: #4a2636; }
+.outcome .solved { background: #46d08a; }
+.outcome .failed { background: var(--bad); }
+.terms { display: grid; gap: 10px; margin: 18px 0; text-align: left; font-weight: 600; line-height: 1.4; }
+.terms b { font-weight: 900; color: #ffb38f; }
+.next { margin-bottom: 14px; font-weight: 700; }
+.next b { color: #ffb38f; font-variant-numeric: tabular-nums; }
+
 /* ------------------------------------------------------------- loading */
 .boot { position: fixed; inset: 0; z-index: 20; display: grid; place-content: center; justify-items: center; gap: 14px; background: #2a1430; transition: opacity .6s ease; }
 .boot.done { opacity: 0; pointer-events: none; }
@@ -247,7 +292,8 @@ button:disabled { cursor: default; }
   .heart { width: 30px; }
   .hud { gap: 20px; }
   .stat.points { margin-left: 0; text-align: left; }
-  .stat.points ~ .round-button { margin-left: auto; }
+  .stat.points ~ .mode-button { margin-left: auto; }
+  .mode-button span { display: inline; }
   .level { display: block; }
   .category-icon { width: 74px; height: 74px; }
   .steps li { width: 42px; height: 42px; }
@@ -298,7 +344,13 @@ button:disabled { cursor: default; }
   .level { display: none; }
   .category-copy p { font-size: 13px; margin-top: 1px; }
   .stat.points { margin-left: 0; text-align: left; }
-  .stat.points ~ .round-button { margin-left: auto; }
+  .stat.points ~ .mode-button { margin-left: auto; }
+  .mode-button { height: 35px; min-width: 35px; padding: 0 3px; }
+  .mode-button img { width: 29px; height: 29px; }
+  .mode-button span { display: none; }
+  .outcome { grid-template-columns: repeat(12, 24px); }
+  .sheet-badge { width: 60px; }
+  .terms { margin: 10px 0; gap: 5px; font-size: 14px; }
   .hint { height: 33px; }
   .key { border-radius: 7px; box-shadow: 0 3px 0 var(--tile-edge); }
   /* the gallows need the whole height, so the counter moves up into the bar */
@@ -334,6 +386,9 @@ button:disabled { cursor: default; }
   .level-bar { height: 16px; }
   .pips i { width: 20px; height: 20px; }
   .round-button { width: 74px; height: 74px; font-size: 38px; }
+  .mode-button { height: 74px; padding: 0 7px; font-size: 30px; }
+  .mode-button img { width: 60px; height: 60px; }
+  .steps.dots li { width: 24px; height: 24px; }
   .category-copy p, .status, .hint, .result-text { font-size: 32px; }
   .hint { height: 72px; padding: 0 28px 0 20px; border-radius: 36px; }
   .hint svg { width: 36px; }
@@ -349,6 +404,8 @@ button:disabled { cursor: default; }
   .game { --gap: 6px; --key-h: 38px; --word-height: 52px; }
   .category-icon { width: 42px; height: 42px; }
 }
+@media (max-width: 720px) and (max-aspect-ratio: 86/100) { .mode-button span { display: none; } }
+@media (max-height: 350px) { .sheet-badge { display: none; } }
 @media (max-width: 359px) {
   .game { --key-gap: 3px; padding-inline: 6px; }
   .heart { width: 21px; }
@@ -357,6 +414,18 @@ button:disabled { cursor: default; }
   .pips { gap: 3px; }
   .steps li { width: 26px; height: 26px; }
   .steps img { width: 19px; height: 19px; }
+}
+@media (max-width: 299px) {
+  .hud { gap: 7px; }
+  .heart { width: 17px; }
+  .round-button { width: 36px; height: 36px; }
+  .mode-button { height: 36px; min-width: 36px; padding: 0 3px; }
+  .mode-button img { width: 30px; height: 30px; }
+  .sheet-head { gap: 8px; }
+  .sheet-head img { width: 64px; }
+  .sheet-head h2 { font-size: 25px; }
+  .steps.dots { gap: 2px; padding: 4px 5px; }
+  .steps.dots li { width: 9px; height: 9px; }
 }
 
 /* ------------------------------------------------------------- motion */

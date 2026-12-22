@@ -1,6 +1,7 @@
 import { getCurrentCategory, getSelectedCategories } from "../game/na-crko-engine.js";
 import { MAX_LIVES, getLevelInfo } from "../game/na-crko-state.js";
-import { renderRules } from "./rules.js";
+import { solvedCount, weekday } from "../game/challenge.js";
+import { renderChallengeIntro, renderRules } from "./rules.js";
 
 const KEYBOARD_ROWS = [
   ["Q", "W", "E", "R", "T", "Z", "U", "I", "O", "P", "Š", "Ž"],
@@ -16,7 +17,7 @@ const TEMPLATE = `
     <header class="hud">
       <p class="brand">Vislice <span>Na črko</span></p>
       <div class="hearts" role="img" data-hearts></div>
-      <dl class="stat points"><dt>Točke</dt><dd data-points>0</dd></dl>
+      <dl class="stat points"><dt data-points-label>Točke</dt><dd data-points>0</dd></dl>
       <div class="level">
         <p><span>Stopnja <b data-level>1</b></span><span data-level-meta></span></p>
         <div class="level-bar"><i data-level-fill></i></div>
@@ -24,6 +25,9 @@ const TEMPLATE = `
       <dl class="stat extra"><dt>Ta igra</dt><dd data-run>0</dd></dl>
       <dl class="stat extra"><dt>Črke</dt><dd data-letters>0</dd></dl>
       <dl class="stat extra"><dt>Rekord</dt><dd data-best>0</dd></dl>
+      <button class="mode-button" type="button" data-action="toggle-mode" data-mode-button>
+        <img alt="" width="34" height="34" data-mode-icon /><span data-mode-label></span>
+      </button>
       <button class="round-button" type="button" data-action="open-intro" aria-label="Odpri pravila igre" title="Pravila">?</button>
     </header>
 
@@ -101,6 +105,9 @@ export class View {
   }
 
   update(state) {
+    const challenge = state.mode === "challenge";
+    document.body.dataset.mode = challenge ? "challenge" : "normal";
+    document.body.classList.toggle("preview", Boolean(state.preview));
     this.updateHud(state);
     this.updateCategory(state);
     this.updateMistakes(state);
@@ -112,15 +119,16 @@ export class View {
 
   updateHud({ run, round, profile, effects }) {
     const hearts = this.$("hearts");
-    if (hearts.childElementCount !== MAX_LIVES) hearts.innerHTML = `<span class="heart">${HEART}</span>`.repeat(MAX_LIVES);
+    const maxLives = run.maxLives || MAX_LIVES;
+    if (hearts.childElementCount !== maxLives) hearts.innerHTML = `<span class="heart">${HEART}</span>`.repeat(maxLives);
     [...hearts.children].forEach((heart, i) => {
       const full = i < run.lives;
       heart.className = `heart${full ? "" : " empty"}${effects.pulseLife && !full && i === run.lives ? " lost" : ""}${effects.pulseLife && full && i === run.lives - 1 && round.status === "letter-complete" ? " gained" : ""}`;
     });
-    hearts.setAttribute("aria-label", `Življenja: ${run.lives} od ${MAX_LIVES}`);
+    hearts.setAttribute("aria-label", `Življenja: ${run.lives} od ${maxLives}`);
 
     // After game over the run is already part of the profile total.
-    const total = profile.totalPoints + (round.status === "game-over" ? 0 : run.runPoints);
+    const total = profile.totalPoints + (round.status === "game-over" && !run.maxLives ? 0 : run.runPoints);
     const level = getLevelInfo(total);
     setText(this.$("points"), total);
     setText(this.$("level"), level.currentLevel);
@@ -134,7 +142,7 @@ export class View {
   updateCategory(state) {
     const category = getCurrentCategory(state);
     const { run, round } = state;
-    document.body.dataset.world = category.id;
+    document.body.dataset.world = state.mode === "challenge" ? "izziv" : category.id;
     setText(this.$("category"), category.label);
     setText(this.$("letter"), run.currentLetter);
     setText(this.$("step"), `${run.currentCategoryIndex + 1}/${run.selectedCategoryIds.length}`);
@@ -148,7 +156,12 @@ export class View {
       box.classList.add("enter");
     }
 
-    const markup = getSelectedCategories(state).map((c, i) => {
+    const challenge = state.mode === "challenge";
+    this.$("steps").classList.toggle("dots", challenge);
+    const markup = challenge ? run.categoryResults.map((result, i) => {
+      const kind = result !== "pending" ? result : i === run.currentCategoryIndex ? "current" : "locked";
+      return `<li class="${kind}"></li>`;
+    }).join("") : getSelectedCategories(state).map((c, i) => {
       const result = run.categoryResults[i];
       const current = i === run.currentCategoryIndex && round.status !== "letter-complete" && result === "pending";
       const kind = result === "solved" ? "solved" : result === "failed" ? "failed" : current ? "current" : "locked";
@@ -256,6 +269,7 @@ export class View {
   updateStatus({ round, run, effects }) {
     const hidden = [...new Set([...round.answer])].some((l) => l !== " " && l !== run.currentLetter && !round.revealedLetters.has(l));
     const hint = this.root.querySelector(".hint");
+    hint.hidden = run.maxLives > 0;
     hint.disabled = round.status !== "playing" || run.hintUsedForCurrentLetter || !run.hintAvailableForLetter || !hidden;
 
     const left = round.maxWrongGuesses - round.wrongGuessCount;
@@ -291,6 +305,20 @@ export class View {
     setText(this.$("result-text"), content[2]);
   }
 
+  // Shows where the button leads, and a mark while today's attempt is unused.
+  setModeButton(challenge, status) {
+    const button = this.$("mode-button");
+    const label = challenge ? "Običajna igra" : "Dnevni izziv";
+    if (button.dataset.label !== label) {
+      button.dataset.label = label;
+      button.setAttribute("aria-label", label);
+      button.title = label;
+      this.$("mode-icon").src = challenge ? "./assets/icons/icon-192.png" : icon("izziv");
+      setText(this.$("mode-label"), label);
+    }
+    button.classList.toggle("fresh", !challenge && status !== "done");
+  }
+
   setCountdown(autoAdvance) {
     const button = this.root.querySelector(".primary[data-action='advance']");
     const seconds = autoAdvance ? Math.max(0, Math.ceil((autoAdvance.endsAt - Date.now()) / 1000)) : null;
@@ -312,8 +340,40 @@ export class View {
     this.overlayKind = kind;
     this.game.inert = Boolean(kind);
     document.body.classList.toggle("has-overlay", Boolean(kind));
-    this.overlay.innerHTML = kind === "rules" ? renderRules(firstVisit) : kind === "game-over" ? this.renderGameOver(state) : "";
+    this.overlay.innerHTML = {
+      rules: () => renderRules(firstVisit),
+      "game-over": () => this.renderGameOver(state),
+      "challenge-intro": () => renderChallengeIntro(weekday(state.run.day), state.preview),
+      "challenge-over": () => this.renderChallengeOver(state)
+    }[kind]?.() || "";
     this.overlay.querySelector("[data-autofocus]")?.focus({ preventScroll: true });
+  }
+
+  setNextChallenge(ms) {
+    const node = this.overlay.querySelector("[data-next-challenge]");
+    if (!node) return;
+    const minutes = Math.max(1, Math.ceil(ms / 60000));
+    setText(node, minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`);
+  }
+
+  renderChallengeOver(state) {
+    const { run, round, words } = state;
+    const solved = solvedCount(state);
+    const lead = run.lives > 0 ? "Danes ni več besed. Kavboj je preživel." : `Zadnja beseda je bila <b>${escapeHtml(round.answer)}</b>.`;
+    return `
+      <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="over-title">
+        <section class="sheet small">
+          <h2 id="over-title">${solved === words.length ? "Izziv premagan" : "Konec izziva"}</h2>
+          <p class="sheet-lead">${lead}</p>
+          <ol class="outcome" aria-label="Rešene besede: ${solved} od ${words.length}">${run.categoryResults.map((r) => `<li class="${r}"></li>`).join("")}</ol>
+          <dl class="summary">
+            <div><dt>Rešene besede</dt><dd>${solved} / ${words.length}</dd></div>
+            <div><dt>Točke</dt><dd>${run.runPoints}</dd></div>
+          </dl>
+          <p class="next">Naslednji izziv čez <b data-next-challenge></b></p>
+          <button class="primary wide" type="button" data-action="toggle-mode" data-autofocus>Običajna igra</button>
+        </section>
+      </div>`;
   }
 
   renderGameOver({ round, profile }) {

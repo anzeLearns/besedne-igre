@@ -117,10 +117,19 @@ export const WORLDS = {
       bridge: [],
       tram: []
     }
+  },
+  // the daily challenge
+  izziv: {
+    sun: { az: -34, el: 40, color: "#ffb08a", power: 2.3 },
+    env: { top: "#241a4a", horizon: "#8a2f2a", ground: "#2a1420", power: 0.8 },
+    rim: { color: "#ff5a2a", power: 4.2 },
+    exposure: 1.04,
+    tufts: false,
+    storm: true,
+    particles: { colors: ["#ff7a2a", "#ffb347", "#ff4a1f"], count: 70, size: 0.06, fall: -0.32, sway: 1.0, glow: 1 },
+    items: { skull: [], pumpkin: [], bat: [], candle: [], hourglass: [], goblet: [] }
   }
 };
-
-export const CATEGORY_IDS = Object.keys(WORLDS);
 
 export function pickItems(categoryId, answer, count, random = Math.random) {
   const pool = Object.entries(WORLDS[categoryId].items)

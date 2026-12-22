@@ -2,7 +2,7 @@
 // node tools/optimize-models.mjs <hangman.glb> <items dir>
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
-import { dedup, meshopt, prune, simplify, weld } from "@gltf-transform/functions";
+import { dedup, joinPrimitives, meshopt, prune, simplify, weld } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import { mkdirSync, statSync } from "node:fs";
 
@@ -14,7 +14,36 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 });
 mkdirSync("assets/models", { recursive: true });
 
-async function run(src, dst, ratio, error) {
+// Phones: collapse the many near-identical materials so that every part of the
+// model is drawn in one or two calls instead of up to eight.
+function fewerMaterials(doc) {
+  const buckets = new Map();
+  const bucket = (material) => {
+    const [, r, m, e, a] = /m_r(\d+)_m(\d+)_e(\d+)_.*_a(\d+)/.exec(material.getName()).map(Number);
+    if (e || a < 100) return material;
+    const key = m > 50 ? "m_r30_m90_e0_c0_s0_a100" : r < 45 ? "m_r32_m0_e0_c0_s0_a100" : "m_r75_m0_e0_c0_s0_a100";
+    if (!buckets.has(key)) {
+      buckets.set(key, doc.createMaterial(key).setRoughnessFactor(Number(key.slice(3, 5)) / 100).setMetallicFactor(m > 50 ? 0.9 : 0));
+    }
+    return buckets.get(key);
+  };
+  for (const mesh of doc.getRoot().listMeshes()) {
+    const groups = new Map();
+    for (const prim of mesh.listPrimitives()) {
+      const material = bucket(prim.getMaterial());
+      prim.setMaterial(material);
+      for (const name of prim.listSemantics()) if (!["POSITION", "NORMAL", "COLOR_0"].includes(name)) prim.setAttribute(name, null);
+      groups.set(material, [...(groups.get(material) || []), prim]);
+    }
+    for (const prims of groups.values()) {
+      if (prims.length < 2) continue;
+      mesh.addPrimitive(joinPrimitives(prims));
+      prims.forEach((prim) => prim.dispose());
+    }
+  }
+}
+
+async function run(src, dst, ratio, error, lite = false) {
   const doc = await io.read(src);
   // Quantisation moves node origins; keep the animation pivots on a wrapper node.
   const scene = doc.getRoot().getDefaultScene() || doc.getRoot().listScenes()[0];
@@ -23,6 +52,7 @@ async function run(src, dst, ratio, error) {
     node.setName(node.getName() + "_mesh").setTranslation([0, 0, 0]);
     scene.removeChild(node).addChild(pivot.addChild(node));
   }
+  if (lite) fewerMaterials(doc);
   await doc.transform(
     dedup(),
     prune(),
@@ -36,7 +66,8 @@ async function run(src, dst, ratio, error) {
 }
 
 await run(hangman, "assets/models/hangman.glb", 0.72, 0.0003);
-await run(hangman, "assets/models/hangman-lite.glb", 0.24, 0.0025);
-for (const cat of ["hrana", "zival", "predmet", "drzava", "poklic", "mesto"]) {
+await run(hangman, "assets/models/hangman-lite.glb", 0.09, 0.012, true);
+for (const cat of ["hrana", "zival", "predmet", "drzava", "poklic", "mesto", "izziv"]) {
   await run(`${items}/items-${cat}.glb`, `assets/models/items-${cat}.glb`, 0.55, 0.0015);
+  await run(`${items}/items-${cat}.glb`, `assets/models/items-${cat}-lite.glb`, 0.1, 0.012, true);
 }

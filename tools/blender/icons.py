@@ -16,7 +16,7 @@ def shot(path, cam, look, fov, res):
     preview(path, cam=cam, look=look, fov=fov, res=res, samples=96, bg="#ffe9d0")
 
 
-for cat, n in dict(hrana="burger", zival="frog", predmet="bulb", drzava="globe", poklic="hardhat", mesto="castle").items():
+for cat, n in dict(hrana="burger", zival="frog", predmet="bulb", drzava="globe", poklic="hardhat", mesto="castle", izziv="skull").items():
     reset()
     o = I.build(cat, n)
     co = coords(o); c = (co.max(0) + co.min(0)) / 2; s = (co.max(0) - co.min(0))[[0, 2]].max()

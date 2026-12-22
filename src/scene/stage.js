@@ -16,6 +16,8 @@ const GROUP_RIGHT = 2.05;
 const ROOM = 4.9; // width of the gallows plus a column of items on each side
 const PAN = 0.22;
 
+const idle = () => new Promise((resolve) => (window.requestIdleCallback ? requestIdleCallback(resolve, { timeout: 400 }) : setTimeout(resolve, 60)));
+
 const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 function sunPosition({ az, el }) {
@@ -33,18 +35,20 @@ export class Stage {
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
-    this.ratio = Math.min(window.devicePixelRatio || 1, 2);
+    // Above 1.5 a phone screen shows no difference, but draws almost twice the pixels.
+    this.ratio = Math.min(window.devicePixelRatio || 1, lite ? 1.5 : 2);
+    this.renderer.shadowMap.autoUpdate = false;
 
     this.scene = new Scene();
     this.camera = new PerspectiveCamera();
     this.camera.matrixAutoUpdate = true;
     this.tweens = new Tweens();
-    this.backdrop = new Backdrop();
+    this.backdrop = new Backdrop(lite);
     this.scene.add(this.backdrop.mesh);
 
     this.sun = new DirectionalLight("#fff", 3);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.setScalar(lite ? 1024 : 2048);
+    this.sun.shadow.mapSize.setScalar(lite ? 768 : 2048);
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.02;
     this.sun.shadow.radius = 5;
@@ -74,7 +78,6 @@ export class Stage {
     this.pan = { x: 0, y: 0, tx: 0, ty: 0 };
     this.now = 0;
     this.last = 0;
-    this.slow = 0;
     this.frame = this.frame.bind(this);
     this.raycaster = new Raycaster();
 
@@ -92,7 +95,29 @@ export class Stage {
     this.hangman = new Hangman(file.scene, { lite: this.lite, tweens: this.tweens, fx: this.fx, calm: this.calm });
     this.group.add(this.hangman.root);
     if (this.world) this.hangman.setTufts(WORLDS[this.world].tufts);
+    this.warmUp();
     if (this.progress) this.setProgress(...this.progress, { instant: true });
+  }
+
+  // Draw every part once behind the loading screen. Otherwise the first drop of
+  // each part would stall while its shader compiles and its mesh is uploaded.
+  warmUp() {
+    const hidden = [];
+    this.scene.traverse((node) => {
+      if (node.visible || node === this.backdrop.mesh) return;
+      node.visible = true;
+      hidden.push(node);
+    });
+    const frustum = [];
+    this.scene.traverse((node) => {
+      if (!node.isMesh || !node.frustumCulled) return;
+      node.frustumCulled = false;
+      frustum.push(node);
+    });
+    this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.render(this.scene, this.camera);
+    hidden.forEach((node) => (node.visible = false));
+    frustum.forEach((node) => (node.frustumCulled = true));
   }
 
   run(on) {
@@ -114,8 +139,13 @@ export class Stage {
     this.orientation = orientation;
     this.size = { width, height };
     this.rect = rect;
-    this.renderer.setPixelRatio(this.ratio);
-    this.renderer.setSize(width, height, false);
+    // Setting the size throws the drawing buffer away, even if nothing changed.
+    const buffer = `${width}x${height}@${this.ratio}`;
+    if (this.buffer !== buffer) {
+      this.buffer = buffer;
+      this.renderer.setPixelRatio(this.ratio);
+      this.renderer.setSize(width, height, false);
+    }
     this.motes.uniforms.px.value = 0;
 
     const plate = PLATES[orientation];
@@ -272,20 +302,31 @@ export class Stage {
     this.setItems(id, answer, first ? 0.2 : FADE * 0.55);
   }
 
+  // Everything a world needs, prepared one piece at a time between frames so
+  // that nothing is left to do during the change itself.
   preload(ids) {
-    ids.forEach((id) => {
-      loadPlate(id, this.orientation || "L").then((plate) => {
-        this.renderer.initTexture(plate.color);
-        this.renderer.initTexture(plate.depth);
-      }).catch(() => {});
-      this.loadItems(id).catch(() => {});
+    this.queue = (this.queue || Promise.resolve()).then(async () => {
+      for (const id of ids) {
+        try {
+          const plate = await loadPlate(id, this.orientation || "L");
+          for (const texture of [plate.color, plate.depth]) {
+            await idle();
+            this.renderer.initTexture(texture);
+          }
+          await idle();
+          this.environment(id);
+          await this.loadItems(id);
+        } catch (error) {
+          // Tried again when the world is shown.
+        }
+      }
     });
   }
 
   // ------------------------------------------------------------ category items
   loadItems(id) {
     if (!this.itemSets.has(id)) {
-      const promise = gltf.loadAsync(`./assets/models/items-${id}.glb`).then(({ scene }) => {
+      const promise = gltf.loadAsync(`./assets/models/items-${id}${this.lite ? "-lite" : ""}.glb`).then(({ scene }) => {
         prepareMaterials(scene, this.lite);
         return Object.fromEntries([...scene.children].map((child) => {
           // Every item fills the same space, whatever its proportions.
@@ -431,20 +472,54 @@ export class Stage {
       item.node.rotation.set(Math.sin(t * 0.8) * 0.08 * k, Math.sin(t * 0.55) * 0.5 * k + item.spin, Math.sin(t * 0.9) * 0.07 * k);
       item.node.scale.setScalar(Math.max(0.0001, item.pop * item.size));
     }
+    this.storm(dt);
     this.fx.update(dt, this.now);
+    // The shadow is a second drawing of the model; phones refresh it every other frame.
+    this.tick = (this.tick || 0) + 1;
+    if (!this.lite || this.tick % 2) this.renderer.shadowMap.needsUpdate = true;
     this.motes.uniforms.time.value = this.calm ? 0 : this.now;
     this.updateCamera();
     this.renderer.render(this.scene, this.camera);
   }
 
-  // Drop the resolution when the device cannot keep up.
-  tune(raw) {
-    if (raw <= 0 || raw > 0.5) return;
-    this.slow = this.slow * 0.97 + (raw > 0.027 ? 1 : 0) * 0.03;
-    if (this.slow > 0.6 && this.ratio > 0.8 && this.now > 3) {
-      this.ratio = Math.max(0.75, this.ratio * 0.8);
-      this.slow = 0;
-      if (this.rect) this.resize(this.size.width, this.size.height, this.rect);
+  // Distant lightning: one soft flash every now and then, none for reduced motion.
+  storm(dt) {
+    this.flash = Math.max(0, (this.flash || 0) - dt * 2.2);
+    if (!this.calm && WORLDS[this.world]?.storm) {
+      this.nextFlash = (this.nextFlash ?? 5) - dt;
+      if (this.nextFlash < 0) {
+        this.nextFlash = 7 + Math.random() * 9;
+        this.flash = 1;
+      }
     }
+    this.backdrop.uniforms.dim.value = 1 + 0.55 * this.flash ** 2;
+  }
+
+  // Lowers the resolution when the device cannot keep up. If that does not help,
+  // the limit is somewhere else (low power mode runs at 30 frames), so it goes back.
+  tune(raw) {
+    if (raw <= 0 || raw > 0.5 || this.now < 2 || this.tuned) return;
+    const t = (this.timing ||= { sum: 0, n: 0 });
+    t.sum += raw;
+    t.n += 1;
+    if (t.n < 45) return;
+    const average = t.sum / t.n;
+    this.timing = null;
+    const apply = (ratio) => {
+      this.ratio = ratio;
+      if (this.rect) this.resize(this.size.width, this.size.height, this.rect);
+    };
+    if (this.before && average > this.before.average * 0.9) {
+      this.tuned = true;
+      apply(this.before.ratio);
+      return;
+    }
+    if (average < 0.022) return;
+    if (this.ratio <= 0.8) {
+      this.tuned = true;
+      return;
+    }
+    this.before = { average, ratio: this.ratio };
+    apply(Math.max(0.75, this.ratio * 0.78));
   }
 }

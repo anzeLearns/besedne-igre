@@ -961,7 +961,89 @@ def tram():
     return place(join(o), rot=(8, 0, 28), scale=.96)
 
 
+# ================================================================= IZZIV (daily challenge)
+def skull():
+    b = remesh(join([ell((.36, .40, .34), (0, .04, .14)), ell((.25, .22, .20), (0, -.16, -.06)), ell((.09, .10, .07), (-.24, -.18, -.02)), ell((.09, .10, .07), (.24, -.18, -.02)), box((.30, .20, .16), (0, -.20, -.22), bev=.05)]), .013, 5)
+    def cut(q):
+        for s in (-1, 1):
+            d = np.linalg.norm((q - (s * .145, -.36, .06)) / (.115, .17, .125), axis=1); q[:, 1] += np.clip(1 - d, 0, 1) ** .5 * .16
+        d = np.linalg.norm((q - (0, -.39, -.085)) / (.05, .12, .07), axis=1); q[:, 1] += np.clip(1 - d, 0, 1) ** .6 * .09
+        return q
+    deform(b, cut); displace(b, .012, 7, 3, 2)
+    def c(q):
+        k = noisy("#efe3c6", "#b9a27c", 5)(q); d = np.zeros(len(q))
+        for x, z, a, e in ((-.145, .06, .10, .11), (.145, .06, .10, .11), (0, -.085, .042, .06)): d = np.maximum(d, smooth(1.12, .82, np.hypot((q[:, 0] - x) / a, (q[:, 2] - z) / e)) * (q[:, 1] < -.05))
+        return mix(k, rgb("#1a0a0c"), d)
+    paint(b, c); o = [b]
+    for s in (-1, 1): o.append(ell((.036, .03, .036), (s * .145, -.265, .055), "#ff5a1f", n=20, emit=5))
+    o += [box((.042, .045, .075), (x, -.315 + abs(x) * .35, z), "#f7efd8", bev=.012, seg=3, rough=.3) for x in np.linspace(-.125, .125, 6) for z in (-.215, -.302)]
+    o.append(box((.29, .16, .07), (0, -.215, -.355), "#d8c7a2", bev=.03))
+    o.append(tube([(.10, -.285, .40), (.13, -.31, .33), (.09, -.345, .28), (.14, -.355, .22)], .006, "#3a2418", seg=6))
+    return place(place(join(o), (0, 0, .0)), rot=(0, 0, 14), scale=1.15)
+
+
+def pumpkin():
+    g = ell((.46, .43, .36), n=150, rough=.35, coat=.4)
+    deform(g, lambda q: q * (1 - .10 * np.abs(np.cos(np.arctan2(q[:, 1], q[:, 0]) * 5)) ** 6)[:, None] - np.outer(.10 * np.exp(-(q[:, 0] ** 2 + q[:, 1] ** 2) / .012) * np.sign(q[:, 2]), (0, 0, 1)))
+    paint(g, lambda q: mix(noisy("#e8701a", "#b8430f", 4)(q), rgb("#5a1f0a"), .6 * np.abs(np.cos(np.arctan2(q[:, 1], q[:, 0]) * 5)) ** 9)); o = [g]
+    def face(poly):
+        f = prism(poly, .02, bev=.002, emit=4); modify(f, "TRIANGULATE"); modify(f, "SUBSURF", subdivision_type="SIMPLE", levels=4, render_levels=4)
+        deform(f, lambda q: np.column_stack([q[:, 0], q[:, 1] - .428 * np.sqrt(np.clip(1 - (q[:, 0] / .47) ** 2 - (q[:, 2] / .39) ** 2, .02, 1)), q[:, 2]])); paint(f, vgrad("#ffd23f", "#ff7a14", -.2, .2)); return f
+    for s in (-1, 1): o.append(face([(s * .07, .03), (s * .25, .06), (s * .22, .19)][::s]))
+    o.append(face([(-.035, -.03), (.035, -.03), (0, .035)]))
+    o.append(face([(-.28, -.04), (-.20, -.085), (-.17, -.05), (-.11, -.11), (-.05, -.075), (0, -.125), (.05, -.075), (.11, -.11), (.17, -.05), (.20, -.085), (.28, -.04), (.20, -.17), (.13, -.145), (.08, -.20), (0, -.165), (-.08, -.20), (-.13, -.145), (-.20, -.17)][::-1]))
+    o += [tube([(0, 0, .24), (.01, 0, .36), (.06, -.02, .44), (.13, -.03, .46)], [.075, .05, .04, .045], "#5d6b2a", seg=20, twist=lambda t, a: 1 + .16 * math.cos(a * 5 + t * 4)), tube([(.02, -.02, .33), (-.12, -.16, .37), (-.20, -.20, .30), (-.26, -.15, .34)], .010, "#6f8a35", seg=8)]
+    return place(join(o), rot=(6, 0, 10), scale=1.0)
+
+
+def bat():
+    b = remesh(join([ell((.13, .12, .15)), ell((.105, .10, .10), (0, -.03, .16))]), .009, 4); paint(b, vgrad("#5a3f70", "#2f2042", -.16, .24)); displace(b, .012, 26, 2); o = [b, *eyes(.045, -.115, .185, .032, "#ff3b1f")]
+    for s in (-1, 1):
+        o += [place(lathe([(.05, 0), (.035, .07), (0, .13)], "#3a2750", seg=20, sub=5), (s * .07, -.02, .22), (0, s * 14, 0)), lathe([(.010, 0), (0, -.035)], W, seg=10, sub=2, rough=.2)]; place(o[-1], (s * .022, -.125, .125))
+        P = [(0, .10), (.16, .26), (.36, .30), (.52, .17), (.47, .10), (.42, -.02), (.34, .02), (.27, -.09), (.19, -.02), (.11, -.11), (0, -.08)]
+        w = prism(P, .014, bev=.004, rough=.5); modify(w, "TRIANGULATE"); modify(w, "SUBSURF", subdivision_type="SIMPLE", levels=3, render_levels=3); paint(w, vgrad("#8a2f55", "#4a2560", -.1, .3))
+        w = join([w] + [tube([(.0, 0, .10), (x * .5, -.006, .10 + (z - .10) * .62), (x, 0, z)], [.018, .013, .005], "#2f2042", seg=10) for x, z in ((.36, .30), (.52, .17), (.42, -.02), (.27, -.09))])
+        if s < 0: place(w, scale=(-1, 1, 1))
+        o.append(place(place(w, rot=(0, 0, s * -18)), (s * .08, .02, .0)))
+    o.append(ell((.018, .012, .012), (0, -.128, .160), "#1a0f22", n=12))
+    return place(join(o), (0, 0, -.06), scale=1.0)
+
+
+def candle():
+    o = [lathe([(0, -.42), (.30, -.42), (.34, -.38), (.30, -.36), (.12, -.35), (0, -.35)], "#8a6a35", seg=60, sub=5, **GLD), ring(.07, .016, "#8a6a35", **GLD)]; place(o[-1], rot=(90, 0, 0)); place(o[-1], (.38, 0, -.37))
+    for x, y, r, h in ((0, 0, .115, .50), (-.14, -.07, .075, .28), (.13, -.09, .065, .20)):
+        c = lathe([(0, 0), (r, 0), (r * .98, h * .5), (r, h), (r * .8, h + .012), (r * .55, h - .025), (0, h - .03)], "#e9dcc0", seg=50, sub=8, rough=.45, coat=.2); displace(c, .010, 9, 2, x * 9); g = [c]
+        for k in range(7): a = TAU * k / 7 + x * 9; L = h * R_(k, x); g.append(tube([(r * .92 * math.cos(a), r * .92 * math.sin(a), h + .004), (r * 1.03 * math.cos(a), r * 1.03 * math.sin(a), h - .02), (r * 1.02 * math.cos(a), r * 1.02 * math.sin(a), h - L)], [.010, .014, .020], "#f3e8cf", seg=10))
+        g += [tube([(0, 0, h - .03), (.004, 0, h + .05)], .006, "#2a1a12", seg=6), lathe([(0, 0), (.032, .035), (.026, .08), (.008, .14), (0, .165)], "#ffb02e", seg=24, sub=6, emit=5), lathe([(0, .01), (.016, .035), (0, .075)], "#fff3c0", seg=16, sub=4, emit=5)]
+        for q in g[-2:]: place(q, (.004, 0, h + .03))
+        place(g[-1], (0, -.022, 0)); o.append(place(join(g), (x, y, -.36)))
+    return place(join(o), (0, 0, .02), scale=1.02)
+
+
+def R_(k, x):
+    return .25 + .5 * abs(math.sin(k * 2.7 + x * 31))
+
+
+def hourglass():
+    D_ = "#4a2230"; o = []
+    for z in (-.44, .44): o += [lathe([(0, z - .045), (.27, z - .045), (.30, z), (.27, z + .045), (0, z + .045)], D_, seg=60, sub=5, rough=.35, coat=.5), ring(.285, .014, "#d8a531", z=z, **GLD)]
+    for a in (45, 135, 225, 315):
+        x, y = .225 * math.cos(math.radians(a)), .225 * math.sin(math.radians(a)); o.append(place(lathe([(.016, -.40), (.030, -.30), (.016, -.20), (.026, 0), (.016, .20), (.030, .30), (.016, .40)], "#d8a531", seg=20, sub=5, **GLD), (x, y, 0)))
+    o.append(lathe([(.0, -.385), (.16, -.37), (.185, -.27), (.13, -.12), (.028, -.02), (.028, .02), (.13, .12), (.185, .27), (.16, .37), (0, .385)], "#cfe6ff", seg=60, sub=8, rough=.05, coat=1, alpha=.28))
+    s = lathe([(0, -.375), (.155, -.365), (.165, -.30), (.09, -.22), (0, -.16)], "#ff4a1f", seg=50, sub=6, rough=.7, emit=1.1); t = lathe([(0, .02), (.02, .035), (.105, .125), (.145, .20), (.10, .19), (0, .165)], "#ff4a1f", seg=50, sub=6, rough=.7, emit=1.1); o += [s, t, tube([(0, 0, .03), (0, 0, -.18)], .006, "#ff6a2f", seg=8, emit=1.6)]
+    return place(join(o), rot=(0, 14, 0), scale=1.0)
+
+
+def goblet():
+    o = [lathe([(0, -.46), (.22, -.46), (.24, -.42), (.12, -.38), (.05, -.30), (.075, -.24), (.045, -.18), (.07, -.10), (.20, -.02), (.29, .14), (.30, .30), (.325, .36), (.295, .36), (.27, .30), (.25, .14), (0, .05)], "#e0a52c", seg=80, sub=8, **GLD), lathe([(0, .27), (.265, .27)], "#c01525", seg=50, sharp=True, rough=.05, coat=1, emit=.35)]
+    for s in (-1, 1): o.append(tube([(s * .27, 0, .24), (s * .43, 0, .27), (s * .44, 0, .10), (s * .33, 0, .02), (s * .20, 0, .0)], [.022, .030, .028, .024, .018], "#e0a52c", seg=16, **GLD))
+    for a in np.linspace(0, TAU, 9)[:-1]: o.append(ell((.030, .030, .036), (.292 * math.cos(a), .292 * math.sin(a), .22), "#d3203a", n=16, rough=.08, coat=1, emit=.3))
+    o.append(prism(star_pts(5, .10, .045), .03, "#fff0b8", bev=.008, loc=(0, -.262, .08), rot=(-22, 0, 0), **GLD))
+    return place(join(o), (0, 0, .05), rot=(10, 0, 10))
+
+
 CATS = {
+    "izziv": dict(skull=skull, pumpkin=pumpkin, bat=bat, candle=candle, hourglass=hourglass, goblet=goblet),
     "hrana": dict(burger=burger, pizza=pizza, apple=apple, icecream=icecream, cheese=cheese, carrot=carrot, donut=donut, melon=melon),
     "zival": dict(bee=bee, owl=owl, frog=frog, snail=snail, fish=fish, penguin=penguin, bear=bear, ladybird=ladybird),
     "predmet": dict(umbrella=umbrella, bulb=bulb, key=key, clock=clock, book=book, ball=ball, pencil=pencil, cup=cup),
