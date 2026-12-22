@@ -23,7 +23,7 @@ export const WORLDS = {
       pizza: ["PICA", "SALAMA"],
       apple: ["JABOLKO", "JABOLČNI ZAVITEK"],
       icecream: ["SLADOLED", "VANILIJA"],
-      cheese: ["SIR", "GORGONZOLA", "PARMEZAN", "EMENTALEC", "MOCARELA", "TOLMINC"],
+      cheese: ["SIR", "GORGONZOLA", "PARMEZAN", "EMENTALEC", "MOCARELA"],
       carrot: ["KORENJE"],
       donut: ["KROF"],
       melon: ["LUBENICA"]
@@ -39,10 +39,10 @@ export const WORLDS = {
     items: {
       bee: ["ČEBELA", "ČMRLJ"],
       owl: ["SOVA", "UHARICA", "ČUK"],
-      frog: ["ŽABA", "KRASTAČA", "ZELENA REGA", "URH", "HRIBSKI URH"],
-      snail: ["POLŽ", "VRTNI POLŽ"],
+      frog: ["ŽABA", "KRASTAČA"],
+      snail: ["POLŽ"],
       fish: ["RIBA", "ZLATA RIBICA"],
-      penguin: ["PINGVIN", "CESARSKI PINGVIN"],
+      penguin: ["PINGVIN"],
       bear: ["MEDVED", "RJAVI MEDVED", "BELI MEDVED", "GRIZLI"],
       ladybird: ["PIKAPOLONICA"]
     }
@@ -56,7 +56,7 @@ export const WORLDS = {
     particles: { colors: ["#fff2c8", "#ffe0a0"], count: 60, size: 0.04, fall: -0.03, sway: 0.7, glow: 1 },
     items: {
       umbrella: ["DEŽNIK"],
-      bulb: ["ŽARNICA", "LUČ", "HALOGENKA"],
+      bulb: ["ŽARNICA", "LUČ"],
       key: ["KLJUČ", "KLJUČAVNICA"],
       clock: ["BUDILKA", "URA", "ŽEPNA URA", "SONČNA URA"],
       book: ["KNJIGA", "UČBENIK", "ENCIKLOPEDIJA"],
@@ -91,13 +91,13 @@ export const WORLDS = {
     tufts: false,
     particles: { colors: ["#ffffff", "#ffd23f", "#ff7a5a"], count: 26, size: 0.05, fall: 0.18, sway: 0.9, glow: 0 },
     items: {
-      chefhat: ["KUHAR", "PEK", "PEKAR", "SLAŠČIČAR"],
+      chefhat: ["KUHAR", "PEK", "SLAŠČIČAR"],
       hardhat: ["ZIDAR", "RUDAR", "INŽENIR", "GRADBINEC"],
-      stetho: ["ZDRAVNIK", "KARDIOLOG", "PEDIATER", "DRUŽINSKI ZDRAVNIK", "PULMOLOG", "MEDICINSKA SESTRA"],
-      firehat: ["GASILEC", "POKLICNI GASILEC"],
+      stetho: ["ZDRAVNIK", "KARDIOLOG", "PEDIATER", "DRUŽINSKI ZDRAVNIK", "MEDICINSKA SESTRA"],
+      firehat: ["GASILEC"],
       palette: ["SLIKAR", "PLESKAR", "ILUSTRATOR", "UMETNIK"],
       camera: ["FOTOGRAF", "SNEMALEC", "FOTOREPORTER"],
-      hammer: ["MEHANIK", "AVTOMEHANIK", "MIZAR", "TESAR", "MONTER", "SERVISER", "LETALSKI MEHANIK"],
+      hammer: ["MEHANIK", "AVTOMEHANIK", "MIZAR", "TESAR", "MONTER", "SERVISER"],
       scissors: ["FRIZER", "BRIVEC", "KROJAČ", "ŠIVILJA"]
     }
   },
