@@ -1,6 +1,6 @@
 // Offline support. Big, rarely changing art is served from the cache first;
 // everything else comes from the network with the cache as a fallback.
-const CACHE = "vislice-v1";
+const CACHE = "vislice-v2";
 const SHELL = [
   "./", "./index.html", "./styles.css", "./manifest.webmanifest", "./vendor/three.js",
   "./src/main.js", "./src/native.js",
@@ -10,7 +10,7 @@ const SHELL = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL.map((url) => new Request(url, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
@@ -38,7 +38,9 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(caches.match(request).then((hit) => hit || fetch(request).then((r) => store(request, r))));
     return;
   }
+  // "no-cache" asks the server whether the browser's own copy is still current.
   event.respondWith(
-    fetch(request).then((r) => store(request, r)).catch(() => caches.match(request, { ignoreSearch: true }).then((hit) => hit || caches.match("./index.html")))
+    fetch(request, { cache: "no-cache" }).then((r) => store(request, r)).catch(async () =>
+      (await caches.match(request)) || (await caches.match(request, { ignoreSearch: true })) || caches.match("./index.html"))
   );
 });

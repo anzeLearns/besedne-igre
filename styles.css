@@ -222,7 +222,7 @@ button:disabled { cursor: default; }
 .rule > img { width: 52px; height: 52px; object-fit: contain; flex: none; }
 .rule h3 { font: 400 19px/1.2 var(--display); }
 .rule li { margin-top: 5px; font-size: 15px; font-weight: 600; line-height: 1.4; }
-.sheet-actions { position: sticky; bottom: 0; margin: 0 -22px -22px; padding: 10px 22px 14px; border-radius: 0 0 26px 26px; background: var(--tile-face); display: grid; gap: 6px; justify-items: center; }
+.sheet-actions { position: sticky; bottom: calc(-14px - var(--safe-b)); margin: 0 -22px -22px; padding: 10px 22px calc(14px + var(--safe-b)); border-radius: 0 0 26px 26px; background: var(--tile-face); display: grid; gap: 6px; justify-items: center; }
 .link { min-height: 42px; padding: 0 14px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
 .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 18px 0; }
 .summary div { padding: 12px 8px; border-radius: 14px; background: color-mix(in srgb, var(--ink) 9%, var(--tile-face)); }
