@@ -224,7 +224,9 @@ async function start() {
   layout();
   stage.run(true);
 
-  new ResizeObserver(layout).observe(view.$("stage"));
+  const observer = new ResizeObserver(layout);
+  observer.observe(view.$("stage"));
+  observer.observe(view.$("word"));
   window.addEventListener("resize", layout);
 
   render();

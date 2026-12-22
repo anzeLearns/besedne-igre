@@ -215,7 +215,8 @@ export class View {
     if (!parts.length) return;
     const width = box.clientWidth;
     const style = getComputedStyle(box);
-    const maxHeight = parseFloat(style.getPropertyValue("--word-height")) || 96;
+    // Side by side with the stage the word gets whatever height is left (0).
+    const maxHeight = parseFloat(style.getPropertyValue("--word-height")) || box.clientHeight;
     const biggest = parseFloat(style.getPropertyValue("--tile-max")) || 54;
     let size = biggest;
     for (; size > 13; size -= 1) {
