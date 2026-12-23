@@ -123,12 +123,17 @@ export class Stage {
 
   async load() {
     this.clothes = this.character("wardrobe").then(({ scene }) => this.loadWardrobe(scene));
-    this.clothes.catch(() => {}); // he then wears his own
+    this.moreClothes = this.clothes.then(() => this.character("wardrobe-new")).then(({ scene }) => this.loadWardrobe(scene));
+    for (const some of [this.clothes, this.moreClothes]) some.catch(() => {}); // they then wear their own
     const file = await this.character("hangman");
     this.hangman = new Hangman(file.scene, { lite: this.lite, tweens: this.tweens, fx: this.fx, calm: this.calm });
     this.group.add(this.hangman.root);
-    if (this.world) this.hangman.setTufts(WORLDS[this.world].tufts);
+    if (this.world) {
+      this.hangman.setTufts(WORLDS[this.world].tufts);
+      this.hangman.paint.towards(this.world)(1);
+    }
     this.arrived();
+    if (this.outfit.who === "kavbojka") await this.loadHeroine();
     this.hangman.dress(this.outfit);
     // The shaders depend on the lights and the reflections, so those have to be there first.
     await Promise.race([this.lit, new Promise((resolve) => setTimeout(resolve, 5000))]);
@@ -136,7 +141,10 @@ export class Stage {
     if (this.posing) this.pose(true);
     else if (this.progress) this.setProgress(...this.progress, { instant: true });
     // Nobody waits for clothes that he does not wear.
-    if (Object.values(this.outfit).some(Boolean)) await this.clothes;
+    for (const some of [this.clothes, this.moreClothes]) {
+      const missing = ([slot, id]) => slot !== "who" && id && !this.hangman.items?.[`${slot}_${id}`];
+      if (Object.entries(this.outfit).some(missing)) await some;
+    }
   }
 
   // Without a graphics card every triangle counts, so there are lighter versions.
@@ -155,18 +163,30 @@ export class Stage {
     return gltf.parseAsync(data, "");
   }
 
+  // She is fetched when somebody opens the wardrobe, or at the start when she is playing.
+  loadHeroine() {
+    return this.once("kavbojka", () => this.character("heroine"), async (scene) => {
+      prepareMaterials(scene, this.lite);
+      await prepareInk(scene.children.filter(({ name }) => !/^(eye|pupil|lid|ko)/.test(name)), this.lite ? 0.02 : 0.017, this.pause);
+      await this.hangmanThere;
+      await this.prepare(scene);
+      this.hangman.addFigure("kavbojka", scene);
+    });
+  }
+
   async loadWardrobe(scene) {
     prepareMaterials(scene, this.lite);
     await prepareInk(scene.children, this.lite ? 0.02 : 0.017, this.pause);
     await this.hangmanThere;
     await this.prepare(scene);
-    this.hangman.outfit = this.outfit;
+    scene.items = [...scene.children];
     this.hangman.addWardrobe(scene);
-    for (const [name, item] of Object.entries(this.hangman.items)) {
+    for (const item of scene.items) {
+      const { name } = item;
       const slot = name.split("_")[0];
-      if (slot !== "hat" && slot !== "moustache") continue;
+      if (!["hat", "moustache", "hair"].includes(slot)) continue;
       await this.pause();
-      this.hangman.outline(slot, item);
+      this.hangman.outline(slot === "hair" ? "moustache" : slot, item);
     }
     if (this.posing) this.pose(true);
   }
@@ -478,9 +498,11 @@ export class Stage {
     };
     this.placeLights();
     const dir = this.sun.position.clone();
+    const paint = this.hangman?.paint.towards(id);
     const to = { sun: new Color(w.sun.color), rim: new Color(w.rim.color), sky: new Color(w.env.top), low: new Color(w.env.ground) };
     let swapped = false;
     const apply = (t) => {
+      paint?.(t);
       this.sun.color.lerpColors(from.sun, to.sun, t);
       this.sun.intensity = from.sp + (w.sun.power - from.sp) * t;
       this.sun.position.lerpVectors(from.dir, dir, t);
@@ -648,7 +670,9 @@ export class Stage {
 
   setOutfit(outfit) {
     this.outfit = outfit;
-    this.hangman?.dress(outfit);
+    if (outfit.who === "kavbojka" && this.hangman && !this.hangman.figures.kavbojka) {
+      this.hurried(this.loadHeroine()).then(() => this.hangman.dress(this.outfit)).catch(() => {});
+    } else this.hangman?.dress(outfit);
   }
 
   // In the wardrobe he stands without the gallows, close to the viewer, and can be turned.
@@ -658,6 +682,7 @@ export class Stage {
     this.itemGroup.visible = !on;
     const h = this.hangman;
     if (!h) return;
+    if (on) this.loadHeroine().catch(() => {});
     h.face(!on && Boolean(this.fighting));
     h.pose(on);
     if (on) h.setParts(new Set(["head", "torso", "arms", "legs"]), { instant: true });

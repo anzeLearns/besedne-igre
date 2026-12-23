@@ -1,6 +1,7 @@
 import { Box3, Group, MathUtils, Matrix4, Vector3 } from "../../vendor/three.js";
 import { Boards } from "./boards.js";
 import { addInk, prepareMaterials } from "./look.js";
+import { Paint } from "./paint.js";
 import { Outline, Rope } from "./rope.js";
 import { LANDS, clamp, damp, ease } from "./tween.js";
 
@@ -26,8 +27,10 @@ const LOOP = 0.92; // from the end of the rope to the middle of the waiting noos
 const FREE = new Vector3(-0.3, 0, 1.42); // where he lands when he is free: on the ground in front
 const FACE = ["hat", "eyeL", "eyeR", "pupilL", "pupilR", "lidL", "lidR", "browL", "browR", "moustache", "mouth", "smile", "koL", "koR"];
 // Held in the hand: how he raises his upper and lower arm to show it (in radians).
-const HELD = { fraca: [0.35, 0.79], zlica: [0.35, 0.79], kij: [0.35, 0.79], banana: [0.44, 0.96], zlati: [0.44, 0.96], laso: [0.44, 0] };
+const HELD = { fraca: [0.35, 0.79], zlica: [0.35, 0.79], kij: [0.35, 0.79], banana: [0.44, 0.96], zlati: [0.44, 0.96], laso: [0.44, 0], ponev: [0.35, 0.79], marela: [0.35, 0.79] };
 const AIMED = ["zlati", "banana"]; // never pointed at anybody, so they are put away for a fight
+const GALLOWS = ["base", "trapL", "trapR", "pole", "beam", "support"];
+const ROPE = ["ropeTop", "ropeLine", "nooseOpen", "nooseNeck"];
 const NO_INK = /^(eye|pupil|lid|tufts|ko)/;
 const LOOKS = {
   idle: { lid: -51, brow: 0, tilt: 0, mouth: 1 },
@@ -74,6 +77,13 @@ export class Hangman {
 
     const n = (this.nodes = {});
     [...gltfScene.children].forEach((child) => (n[child.name] = child));
+
+    this.paint = new Paint();
+    for (const name of GALLOWS) this.paint.dyeAll(n[name], "wood");
+    for (const name of ROPE) this.paint.dyeAll(n[name], "rope");
+    // Whose meshes hang on the nodes: his now, and hers as soon as she is there.
+    this.who = "kavboj";
+    this.figures = { kavboj: Object.fromEntries(Object.entries(n).filter(([name]) => ![...GALLOWS, ...ROPE, "tufts"].includes(name)).map(([name, node]) => [name, [...node.children]])) };
 
     // Its shadow would hide the face; the soft one under the brim is painted on.
     n.hat.traverse((node) => (node.castShadow = false));
@@ -175,6 +185,27 @@ export class Hangman {
     this.applyVisibility();
   }
 
+  // Her model has the same nodes in the same places as his, only with other meshes.
+  // `heroine.glb` calls her hair `moustache`, because it takes that place.
+  addFigure(who, scene) {
+    const figure = (this.figures[who] = {});
+    for (const node of [...scene.children]) {
+      if (!NO_INK.test(node.name)) addInk(node, this.ink);
+      if (node.name === "hat") node.traverse((child) => (child.castShadow = false));
+      figure[node.name] = [...node.children];
+    }
+    figure.fist &&= scene.getObjectByName("fist");
+  }
+
+  become(who) {
+    const figure = this.figures[who];
+    if (!figure || this.who === who) return;
+    for (const [name, meshes] of Object.entries(this.figures[this.who])) this.nodes[name].remove(...meshes);
+    for (const [name, meshes] of Object.entries(figure)) if (name !== "fist") this.nodes[name].add(...meshes);
+    this.who = who;
+    this.measure();
+  }
+
   // Everything that depends on the shape of the one who hangs here. Call it again after
   // other meshes were put under the same nodes; the pose of the moment does not matter.
   measure() {
@@ -213,14 +244,20 @@ export class Hangman {
   // The rope goes around what is worn on the head now.
   wrap() {
     const [, hat, moustache] = this.rope.things;
-    hat.outline = this.outline("hat", this.items?.[`hat_${this.outfit.hat}`]);
-    moustache.outline = this.outline("moustache", this.items?.[`moustache_${this.outfit.moustache}`]);
+    hat.outline = this.outline("hat", this.itemOn("hat"));
+    moustache.outline = this.outline("moustache", this.itemOn("moustache"));
   }
 
-  // `items` are the nodes of wardrobe.glb, `look` is { hat, moustache, scarf, weapon };
-  // whatever is missing shows what he came with.
+  // What is worn in a place; her hair is where he has his moustache.
+  itemOn(slot) {
+    const kind = slot === "moustache" && this.outfit.who === "kavbojka" ? "hair" : slot;
+    return this.items?.[`${kind}_${this.outfit[kind]}`];
+  }
+
+  // `items` are the nodes of the wardrobe files, `look` is { who, hat, moustache or hair,
+  // scarf, weapon }; whatever is missing shows what they came with.
   addWardrobe(scene) {
-    this.items = {};
+    this.items ||= {};
     for (const node of [...scene.children]) {
       addInk(node, this.ink);
       node.position.setScalar(0);
@@ -232,9 +269,10 @@ export class Hangman {
 
   dress(look = {}) {
     this.outfit = look;
+    this.become(look.who || "kavboj");
     for (const slot of ["hat", "moustache", "scarf"]) {
       const holder = this.nodes[slot];
-      const item = this.items?.[`${slot}_${look[slot]}`];
+      const item = this.itemOn(slot);
       for (const child of [...holder.children]) {
         if (Object.values(this.items || {}).includes(child)) holder.remove(child);
         else child.visible = !item;
@@ -244,11 +282,13 @@ export class Hangman {
     this.wrap();
     // A weapon in the hand needs a closed fist; the others hang on his belt.
     const { armLoL, torso } = this.nodes;
-    const weapon = this.facing && AIMED.includes(look.weapon) ? null : this.items?.[`weapon_${look.weapon}`];
+    const weapon = this.facing && AIMED.includes(look.weapon) ? null : this.itemOn("weapon");
+    const fist = this.figures[this.who].fist || this.items?.fist;
     this.held = weapon && HELD[look.weapon];
-    for (const node of Object.values(this.items || {})) if (node === this.items.fist || node.name.startsWith("weapon")) node.removeFromParent();
+    for (const node of Object.values(this.items || {})) if (node.name === "fist" || node.name.startsWith("weapon")) node.removeFromParent();
+    for (const figure of Object.values(this.figures)) figure.fist?.removeFromParent();
     for (const child of armLoL.children) child.visible = !this.held;
-    if (this.held) armLoL.add(this.items.fist);
+    if (this.held) armLoL.add(fist);
     if (weapon) (this.held ? armLoL : torso).add(weapon);
   }
 
