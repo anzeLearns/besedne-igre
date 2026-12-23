@@ -27,10 +27,11 @@
 }
 
 /* Each world tints the interface. --ink: shadows, scrims and text on tiles.
+   They change at once: fading them would recalculate every element in every frame.
    Text over the picture sits on --panel. Colours have one meaning each: gold is
    the letter being played, green solved, red missed or lost. */
 body {
-  --ink: #2a1430; --accent: #ffc02e; transition: --ink 1.2s ease, --accent 1.2s ease;
+  --ink: #2a1430; --accent: #ffc02e;
   --panel: color-mix(in srgb, color-mix(in srgb, var(--ink) 78%, #000) 90%, transparent);
 }
 body[data-world="hrana"] { --ink: #4a1630; --accent: #ff7aa8; }
@@ -43,8 +44,6 @@ body[data-world="izziv"] { --ink: #1b0a16; --accent: #ff5a2a; }
 body[data-world="obracun"] { --ink: #3a0b2a; --accent: #ffb02e; }
 body[data-world="postaja"] { --ink: #0c2b30; --accent: #ffc64a; }
 body[data-world="prelaz"] { --ink: #14294d; --accent: #ffb95e; }
-/* Fading these recalculates every element in every frame: too much for phones. */
-@media (pointer: coarse) { body { transition: none; } }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }

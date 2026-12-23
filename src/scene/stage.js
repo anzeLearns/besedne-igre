@@ -2,13 +2,13 @@ import { asset } from "../assets.js";
 import {
   BackSide, Box3, BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, NeutralToneMapping, PCFShadowMap,
   PerspectiveCamera, PlaneGeometry, PMREMGenerator, Raycaster, Scene, ShaderMaterial, ShadowMaterial, SphereGeometry, Vector2,
-  Vector3, WebGLRenderer, GLTFLoader, MeshoptDecoder
+  Vector3, WebGLRenderer, WebGLRenderTarget, GLTFLoader, MeshoptDecoder
 } from "../../vendor/three.js";
 import { Backdrop, loadPlate } from "./backdrop.js";
 import { Chest } from "./chest.js";
 import { Effects, Motes } from "./effects.js";
 import { Hangman, PART_ORDER, partsFor } from "./hangman.js";
-import { prepareMaterials } from "./look.js";
+import { prepareInk, prepareMaterials } from "./look.js";
 import { THIEVES } from "./thieves.js";
 import { Tweens, clamp, damp, ease } from "./tween.js";
 import { CAMERA, PLATES, WORLDS, pickItems } from "./worlds.js";
@@ -23,6 +23,10 @@ const FRAMES = {
   wardrobe: { left: -0.98, right: 1.32, low: 0.62, height: 3.75, room: 2.7 }
 };
 const PAN = 0.22;
+// More pixels than this cost time and show nothing: the picture is soft and all text is drawn by the browser.
+const PIXELS = 2.3e6;
+const WEAK_PIXELS = 0.32e6; // without a graphics card
+const SHORTEST = 9.5; // ms between two pictures; screens with 120 or more a second get every other one
 
 const idle = () => new Promise((resolve) => (window.requestIdleCallback ? requestIdleCallback(resolve, { timeout: 400 }) : setTimeout(resolve, 60)));
 
@@ -37,26 +41,30 @@ function sunPosition({ az, el }) {
 export class Stage {
   constructor(canvas, { lite = false, calm = false } = {}) {
     this.canvas = canvas;
-    this.lite = lite;
     this.calm = calm;
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
-    // Above 1.5 a phone screen shows no difference, but draws almost twice the pixels.
-    this.ratio = Math.min(window.devicePixelRatio || 1, lite ? 1.5 : 2);
+    // The browser draws without a graphics card when it is switched off or not supported.
+    const gl = this.renderer.getContext();
+    const card = gl.getExtension("WEBGL_debug_renderer_info");
+    this.weak = /swiftshader|llvmpipe|software|basic render/i.test(card ? gl.getParameter(card.UNMASKED_RENDERER_WEBGL) : "");
+    this.lite = lite || this.weak;
+    this.quality = 1; // lowered by tune()
+    this.hangmanThere = new Promise((resolve) => (this.arrived = resolve));
     this.renderer.shadowMap.autoUpdate = false;
 
     this.scene = new Scene();
     this.camera = new PerspectiveCamera();
     this.camera.matrixAutoUpdate = true;
     this.tweens = new Tweens();
-    this.backdrop = new Backdrop(lite);
+    this.backdrop = new Backdrop();
     this.scene.add(this.backdrop.mesh);
 
     this.sun = new DirectionalLight("#fff", 3);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.setScalar(lite ? 768 : 2048);
+    this.sun.shadow.mapSize.setScalar(this.lite ? 768 : 1536);
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.02;
     this.sun.shadow.radius = 5;
@@ -64,7 +72,7 @@ export class Stage {
     this.fill = new HemisphereLight("#fff", "#888", 0.35);
     this.scene.add(this.sun, this.sun.target, this.rim, this.rim.target, this.fill);
 
-    this.floor = new Mesh(new PlaneGeometry(60, 40), new ShadowMaterial({ opacity: 0.42, color: "#0b0714" }));
+    this.floor = new Mesh(new PlaneGeometry(1, 1), new ShadowMaterial({ opacity: 0.42, color: "#0b0714" }));
     this.floor.rotation.x = -Math.PI / 2;
     this.floor.receiveShadow = true;
     this.floor.renderOrder = -5;
@@ -104,35 +112,49 @@ export class Stage {
   }
 
   async load() {
+    const clothes = gltf.loadAsync(asset("models/wardrobe.glb")).then(({ scene }) => this.loadWardrobe(scene));
+    clothes.catch(() => {}); // he then wears his own
     const file = await gltf.loadAsync(asset("models/hangman.glb"));
     this.hangman = new Hangman(file.scene, { lite: this.lite, tweens: this.tweens, fx: this.fx, calm: this.calm });
     this.group.add(this.hangman.root);
     if (this.world) this.hangman.setTufts(WORLDS[this.world].tufts);
-    const wardrobe = await gltf.loadAsync(asset("models/wardrobe.glb"));
-    prepareMaterials(wardrobe.scene, this.lite);
-    this.hangman.outfit = this.outfit;
-    this.hangman.addWardrobe(wardrobe.scene);
+    this.arrived();
+    this.hangman.dress(this.outfit);
     this.warmUp();
     if (this.posing) this.pose(true);
     else if (this.progress) this.setProgress(...this.progress, { instant: true });
+    // Nobody waits for clothes that he does not wear.
+    if (Object.values(this.outfit).some(Boolean)) await clothes;
+  }
+
+  async loadWardrobe(scene) {
+    prepareMaterials(scene, this.lite);
+    await prepareInk(scene.children, this.lite ? 0.02 : 0.017, idle);
+    await this.hangmanThere;
+    await this.prepare(scene);
+    this.hangman.outfit = this.outfit;
+    this.hangman.addWardrobe(scene);
+    if (this.posing) this.pose(true);
   }
 
   // Each thief is fetched while the word before the fight is played, and so is the chest.
   loadBoss(id) {
-    return this.once(`models/${id}.glb`, (scene) => {
+    return this.once(`models/${id}.glb`, async (scene) => {
+      await prepareInk(THIEVES[id].inked(scene), THIEVES[id].ink(this.lite), idle);
       const boss = new THIEVES[id](scene, this.options());
+      await this.prepare(boss.parts);
       this.bosses[id] = boss;
       this.group.add(boss.parts);
-      this.warmUp(boss.parts);
     });
   }
 
   loadChest(slot) {
-    return this.once(`models/chest-${slot}.glb`, (scene) => {
+    return this.once(`models/chest-${slot}.glb`, async (scene) => {
+      await prepareInk(scene.children.filter(({ name }) => name !== "loot"), 0.014, idle);
       this.chest ||= new Chest(this.options());
       this.chest.add(slot, scene);
       if (this.size) this.chest.resize(this.size.width, this.size.height);
-      this.renderer.compile(this.chest.scene, this.chest.camera);
+      await this.prepare(this.chest.scene, this.chest.scene);
     });
   }
 
@@ -144,7 +166,7 @@ export class Stage {
     if (!this.files.has(path)) {
       const file = gltf.loadAsync(asset(path)).then(async ({ scene }) => {
         await idle();
-        use(scene);
+        await use(scene);
       });
       file.catch(() => this.files.delete(path));
       this.files.set(path, file);
@@ -154,15 +176,15 @@ export class Stage {
 
   // Draw every part once behind the loading screen. Otherwise the first drop of
   // each part would stall while its shader compiles and its mesh is uploaded.
-  warmUp(root = this.scene) {
+  warmUp() {
     const hidden = [];
-    root.traverse((node) => {
+    this.scene.traverse((node) => {
       if (node.visible || node === this.backdrop.mesh) return;
       node.visible = true;
       hidden.push(node);
     });
     const frustum = [];
-    root.traverse((node) => {
+    this.scene.traverse((node) => {
       if (!node.isMesh || !node.frustumCulled) return;
       node.frustumCulled = false;
       frustum.push(node);
@@ -171,7 +193,32 @@ export class Stage {
     this.renderer.render(this.scene, this.camera);
     hidden.forEach((node) => (node.visible = false));
     frustum.forEach((node) => (node.frustumCulled = true));
-    if (root !== this.scene) this.step(0); // the player must not see the rehearsal
+  }
+
+  // The same for things that arrive during the game: the shaders are compiled in
+  // the background and the meshes go to the graphics card a few at a time.
+  async prepare(root, scene = this.scene) {
+    const { renderer } = this;
+    await renderer.compileAsync(root, this.camera, scene).catch(() => {});
+    this.dock ||= { target: new WebGLRenderTarget(1, 1), scene: new Scene(), material: new MeshBasicMaterial() };
+    const { dock } = this;
+    const shapes = new Set();
+    root.traverse((node) => node.isMesh && !node.isInstancedMesh && shapes.add(node.geometry));
+    const list = [...shapes];
+    while (list.length) {
+      await idle();
+      for (let corners = 0; list.length && corners < 60000;) {
+        const geometry = list.pop();
+        corners += geometry.index?.count || 0;
+        const mesh = new Mesh(geometry, dock.material);
+        mesh.frustumCulled = false;
+        dock.scene.add(mesh);
+      }
+      renderer.setRenderTarget(dock.target);
+      renderer.render(dock.scene, this.camera);
+      renderer.setRenderTarget(null);
+      dock.scene.clear();
+    }
   }
 
   run(on) {
@@ -225,6 +272,9 @@ export class Stage {
     this.size = { width, height };
     this.rect = rect;
     // Setting the size throws the drawing buffer away, even if nothing changed.
+    const most = this.weak ? WEAK_PIXELS : PIXELS;
+    // Above 1.5 a phone screen shows no difference, but draws almost twice the pixels.
+    this.ratio = Math.min(window.devicePixelRatio || 1, this.lite ? 1.5 : 2, Math.sqrt(most / (width * height))) * this.quality;
     const buffer = `${width}x${height}@${this.ratio}`;
     if (this.buffer !== buffer) {
       this.buffer = buffer;
@@ -256,6 +306,9 @@ export class Stage {
     const scale = fit / persp;
     this.group.scale.setScalar(scale);
     this.group.position.set((left + footX / px) / persp - centre * scale, 0, CAMERA.distance - depth);
+    // Only as much ground as the shadows can reach.
+    this.floor.scale.set(24 * scale, 15 * scale, 1);
+    this.floor.position.set(this.group.position.x + 0.5 * scale, 0, this.group.position.z - 3.5 * scale);
     this.fx.scale = scale;
     this.unitPx = px * fit;
 
@@ -322,7 +375,7 @@ export class Stage {
     card(sun.color, 7, sunPosition(sun), 6, 6);
     card(rim.color, 4, new Vector3(0.75, 0.35, -0.55).normalize(), 3, 9);
     card("#ffffff", 1.6, new Vector3(0.6, 0.25, 0.8).normalize(), 5, 7);
-    const target = this.pmrem.fromScene(scene, 0.02).texture;
+    const target = this.pmrem.fromScene(scene, 0.02, 0.1, 100, { size: this.lite ? 64 : 128 }).texture;
     this.envs.set(id, target);
     return target;
   }
@@ -402,7 +455,10 @@ export class Stage {
           }
           await idle();
           this.environment(id);
-          await this.loadItems(id);
+          const set = await this.loadItems(id);
+          if (this.ready?.has(id)) continue;
+          (this.ready ||= new Set()).add(id);
+          for (const item of Object.values(set)) await this.prepare(item);
         } catch (error) {
           // Tried again when the world is shown.
         }
@@ -671,6 +727,7 @@ export class Stage {
   frame(time) {
     if (!this.running) return;
     this.raf = requestAnimationFrame(this.frame);
+    if (time - this.last < SHORTEST) return;
     const raw = (time - this.last) / 1000;
     this.last = time;
     const dt = clamp(raw, 0, 0.1);
@@ -703,10 +760,10 @@ export class Stage {
     }
     this.storm(dt);
     this.fx.update(dt, this.now);
-    // The shadow is a second drawing of the model; phones refresh it every other frame.
+    // The shadow is a second drawing of the model; every other frame is enough.
     this.tick = (this.tick || 0) + 1;
     if (this.chestOn) this.chest.update(dt * this.chest.rate);
-    else if (!this.lite || this.tick % 2) this.renderer.shadowMap.needsUpdate = true;
+    else if (this.tick % 2) this.renderer.shadowMap.needsUpdate = true;
     this.motes.uniforms.time.value = this.calm ? 0 : this.now;
     this.updateCamera();
     for (const node of [this.group, this.floor, this.fx.dust.mesh, this.fx.paper.mesh]) node.visible = !this.chestOn;
@@ -733,31 +790,33 @@ export class Stage {
     this.backdrop.uniforms.dim.value = 1 + 0.55 * this.flash ** 2;
   }
 
-  // Lowers the resolution when the device cannot keep up. If that does not help,
-  // the limit is somewhere else (low power mode runs at 30 frames), so it goes back.
+  // Lowers the resolution when the device cannot keep up. The middle value of many
+  // frames counts, so one hiccup changes nothing. Screens show pictures in fixed
+  // steps, so one step down may not help yet: only after two without any gain is the
+  // limit somewhere else (low power mode runs at 30 frames), and it goes back.
   tune(raw) {
-    if (raw <= 0 || raw > 0.5 || this.now < 2 || this.tuned) return;
-    const t = (this.timing ||= { sum: 0, n: 0 });
-    t.sum += raw;
-    t.n += 1;
-    if (t.n < 45) return;
-    const average = t.sum / t.n;
-    this.timing = null;
-    const apply = (ratio) => {
-      this.ratio = ratio;
+    if (this.tuned || this.now < 1 || raw > 1) return;
+    this.times ||= [];
+    this.times.push(raw);
+    if (this.times.length < 24) return;
+    const middle = this.times.sort((a, b) => a - b)[12];
+    this.times = [];
+    const set = (quality) => {
+      this.quality = quality;
       if (this.rect) this.fitTo(this.size.width, this.size.height, this.rect);
     };
-    if (this.before && average > this.before.average * 0.9) {
+    this.steps ||= [];
+    const { steps } = this;
+    if (steps.length > 1 && middle > steps.at(-2).middle * 0.88) {
       this.tuned = true;
-      apply(this.before.ratio);
+      return set(steps.at(-2).quality);
+    }
+    if (middle < 0.0215) return;
+    if (this.ratio < 0.55) { // any less looks broken
+      this.tuned = true;
       return;
     }
-    if (average < 0.022) return;
-    if (this.ratio <= 0.8) {
-      this.tuned = true;
-      return;
-    }
-    this.before = { average, ratio: this.ratio };
-    apply(Math.max(0.75, this.ratio * 0.78));
+    steps.push({ middle, quality: this.quality });
+    set(this.quality * (middle > 0.045 ? 0.65 : 0.8));
   }
 }

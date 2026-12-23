@@ -17,6 +17,9 @@ const NO_INK = /^(eyes|grin|gasp|shame)/;
 //   letterAt  where the letter lies on the tile in the pet's mouth
 //   hidden  parts that are shown only after a defeat
 export class Boss {
+  static ink = (lite) => (lite ? 0.021 : 0.018);
+  static inked = (scene) => scene.children.filter(({ name }) => !NO_INK.test(name.replace(/^jaka/, "pet")));
+
   constructor(scene, { lite, tweens, fx, calm }) {
     Object.assign(this, this.constructor.traits);
     this.tweens = tweens;
@@ -39,7 +42,7 @@ export class Boss {
     for (const child of [...scene.children]) {
       child.name = child.name.replace(/^jaka(.*)/, (_, part) => `pet${part}`);
       n[child.name] = child;
-      if (!NO_INK.test(child.name)) addInk(child, lite ? 0.021 : 0.018);
+      if (!NO_INK.test(child.name)) addInk(child, Boss.ink(lite));
     }
     for (const name of Object.keys(n)) if (name.startsWith("hat")) n[name].traverse((node) => (node.castShadow = false)); // it would hide the face
     // From the outermost part inwards, while every position is still the one in the file.

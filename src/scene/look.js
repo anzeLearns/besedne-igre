@@ -43,93 +43,157 @@ const ink = new MeshBasicMaterial({ color: "#2a1220", side: BackSide, toneMapped
 // The dark outline: every solid gets a slightly larger shell of which only the
 // far side is drawn. Small details and flat painted strokes stay without one.
 export function addInk(node, width = 0.017) {
-  node.updateMatrixWorld(true);
-  const toNode = new Matrix4().copy(node.matrixWorld).invert();
-  const points = [];
-  const faces = [];
-  const seen = new Map();
-  const p = new Vector3();
-  const at = new Matrix4();
-  node.traverse((mesh) => {
-    if (!mesh.isMesh) return;
-    at.multiplyMatrices(toNode, mesh.matrixWorld);
-    const { position } = mesh.geometry.attributes;
-    const { index } = mesh.geometry;
-    const own = new Array(position.count);
-    for (let i = 0; i < position.count; i += 1) {
-      p.fromBufferAttribute(position, i).applyMatrix4(at);
-      const key = `${Math.round(p.x * 2500)},${Math.round(p.y * 2500)},${Math.round(p.z * 2500)}`;
-      let id = seen.get(key);
-      if (id === undefined) {
-        id = points.length / 3;
-        seen.set(key, id);
-        points.push(p.x, p.y, p.z);
-      }
-      own[i] = id;
-    }
-    for (let i = 0; i < index.count; i += 3) {
-      const [a, b, c] = [own[index.getX(i)], own[index.getX(i + 1)], own[index.getX(i + 2)]];
-      if (a !== b && b !== c && c !== a) faces.push(a, b, c);
-    }
-  });
-
-  // Which points belong to the same solid?
-  const count = points.length / 3;
-  const parent = Array.from({ length: count }, (_, i) => i);
-  const find = (i) => {
-    while (parent[i] !== i) i = parent[i] = parent[parent[i]];
-    return i;
-  };
-  for (let i = 0; i < faces.length; i += 3) {
-    parent[find(faces[i])] = find(faces[i + 1]);
-    parent[find(faces[i + 2])] = find(faces[i + 1]);
-  }
-  const boxes = new Map();
-  for (let i = 0; i < count; i += 1) {
-    const root = find(i);
-    const box = boxes.get(root) || boxes.set(root, [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]).get(root);
-    for (let k = 0; k < 3; k += 1) {
-      box[k] = Math.min(box[k], points[i * 3 + k]);
-      box[k + 3] = Math.max(box[k + 3], points[i * 3 + k]);
-    }
-  }
-  // Twice the volume over the surface is the thickness of anything flat, however it is turned.
-  const solids = new Map();
-  for (let i = 0; i < faces.length; i += 3) {
-    const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromArray(points, faces[i + k] * 3));
-    const root = find(faces[i]);
-    const solid = solids.get(root) || solids.set(root, { volume: 0, surface: 0 }).get(root);
-    solid.volume += a.dot(p.crossVectors(b, c)) / 6;
-    solid.surface += p.crossVectors(b.sub(a), c.sub(a)).length() / 2;
-  }
-  const drawn = (i) => {
-    const b = boxes.get(find(i));
-    const { volume, surface } = solids.get(find(i));
-    return Math.max(b[3] - b[0], b[4] - b[1], b[5] - b[2]) > width * 6 && (2 * Math.abs(volume)) / surface > width * 0.7;
-  };
-
-  const normals = new Float32Array(points.length);
-  const kept = [];
-  for (let i = 0; i < faces.length; i += 3) {
-    if (!drawn(faces[i])) continue;
-    const [a, b, c] = [faces[i] * 3, faces[i + 1] * 3, faces[i + 2] * 3];
-    const [ux, uy, uz] = [points[b] - points[a], points[b + 1] - points[a + 1], points[b + 2] - points[a + 2]];
-    const [vx, vy, vz] = [points[c] - points[a], points[c + 1] - points[a + 1], points[c + 2] - points[a + 2]];
-    const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-    for (const q of [a, b, c]) for (let k = 0; k < 3; k += 1) normals[q + k] += n[k];
-    kept.push(faces[i], faces[i + 1], faces[i + 2]);
-  }
-  if (!kept.length) return null;
-  const shell = new Float32Array(points);
-  for (let i = 0; i < shell.length; i += 3) {
-    const l = Math.hypot(normals[i], normals[i + 1], normals[i + 2]) || 1;
-    for (let k = 0; k < 3; k += 1) shell[i + k] += (normals[i + k] / l) * width;
-  }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new BufferAttribute(shell, 3));
-  geometry.setIndex(kept);
+  const geometry = node.userData.ink === undefined ? shell(node, width) : node.userData.ink;
+  if (!geometry) return null;
   const outline = new Mesh(geometry, ink);
   outline.name = "ink";
   node.add(outline);
   return outline;
+}
+
+// The same work ahead of time, one node per free moment, so that the game does not stutter.
+export async function prepareInk(nodes, width, pause) {
+  for (const node of nodes) {
+    await pause();
+    node.userData.ink = shell(node, width);
+  }
+}
+
+const SCALE = 2500; // points closer than 1/2500 are one point
+
+function shell(node, width) {
+  node.updateMatrixWorld(true);
+  const toNode = new Matrix4().copy(node.matrixWorld).invert();
+  const meshes = [];
+  let room = 0;
+  let corners = 0;
+  node.traverse((mesh) => {
+    if (!mesh.isMesh) return;
+    meshes.push(mesh);
+    room += mesh.geometry.attributes.position.count;
+    corners += mesh.geometry.index.count;
+  });
+
+  // Points in the same place become one, found with a small hash table.
+  const points = new Float32Array(room * 3);
+  const cells = new Int32Array(room * 3);
+  let size = 16;
+  while (size < room * 2) size *= 2;
+  const table = new Int32Array(size).fill(-1);
+  const faces = new Uint32Array(corners);
+  const p = new Vector3();
+  const at = new Matrix4();
+  let count = 0;
+  let used = 0;
+  for (const mesh of meshes) {
+    at.multiplyMatrices(toNode, mesh.matrixWorld);
+    const { position } = mesh.geometry.attributes;
+    const own = new Uint32Array(position.count);
+    for (let i = 0; i < position.count; i += 1) {
+      p.fromBufferAttribute(position, i).applyMatrix4(at);
+      const x = Math.round(p.x * SCALE);
+      const y = Math.round(p.y * SCALE);
+      const z = Math.round(p.z * SCALE);
+      let slot = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & (size - 1);
+      let id = table[slot];
+      while (id >= 0 && (cells[id * 3] !== x || cells[id * 3 + 1] !== y || cells[id * 3 + 2] !== z)) {
+        slot = (slot + 1) & (size - 1);
+        id = table[slot];
+      }
+      if (id < 0) {
+        id = table[slot] = count;
+        cells.set([x, y, z], id * 3);
+        points[id * 3] = p.x;
+        points[id * 3 + 1] = p.y;
+        points[id * 3 + 2] = p.z;
+        count += 1;
+      }
+      own[i] = id;
+    }
+    const { array } = mesh.geometry.index;
+    for (let i = 0; i < array.length; i += 3) {
+      const a = own[array[i]];
+      const b = own[array[i + 1]];
+      const c = own[array[i + 2]];
+      if (a === b || b === c || c === a) continue;
+      faces[used] = a;
+      faces[used + 1] = b;
+      faces[used + 2] = c;
+      used += 3;
+    }
+  }
+
+  // Which points belong to the same solid?
+  const parent = new Uint32Array(count);
+  for (let i = 0; i < count; i += 1) parent[i] = i;
+  const find = (i) => {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i]];
+    return i;
+  };
+  for (let i = 0; i < used; i += 3) {
+    parent[find(faces[i])] = find(faces[i + 1]);
+    parent[find(faces[i + 2])] = find(faces[i + 1]);
+  }
+  const boxes = new Float32Array(count * 6);
+  for (let i = 0; i < count; i += 1) boxes.fill(Infinity, i * 6, i * 6 + 3).fill(-Infinity, i * 6 + 3, i * 6 + 6);
+  for (let i = 0; i < count; i += 1) {
+    const root = find(i) * 6;
+    for (let k = 0; k < 3; k += 1) {
+      const v = points[i * 3 + k];
+      if (v < boxes[root + k]) boxes[root + k] = v;
+      if (v > boxes[root + k + 3]) boxes[root + k + 3] = v;
+    }
+  }
+  // Twice the volume over the surface is the thickness of anything flat, however it is turned.
+  const volume = new Float64Array(count);
+  const surface = new Float64Array(count);
+  const normals = new Float32Array(used); // one per face for now
+  for (let i = 0; i < used; i += 3) {
+    const a = faces[i] * 3;
+    const b = faces[i + 1] * 3;
+    const c = faces[i + 2] * 3;
+    const ux = points[b] - points[a];
+    const uy = points[b + 1] - points[a + 1];
+    const uz = points[b + 2] - points[a + 2];
+    const vx = points[c] - points[a];
+    const vy = points[c + 1] - points[a + 1];
+    const vz = points[c + 2] - points[a + 2];
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    normals[i] = nx;
+    normals[i + 1] = ny;
+    normals[i + 2] = nz;
+    const root = find(faces[i]);
+    volume[root] += (points[a] * nx + points[a + 1] * ny + points[a + 2] * nz) / 6;
+    surface[root] += Math.hypot(nx, ny, nz) / 2;
+  }
+
+  const push = new Float32Array(count * 3);
+  const slot = new Int32Array(count).fill(-1);
+  const kept = [];
+  let drawn = 0;
+  for (let i = 0; i < used; i += 3) {
+    const root = find(faces[i]);
+    const o = root * 6;
+    const span = Math.max(boxes[o + 3] - boxes[o], boxes[o + 4] - boxes[o + 1], boxes[o + 5] - boxes[o + 2]);
+    if (span <= width * 6 || (2 * Math.abs(volume[root])) / surface[root] <= width * 0.7) continue;
+    for (let j = i; j < i + 3; j += 1) {
+      const id = faces[j];
+      for (let k = 0; k < 3; k += 1) push[id * 3 + k] += normals[i + k];
+      if (slot[id] < 0) slot[id] = drawn++;
+      kept.push(slot[id]);
+    }
+  }
+  if (!drawn) return null;
+  const out = new Float32Array(drawn * 3);
+  for (let i = 0; i < count; i += 1) {
+    if (slot[i] < 0) continue;
+    const l = Math.hypot(push[i * 3], push[i * 3 + 1], push[i * 3 + 2]) || 1;
+    for (let k = 0; k < 3; k += 1) out[slot[i] * 3 + k] = points[i * 3 + k] + (push[i * 3 + k] / l) * width;
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(out, 3));
+  geometry.setIndex(new BufferAttribute(drawn > 65535 ? new Uint32Array(kept) : new Uint16Array(kept), 1));
+  return geometry;
 }
