@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { naCrkoCategories } from "../src/data/na-crko-data.js";
+import { CHALLENGE_MISTAKES } from "../src/game/challenge.js";
 import { advanceState, guessLetter, prepareGame, useHint } from "../src/game/na-crko-engine.js";
-import { ALPHABET, LETTER_LEVELS, MAX_LIVES, STAGE_CONFIGS, createGameState, getTargetLevel } from "../src/game/na-crko-state.js";
+import { ALPHABET, LETTER_LEVELS, MAX_LIVES, MISTAKES, STAGE_CONFIGS, createGameState, getTargetLevel } from "../src/game/na-crko-state.js";
 import { createDefaultProfile } from "../src/game/na-crko-storage.js";
 import { wordLevel } from "../src/game/word-level.js";
 import { WORLDS, pickItems } from "../src/scene/worlds.js";
@@ -42,15 +43,15 @@ test("a floating item never gives the answer away", () => {
 });
 
 test("there is a still picture for every step", () => {
-  for (const { maxMistakes } of STAGE_CONFIGS) {
-    for (let wrong = 1; wrong <= maxMistakes; wrong += 1) assert.ok(existsSync(`assets/still/${maxMistakes}-${wrong}.webp`));
+  for (const max of new Set([...MISTAKES, ...MISTAKES.map((n) => n - 1), CHALLENGE_MISTAKES])) {
+    for (let wrong = 1; wrong <= max; wrong += 1) assert.ok(existsSync(`assets/still/${max}-${wrong}.webp`));
   }
 });
 
 test("a perfect player moves through the letters as before", () => {
   const state = newGame();
-  for (const config of [STAGE_CONFIGS[0], STAGE_CONFIGS[1], STAGE_CONFIGS[2], STAGE_CONFIGS[3], STAGE_CONFIGS[3]]) {
-    assert.equal(state.round.maxWrongGuesses, config.maxMistakes);
+  for (const [n, config] of [...STAGE_CONFIGS, STAGE_CONFIGS[3], STAGE_CONFIGS[3]].entries()) {
+    assert.equal(state.round.maxWrongGuesses, [6, 6, 7, 7, 8, 8][n]);
     assert.equal(state.run.selectedCategoryIds.length, config.categoryPool.length);
     for (let i = 0; i < config.categoryPool.length; i += 1) {
       assert.ok(state.round.answer.startsWith(state.run.currentLetter));
@@ -64,7 +65,7 @@ test("a perfect player moves through the letters as before", () => {
     assert.equal(state.round.status, "boss-won");
     advanceState(state);
   }
-  assert.equal(state.run.completedLettersCount, 5);
+  assert.equal(state.run.completedLettersCount, 6);
 });
 
 test("failed words cost lives until the game is over", () => {

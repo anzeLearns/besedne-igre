@@ -1,5 +1,5 @@
 // Captures one transparent picture per step of the drawing, used where WebGL is
-// not available. Needs `npm start` running and Playwright with Chromium.
+// not available. node tools/stills.mjs [8 7 …]  Needs `npm start` running and Playwright with Chromium.
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 import sharp from "sharp";
@@ -34,7 +34,8 @@ await page.evaluate(async ([w, h]) => {
   };
 }, [width, height]);
 
-for (const max of [6, 5, 4]) {
+const counts = process.argv.slice(2).map(Number);
+for (const max of counts.length ? counts : [8, 7, 6, 5, 4]) {
   for (let wrong = 1; wrong <= max; wrong += 1) {
     const [black, white] = await Promise.all((await page.evaluate(([w, m]) => window.shoot(w, m), [wrong, max])).map((url) =>
       sharp(Buffer.from(url.split(",")[1], "base64")).removeAlpha().raw().toBuffer()));

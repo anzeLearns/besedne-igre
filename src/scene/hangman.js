@@ -2,8 +2,10 @@ import { Group, MathUtils, Vector3 } from "../../vendor/three.js";
 import { addInk, prepareMaterials } from "./look.js";
 import { clamp, damp, ease } from "./tween.js";
 
-// Same build order as the original drawing, for 6, 5 and 4 allowed mistakes.
+// Same build order as the original drawing, for 8 to 4 allowed mistakes.
 const STAGES = {
+  8: [["base"], ["pole"], ["beam", "support"], ["rope"], ["head"], ["torso"], ["arms"], ["legs", "face"]],
+  7: [["base"], ["pole", "beam", "support"], ["rope"], ["head"], ["torso"], ["arms"], ["legs", "face"]],
   6: [["base"], ["pole", "beam", "support"], ["rope"], ["head"], ["torso", "arms"], ["legs", "face"]],
   5: [["base"], ["pole", "beam", "support"], ["rope", "head"], ["torso", "arms"], ["legs", "face"]],
   4: [["base", "pole"], ["beam", "support", "rope"], ["head", "torso"], ["arms", "legs", "face"]]

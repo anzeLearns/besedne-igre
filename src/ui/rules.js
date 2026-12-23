@@ -31,7 +31,7 @@ export function renderRules(firstVisit) {
             "Besede so vse težje: iz kategorije v kategorijo in iz črke v črko."
           ])}
           ${card("cat-zival", "Življenja in napake", [
-            "Začneš s 5 življenji. Vsaka beseda ima omejeno število napak.",
+            "Začneš s 5 življenji. Pri vsaki besedi smeš narediti 6 napak, pri tretji in četrti črki 7, od pete naprej pa 8.",
             "Če besede ne rešiš, izgubiš 1 življenje.",
             "Ko zaključiš celo črko, dobiš +1 življenje, največ do 5.",
             "Pri vsaki črki lahko enkrat uporabiš pomoč."
@@ -42,7 +42,7 @@ export function renderRules(firstVisit) {
             "Popolna črka prinese dodaten bonus."
           ])}
           ${card("cat-obracun", "Obračun in omara", [
-            "Po vsaki zaključeni črki pride Črni Brk še z eno besedo. Dovoljene so 4 napake.",
+            "Po vsaki zaključeni črki pride Črni Brk še z eno besedo. Dovoli ti eno napako manj kot besede pri tej črki.",
             "Vsaka prava črka prereže nit vrvi. Po prvi napaki ti Črni Brk zagode eno od svojih zvijač.",
             "Če zmagaš, dobiš +300 točk in odpreš njegovo skrinjo. Če izgubiš, ti vzame klobuk, življenja pa ne.",
             "Klobuki, brki in rute te čakajo v omari. Dobiš jih iz skrinje ali z dosežki."

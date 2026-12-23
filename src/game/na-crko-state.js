@@ -48,11 +48,14 @@ export const PERFECT_LETTER_BONUS = 150;
 const ALL_CATEGORIES = ["hrana", "zival", "predmet", "drzava", "poklic", "mesto"];
 
 export const STAGE_CONFIGS = [
-  { categoryPool: ALL_CATEGORIES.slice(0, 3), maxMistakes: 6, maxAnswerLetters: 5 },
-  { categoryPool: ALL_CATEGORIES.slice(0, 4), maxMistakes: 6 },
-  { categoryPool: ALL_CATEGORIES.slice(0, 5), maxMistakes: 5 },
-  { categoryPool: ALL_CATEGORIES, maxMistakes: 4 }
+  { categoryPool: ALL_CATEGORIES.slice(0, 3), maxAnswerLetters: 5 },
+  { categoryPool: ALL_CATEGORIES.slice(0, 4) },
+  { categoryPool: ALL_CATEGORIES.slice(0, 5) },
+  { categoryPool: ALL_CATEGORIES }
 ];
+
+// Mistakes allowed per word at each letter. The words get harder, so there are more.
+export const MISTAKES = [6, 6, 7, 7, 8];
 
 export function getStageConfig(completedLettersCount) {
   return STAGE_CONFIGS[Math.min(completedLettersCount, STAGE_CONFIGS.length - 1)];
@@ -130,7 +133,7 @@ export function getCategoryCountForCompletedLetters(completedLettersCount) {
 }
 
 export function getMaxWrongGuessesForCompletedLetters(completedLettersCount) {
-  return getStageConfig(completedLettersCount).maxMistakes;
+  return MISTAKES[Math.min(completedLettersCount, MISTAKES.length - 1)];
 }
 
 export function getMaxAnswerLettersForCompletedLetters(completedLettersCount) {

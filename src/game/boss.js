@@ -1,15 +1,17 @@
 import { naCrkoCategories } from "../data/na-crko-data.js";
-import { createEmptyEffects, getMaxAnswerLettersForCompletedLetters, getTargetLevel, normalizeInput } from "./na-crko-state.js";
+import { createEmptyEffects, getMaxAnswerLettersForCompletedLetters, getMaxWrongGuessesForCompletedLetters, getTargetLevel, normalizeInput } from "./na-crko-state.js";
 import { lettersOf, wordLevel } from "./word-level.js";
 
 // Črni Brk waits after every finished letter with one more word on it. Every
 // right letter cuts a strand of the rope. He takes no lives, only the hat, and
 // after the first mistake he plays one trick.
-export const BOSS_MISTAKES = 4;
 export const BOSS_POINTS = 300;
 export const TRICKS = ["thief", "dust", "padlock"];
 const VOWELS = new Set(["A", "E", "I", "O", "U"]);
 const DUST_LETTERS = 2;
+
+// One mistake fewer than the words of the letter just finished.
+export const bossMistakes = (completedLettersCount) => getMaxWrongGuessesForCompletedLetters(completedLettersCount - 1) - 1;
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 export const isBoss = (state) => Boolean(state.round.boss);
@@ -47,7 +49,7 @@ export function startBoss(state) {
     wrongLetters: new Set(),
     startingWrongGuessCount: 0,
     wrongGuessCount: 0,
-    maxWrongGuesses: BOSS_MISTAKES,
+    maxWrongGuesses: bossMistakes(state.run.completedLettersCount),
     status: "playing",
     pointsAwardedLastStep: 0,
     hintRevealedLetter: "",

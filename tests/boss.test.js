@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BOSS_MISTAKES, BOSS_POINTS, TRICKS, isLocked, startBoss, strands } from "../src/game/boss.js";
+import { BOSS_POINTS, TRICKS, bossMistakes, isLocked, startBoss, strands } from "../src/game/boss.js";
 import { advanceState, guessLetter, prepareGame, useHint } from "../src/game/na-crko-engine.js";
 import { ALPHABET, createGameState } from "../src/game/na-crko-state.js";
 import { createDefaultProfile } from "../src/game/na-crko-storage.js";
@@ -29,7 +29,7 @@ test("Črni Brk comes after every letter with a word on the same letter", () => 
     const state = reachBoss(letters);
     assert.ok(state.round.boss);
     assert.equal(state.round.answer[0], state.run.currentLetter);
-    assert.equal(state.round.maxWrongGuesses, BOSS_MISTAKES);
+    assert.equal(state.round.maxWrongGuesses, [5, 5, 6, 6, 7, 7][letters - 1]);
     assert.ok(!state.run.usedAnswers.has(state.round.answer));
     assert.equal(strands(state).cut, 0);
     assert.ok(strands(state).total >= 4, state.round.answer);
@@ -69,7 +69,7 @@ test("a defeat costs no life and there is no help", () => {
   const { lives } = state.run;
   useHint(state);
   assert.equal(state.round.revealedLetters.size, 1);
-  for (let i = 0; i < BOSS_MISTAKES; i += 1) guessLetter(state, wrong(state));
+  for (let i = 0; i < bossMistakes(1); i += 1) guessLetter(state, wrong(state));
   assert.equal(state.round.status, "boss-lost");
   assert.equal(state.run.lives, lives);
   advanceState(state);

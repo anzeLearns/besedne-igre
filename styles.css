@@ -434,7 +434,7 @@ button:disabled { cursor: default; }
   .chest h2 { text-align: left; font-size: 24px; }
   .earned { display: grid; grid-template-columns: 150px 1fr; column-gap: 20px; justify-items: center; }
   .earned-pic { grid-row: 1 / 5; width: 150px; margin: 0; }
-  .earned .sheet-actions { grid-column: 1 / -1; width: 100%; }
+  .earned .sheet-actions { grid-column: 1 / -1; width: 100%; margin-top: 12px; }
 }
 @media (min-aspect-ratio: 86/100) and (min-width: 900px) and (min-height: 520px) {
   .game { padding: calc(16px + var(--safe-t)) calc(28px + var(--safe-r)) calc(24px + var(--safe-b)) calc(28px + var(--safe-l)); }
