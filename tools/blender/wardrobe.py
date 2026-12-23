@@ -102,7 +102,7 @@ def roomy(n, out, top=.42):
 # -------------------------------------------------------------------- hats
 def slamnik():
     n = len(ALL); c = "#e3ad3f"; r = random.Random(4)
-    chunk(*loft([crown(.500, -.04), crown(.505, .10), crown(.470, .33, .05), crown(.430, .40, .05), crown(.28, .43, .05)]), c, "matte", .016, .45, .30, 30)
+    chunk(*loft([crown(.500, .002), crown(.505, .10), crown(.470, .33, .05), crown(.430, .40, .05), crown(.28, .43, .05)]), H.hollow(c), "matte", .016, .45, .30, 30)
     cut = [r.uniform(.955, 1.05) for _ in RING]
     def b(k, dz): return [(x * (1 + (u - 1) * k), y * (1 + (u - 1) * k), z) for (x, y, z), u in zip(brim(k, dz, .70, (.10, .15), .05), cut)]
     chunk(*loft([b(0, .03), b(.55, .034), b(1.0, .030), b(1.0, -.030), b(.55, -.030), b(0, -.03)], closed=True), c, "matte", .012, .5, .30, 32)
@@ -115,7 +115,7 @@ def slamnik():
     for z in (.19, .26, .33): row(*([cast(on[0], (x * 2, y * 2, z + d), (-x, -y, 0)) for x, y in ring] for d in (0, .013)))
     for i in (1, 4, 6, 8, 11, 12):                           # loose straws
         a = RING[i] + .1; q = b(1, .0)[i]; chunk(*limb([(q[0] * .93, q[1] * .93, q[2]), (q[0] * 1.10, q[1] * 1.10, q[2] + .035)], [.014, .004], 4), "#f2cc68", "matte", 0, 0, 0)
-    chunk(*loft([band(.45, .035), band(.532, .035), band(.516, .140), band(.45, .140)], closed=True), "#2f8a4e", "matte", .012, .45, .3, 40); sweatband(.520, -.09, "#a9742a")
+    chunk(*loft([band(.45, .035), band(.532, .035), band(.516, .140), band(.45, .140)], closed=True), "#2f8a4e", "matte", .012, .45, .3, 40)
     wear(n, (-10, -4, 3))
 
 
@@ -146,11 +146,11 @@ def polhovka():
 
 def brk():
     n = len(ALL); c = "#33203f"
-    chunk(*loft([crown(.480, -.04), crown(.475, .14), crown(.440, .42, .08), crown(.415, .66, .20, .09), crown(.32, .70, .24, .09), crown(.16, .60, .2, .05)]), c, "leather", .016, .55, .30, 32)
+    chunk(*loft([crown(.480, .002), crown(.475, .14), crown(.440, .42, .08), crown(.415, .66, .20, .09), crown(.32, .70, .24, .09), crown(.16, .60, .2, .05)]), H.hollow(c), "leather", .016, .55, .30, 32)
     chunk(*loft([brim(0, .03, .66, (.34, .42), .12), brim(.55, .028, .66, (.34, .42), .12), brim(1, .022, .66, (.34, .42), .12), brim(1, -.026, .66, (.34, .42), .12), brim(.55, -.03, .66, (.34, .42), .12), brim(0, -.03, .66, (.34, .42), .12)], closed=True), c, "leather", .014, .7, .30, 35)
     chunk(*loft([band(.45, .035), band(.508, .035), band(.496, .170), band(.45, .170)], closed=True), "#a3224c", "matte", .012, .45, .3, 40)
     for o in tile("G", .21, .04): xf(o, rot=(0, 12, 22)); xf(o, (.19, -.475, .15))
-    sweatband(.505, col="#24152e"); wear(n)
+    wear(n)
 
 
 def krona():
@@ -168,8 +168,8 @@ def krona():
 def kurent():
     n = len(ALL); fur([(.535, -.04), (.55, .14), (.52, .30), (.43, .46), (.29, .58)], "#f3ecdc", "#b9ab94", tips=.12, n=15, seed=8); roomy(n, .11)
     for s in (-1, 1):
-        P = [(s * .42, .02, .32), (s * .60, .02, .40), (s * .70, .01, .54), (s * .69, -.01, .68), (s * .60, -.03, .80)]
-        chunk(*limb(P, [.105, .098, .082, .058, .012], 7), lambda c, nn: rgb("#d9c08c") if c[2] < .55 else rgb("#a9875a"), "leather", .010, .45, .2, 22)
+        P = [(s * .42, .02, .25), (s * .61, .02, .30), (s * .735, .01, .41), (s * .750, -.01, .51), (s * .68, -.03, .605)]
+        chunk(*limb(P, [.105, .098, .082, .058, .012], 7), lambda c, nn: rgb("#d9c08c") if c[2] < .42 else rgb("#a9875a"), "leather", .010, .45, .2, 22)
         for i, (c, dx, dz) in enumerate((("#e23b3b", .0, -.40), ("#ffc93c", .05, -.46), ("#2f9c63", .10, -.38), ("#3478d4", .14, -.44))):
             w = .034; x = s * (.45 + dx); y = -.20 + .06 * i; z0 = .06; mid = (z0 + dz) / 2
             V = [(x - w, y, z0), (x + w, y, z0), (x + w + s * .03, y - .05, mid), (x - w + s * .03, y - .05, mid), (x + w + s * .05, y - .01, dz), (x + s * .05, y - .01, dz + .055), (x - w + s * .05, y - .01, dz)]; chunk(*_thick(V, [(0, 1, 2, 3), (3, 2, 4, 5, 6)], .012), c, "matte", hi=.2, grad=.15, edge=.003)
@@ -246,7 +246,7 @@ def edelweiss(R=.13):
 def planinski():
     n = len(ALL); c = "#6f8a3c"; m = 14
     def cr(q, z, dx=0, lean=0): return [(x + dx, y, zz + lean * x) for x, y, zz in crown(q, z)]
-    chunk(*loft([cr(.485, -.04), cr(.480, .15), cr(.445, .38, -.02, -.10), cr(.365, .57, -.05, -.26), cr(.215, .68, -.12, -.22), cr(.06, .665, -.12)]), c, "matte", .016, .42, .38, 30)
+    chunk(*loft([cr(.485, .002), cr(.480, .15), cr(.445, .38, -.02, -.10), cr(.365, .57, -.05, -.26), cr(.215, .68, -.12, -.22), cr(.06, .665, -.12)]), H.hollow(c), "matte", .016, .42, .38, 30)
     e = (.50, (.17, .28), .15); b = lambda k, dz: brim(k, dz, *e)
     chunk(*loft([b(0, .03), b(.55, .028), b(1, .022), b(1, -.026), b(.55, -.03), b(0, -.03)], closed=True), c, "matte", .014, .55, .3, 32)
     chunk(*loft([band(.45 + .02, .035), band(.512, .035), band(.498, .150), band(.45 + .02, .150)], caps=False), "#7a2f2a", "matte", .010, .45, .3, 40)
@@ -262,12 +262,12 @@ def planinski():
     chunk(*limb([(x, -.022, z) for x, z in [(-.005, -.08)] + S[:4]], [.013, .013, .012, .010, .004], 4), "#7a2350", "matte", 0, 0, 0)
     for o in ALL[f:]: xf(o, rot=(-4, 6, 26), scale=1.05); xf(o, (.37, -.385, .16))
     for o in edelweiss(.175): xf(o, rot=(-10, 0, 34)); xf(o, (.325, -.465, .165))
-    sweatband(.505, col="#3f5022"); wear(n, (-9, -5, 3))
+    wear(n, (-9, -5, 3))
 
 
 def cilinder():
     n = len(ALL); c = "#1f7f55"
-    chunk(*loft([band(.435, -.04), band(.440, .10), band(.455, .50), band(.500, .80), band(.455, .805), band(.415, .74), band(.05, .72)]), lambda cc, nn: rgb("#15573c") if nn[2] > .3 and cc[2] < .78 else rgb(c), "leather", .016, .55, .34, 30)
+    chunk(*loft([band(.435, .002), band(.440, .10), band(.455, .50), band(.500, .80), band(.455, .805), band(.415, .74), band(.05, .72)]), lambda cc, nn: rgb("#15573c") if nn[2] > .3 and cc[2] < .78 else H.hollow(c)(cc, nn), "leather", .016, .55, .34, 30)
     b = lambda k, dz: brim(k, dz, .56, (.27, .33), .15)
     chunk(*loft([b(0, .03), b(.55, .028), b(1, .024), b(1, -.030), b(.55, -.032), b(0, -.03)], closed=True), c, "leather", .014, .65, .30, 32)
     chunk(*loft([band(.40 + .02, .035), band(.462, .035), band(.468, .200), band(.40 + .02, .200)], caps=False), "#4f2d6b", "silk", .010, .45, .3, 40)
@@ -279,7 +279,7 @@ def cilinder():
         chunk([(-.062, -.058, .010), (-.030, -.058, .052), (.0, -.058, .058), (-.045, -.058, -.012)], [(0, 1, 2, 3)], "#ffffff", "glow", 0, 0, 0, levels=0)
         for i in range(0, 8, 2): x, z = gon(.131, 8, 0)[i]; chunk([(x + a, -.064, z + b) for a, b in gon(.013, 10)], [tuple(range(10))], "#4a2a16", "matte", 0, 0, 0, levels=0)
         for o in ALL[k:]: xf(o, rot=(0, 0, s * 19)); xf(o, (s * .178, -.475, .27))
-    sweatband(.500, col="#123f2c"); wear(n, (-10, -4, 3))
+    wear(n, (-10, -4, 3))
 
 
 # -------------------------------------------------------------- moustaches

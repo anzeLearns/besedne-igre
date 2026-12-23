@@ -115,7 +115,7 @@ for (const name of ["hangman", "wardrobe", "groga", "nace", "zala", "chest-moust
     await run(src, `${dst}.glb`, [0.004]);
     continue;
   }
-  const [most, mostLow] = { hangman: [3000, 1000], wardrobe: [3300, 1700] }[name] || [6000, Infinity];
+  const [most, mostLow] = { hangman: [3000, 1000], wardrobe: [3900, 1700] }[name] || [6000, Infinity];
   await run(src, `${dst}.glb`, [0.004, 0.005, 0.006, 0.008], most, true);
   // For browsers that draw without a graphics card.
   await run(src, `${dst}-low.glb`, [0.01, 0.013, 0.016, 0.02], mostLow);
