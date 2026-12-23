@@ -195,12 +195,13 @@ export class Hangman {
       figure[node.name] = [...node.children];
     }
     figure.fist &&= scene.getObjectByName("fist");
+    figure.fist?.position.setScalar(0); // like the things in the wardrobe
   }
 
   become(who) {
     const figure = this.figures[who];
     if (!figure || this.who === who) return;
-    for (const [name, meshes] of Object.entries(this.figures[this.who])) this.nodes[name].remove(...meshes);
+    for (const [name, meshes] of Object.entries(this.figures[this.who])) if (name !== "fist") this.nodes[name].remove(...meshes);
     for (const [name, meshes] of Object.entries(figure)) if (name !== "fist") this.nodes[name].add(...meshes);
     this.who = who;
     this.measure();
@@ -289,6 +290,9 @@ export class Hangman {
     for (const figure of Object.values(this.figures)) figure.fist?.removeFromParent();
     for (const child of armLoL.children) child.visible = !this.held;
     if (this.held) armLoL.add(fist);
+    // Her waist is slimmer than his, and so is the belt.
+    const slim = this.who === "kavbojka" && !this.held ? 0.87 : 1;
+    weapon?.scale.set(slim, 1, slim);
     if (weapon) (this.held ? armLoL : torso).add(weapon);
   }
 
@@ -792,8 +796,10 @@ export class Hangman {
     n.smile.visible = mood === "happy" || Boolean(this.posing);
     n.mouth.visible = !n.smile.visible;
     n.mouth.scale.y = n.smile.scale.y = f.mouth;
-    n.moustache.rotation.z = Math.sin(now * 2.3) * 0.015 + (cheer ? wave * 0.05 : 0);
-    n.moustache.position.y = this.home.moustache.y + (f.mouth - 1) * 0.03;
+    // Her hair stays on her head when she smiles.
+    const lip = this.who === "kavbojka" ? 0 : 1;
+    n.moustache.rotation.z = (Math.sin(now * 2.3) * 0.015 + (cheer ? wave * 0.05 : 0)) * lip;
+    n.moustache.position.y = this.home.moustache.y + (f.mouth - 1) * 0.03 * lip;
     const px = 0.12 + clamp(this.look.x * facing, -1, 1) * 0.3;
     const py = -0.16 - clamp(this.look.y * facing, -1, 1) * 0.24;
     n.pupilL.rotation.set(py, px, 0);
