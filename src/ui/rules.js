@@ -1,8 +1,9 @@
+import { asset } from "../assets.js";
 import { CHALLENGE_LIVES, CHALLENGE_MISTAKES, WORDS_PER_DAY } from "../game/challenge.js";
 
 const card = (image, title, items) => `
   <article class="rule">
-    <img src="./assets/icons/${image}.webp" alt="" width="72" height="72" />
+    <img src="${asset(`icons/${image}.webp`)}" alt="" width="72" height="72" />
     <div>
       <h3>${title}</h3>
       <ul>${items.map((item) => `<li>${item}</li>`).join("")}</ul>
@@ -15,7 +16,7 @@ export function renderRules(firstVisit) {
       <section class="sheet">
         <button class="round-button close" type="button" data-action="dismiss-intro" aria-label="Zapri pravila">×</button>
         <header class="sheet-head">
-          <img src="./assets/icons/hero.webp" alt="" width="150" height="178" />
+          <img src="${asset("icons/hero.webp")}" alt="" width="150" height="178" />
           <div>
             <h2 id="rules-title">Vislice <span>Na črko</span></h2>
             <p class="sheet-lead">Ugibaj besede po kategorijah in preživi čim dlje.</p>
@@ -64,7 +65,7 @@ export function renderChallengeIntro(day, unused) {
   return `
     <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="challenge-title">
       <section class="sheet small">
-        <img class="sheet-badge" src="./assets/icons/cat-izziv.webp" alt="" width="120" height="120" />
+        <img class="sheet-badge" src="${asset("icons/cat-izziv.webp")}" alt="" width="120" height="120" />
         <h2 id="challenge-title">Dnevni izziv</h2>
         <p class="sheet-lead">${DAYS[day]}, težavnost ${day + 1} od 7</p>
         <p class="threat" aria-hidden="true">${DAYS.map((_, i) => `<i${i <= day ? ' class="on"' : ""}></i>`).join("")}</p>

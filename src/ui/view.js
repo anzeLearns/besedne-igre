@@ -1,3 +1,4 @@
+import { asset } from "../assets.js";
 import { getCurrentCategory, getSelectedCategories } from "../game/na-crko-engine.js";
 import { MAX_LIVES, getLevelInfo } from "../game/na-crko-state.js";
 import { solvedCount, weekday } from "../game/challenge.js";
@@ -12,7 +13,7 @@ const KEYBOARD_ROWS = [
 ];
 
 const HEART = '<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 21 2.6 11.6A6 6 0 0 1 11 3l1 1 1-1a6 6 0 0 1 8.4 8.6Z"/></svg>';
-const icon = (id) => `./assets/icons/cat-${id}.webp`;
+const icon = (id) => asset(`icons/cat-${id}.webp`);
 
 const TEMPLATE = `
   <main class="game">
@@ -373,7 +374,7 @@ export class View {
       button.dataset.label = label;
       button.setAttribute("aria-label", label);
       button.title = label;
-      this.$("mode-icon").src = challenge ? "./assets/icons/icon-192.png" : icon("izziv");
+      this.$("mode-icon").src = challenge ? asset("icons/icon-192.png") : icon("izziv");
       setText(this.$("mode-label"), label);
     }
     button.classList.toggle("fresh", !challenge && status !== "done");

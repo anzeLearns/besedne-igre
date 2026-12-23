@@ -1,3 +1,4 @@
+import { asset } from "../assets.js";
 import {
   BackSide, Box3, BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, NeutralToneMapping, PCFShadowMap,
   PerspectiveCamera, PlaneGeometry, PMREMGenerator, Raycaster, Scene, ShaderMaterial, ShadowMaterial, SphereGeometry, Vector2,
@@ -101,11 +102,11 @@ export class Stage {
   }
 
   async load() {
-    const file = await gltf.loadAsync(`./assets/models/hangman.glb`);
+    const file = await gltf.loadAsync(asset("models/hangman.glb"));
     this.hangman = new Hangman(file.scene, { lite: this.lite, tweens: this.tweens, fx: this.fx, calm: this.calm });
     this.group.add(this.hangman.root);
     if (this.world) this.hangman.setTufts(WORLDS[this.world].tufts);
-    const wardrobe = await gltf.loadAsync("./assets/models/wardrobe.glb");
+    const wardrobe = await gltf.loadAsync(asset("models/wardrobe.glb"));
     prepareMaterials(wardrobe.scene, this.lite);
     this.hangman.outfit = this.outfit;
     this.hangman.addWardrobe(wardrobe.scene);
@@ -116,7 +117,7 @@ export class Stage {
 
   // Črni Brk, Jaka and the chest are fetched while the first letter is played.
   loadBoss() {
-    this.bossFile ||= Promise.all(["boss", "chest"].map((name) => gltf.loadAsync(`./assets/models/${name}.glb`))).then(([boss, chest]) => {
+    this.bossFile ||= Promise.all(["boss", "chest"].map((name) => gltf.loadAsync(asset(`models/${name}.glb`)))).then(([boss, chest]) => {
       const options = { lite: this.lite, tweens: this.tweens, fx: this.fx, calm: this.calm };
       this.boss = new Boss(boss.scene, options);
       this.group.add(this.boss.root, this.boss.bird, this.boss.air);
@@ -390,7 +391,7 @@ export class Stage {
   loadItems(id) {
     if (!Object.keys(WORLDS[id].items).length) return Promise.resolve({});
     if (!this.itemSets.has(id)) {
-      const promise = gltf.loadAsync(`./assets/models/items-${id}${this.lite ? "-lite" : ""}.glb`).then(({ scene }) => {
+      const promise = gltf.loadAsync(asset(`models/items-${id}${this.lite ? "-lite" : ""}.glb`)).then(({ scene }) => {
         prepareMaterials(scene, this.lite);
         return Object.fromEntries([...scene.children].map((child) => {
           // Every item fills the same space, whatever its proportions.

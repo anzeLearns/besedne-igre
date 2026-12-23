@@ -1,5 +1,7 @@
 // Without WebGL the same art is shown as still images: the world as a CSS
 // background and one pre-rendered picture per step of the drawing.
+import { asset } from "../assets.js";
+
 export class StillStage {
   constructor(canvas) {
     canvas.remove();
@@ -48,7 +50,7 @@ export class StillStage {
   }
 
   paint() {
-    if (this.world) this.back.style.backgroundImage = `url("./assets/worlds/${this.world}-${this.orientation}.webp")`;
+    if (this.world) this.back.style.backgroundImage = `url("${asset(`worlds/${this.world}-${this.orientation}.webp`)}")`;
   }
 
   async setWorld(id) {
@@ -58,6 +60,6 @@ export class StillStage {
 
   setProgress(wrong, max) {
     this.figure.hidden = wrong === 0;
-    if (wrong) this.figure.src = `./assets/still/${max}-${wrong}.webp`;
+    if (wrong) this.figure.src = asset(`still/${max}-${wrong}.webp`);
   }
 }

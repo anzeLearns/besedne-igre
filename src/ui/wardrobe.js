@@ -9,7 +9,7 @@ export const cellOf = (key) => {
 };
 const picture = (key, kind = "items") => {
   const [x, y] = cellOf(key);
-  return `<i class="pic ${kind}" style="background-position:${x * 20}% ${y * 50}%" aria-hidden="true"></i>`;
+  return `<i class="pic${kind === "worn" ? " worn" : ""}" style="background-position:${x * 20}% ${y * 50}%" aria-hidden="true"></i>`;
 };
 export const hatPicture = (id = "") => picture(`hat_${id}`);
 

@@ -1,3 +1,4 @@
+import { asset } from "../assets.js";
 import { Mesh, NoColorSpace, PlaneGeometry, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector2, Vector4, LinearFilter } from "../../vendor/three.js";
 
 const VERTEX = `
@@ -56,8 +57,8 @@ export function loadPlate(categoryId, orientation) {
   const key = `${categoryId}-${orientation}`;
   if (!cache.has(key)) {
     const promise = Promise.all([
-      loadTexture(`./assets/worlds/${key}.webp`, SRGBColorSpace),
-      loadTexture(`./assets/worlds/${key}-depth.webp`, NoColorSpace)
+      loadTexture(asset(`worlds/${key}.webp`), SRGBColorSpace),
+      loadTexture(asset(`worlds/${key}-depth.webp`), NoColorSpace)
     ]).then(([color, depth]) => ({ color, depth }));
     promise.catch(() => cache.delete(key));
     cache.set(key, promise);
