@@ -526,7 +526,9 @@ async function keepForOffline() {
   for (const file of ["worlds/obracun-L.webp", "worlds/obracun-L-depth.webp", "worlds/obracun-P.webp", "worlds/obracun-P-depth.webp", "models/boss.glb", "models/chest.glb", "icons/cat-obracun.webp", "icons/items.webp", "icons/worn.webp"]) {
     urls.add(new URL(asset(file), document.baseURI).href);
   }
-  for (const url of urls) await fetch(url);
+  // Read to the end: an unread answer keeps the worker busy, and then a new
+  // version cannot take over.
+  for (const url of urls) if (!(await caches.match(url))) await (await fetch(url)).arrayBuffer();
 }
 
 async function start() {

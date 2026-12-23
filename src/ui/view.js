@@ -178,7 +178,7 @@ export class View {
       const kind = result === "solved" ? "solved" : result === "failed" ? "failed" : current ? "current" : "locked";
       const label = { solved: "Rešeno", failed: "Zgrešeno", current: "Trenutno", locked: "Zaklenjeno" }[kind];
       const mark = { solved: "✓", failed: "✕", current: "", locked: "" }[kind];
-      return `<li class="${kind}" title="${escapeHtml(c.label)}: ${label}"><img src="${icon(c.id)}" alt="${escapeHtml(c.label)}: ${label}" width="28" height="28" />${mark ? `<b aria-hidden="true">${mark}</b>` : ""}</li>`;
+      return `<li class="${kind}" role="img" title="${escapeHtml(c.label)}: ${label}" aria-label="${escapeHtml(c.label)}: ${label}">${mark}</li>`;
     }).join("");
     if (this.stepsMarkup !== markup) {
       this.stepsMarkup = markup;
