@@ -8,7 +8,8 @@ import { advanceState, guessLetter, prepareGame } from "../src/game/na-crko-engi
 import { ALPHABET, LETTER_LEVELS, MAX_LIVES, MISTAKES, STAGE_CONFIGS, createGameState, getTargetLevel } from "../src/game/na-crko-state.js";
 import { createDefaultProfile } from "../src/game/na-crko-storage.js";
 import { wordLevel } from "../src/game/word-level.js";
-import { WORLDS, pickItems } from "../src/scene/worlds.js";
+import { SPOTS } from "../src/scene/spots.js";
+import { SHOWN, WORLDS, pickItems } from "../src/scene/worlds.js";
 
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 
@@ -27,22 +28,36 @@ test("every category has a world, both backgrounds, items and a badge", () => {
     for (const file of [...plates, `icons/cat-${id}.webp`, `models/${id}.glb`, `models/chest-${slot}.glb`]) assert.ok(existsSync(`assets/${file}`), file);
   }
   for (const { id } of naCrkoCategories) {
-    for (const file of [`worlds/${id}-L.webp`, `worlds/${id}-P.webp`, `models/items-${id}.glb`, `icons/cat-${id}.webp`]) {
+    for (const file of [`worlds/${id}-L.webp`, `worlds/${id}-P.webp`, `worlds/${id}-L-things.webp`, `worlds/${id}-P-things.webp`, `icons/cat-${id}.webp`]) {
       assert.ok(existsSync(`assets/${file}`), file);
     }
   }
 });
 
-test("a floating item never gives the answer away", () => {
+test("an item never gives the answer away", () => {
   for (const { id, answers } of naCrkoCategories) {
     const words = new Set(answers.map((a) => a.word));
     for (const [item, giveaways] of Object.entries(WORLDS[id].items)) {
       for (const word of giveaways) {
         assert.ok(words.has(word), `${id}/${item}: ${word} is not one of the answers`);
-        for (let i = 0; i < 20; i += 1) assert.ok(!pickItems(id, word, 6).includes(item));
+        for (let i = 0; i < 20; i += 1) assert.ok(!pickItems(id, word, SHOWN).includes(item));
       }
     }
-    for (const word of words) assert.ok(pickItems(id, word, 6).length >= 6, `${id}: ${word}`);
+    for (const word of words) assert.ok(pickItems(id, word, SHOWN).length >= SHOWN - 1, `${id}: ${word}`);
+  }
+});
+
+test("every item has its place in both pictures of its world", () => {
+  for (const [id, { items }] of Object.entries(WORLDS)) {
+    if (!Object.keys(items).length) continue;
+    for (const [orientation, [width, height]] of [["L", [2176, 1224]], ["P", [1224, 2176]]]) {
+      const spots = SPOTS[id][orientation];
+      assert.deepEqual(Object.keys(spots).sort(), Object.keys(items).sort(), `${id}-${orientation}`);
+      for (const [name, [x, y, w, h, ...sheet]] of Object.entries(spots)) {
+        assert.ok(x >= 0 && y >= 0 && x + w <= width && y + h <= height, `${id}-${orientation} ${name}`);
+        assert.ok([x, y, w, h].every((n) => n % 8 === 0) && sheet.length === 4, name); // whole pixels in the depth map
+      }
+    }
   }
 });
 

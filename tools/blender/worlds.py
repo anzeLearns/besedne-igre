@@ -1,4 +1,6 @@
-"""Category worlds: Cycles plates + depth.  python worlds.py out_dir world[,world] [L|P|LP] [scale] [samples]
+"""Category worlds: Cycles plates + depth.  python worlds.py out_dir world[,world] [L|P|LP] [scale] [samples] [look|base|things|all|thing+thing|patch:x0,y0,x1,y1]
+A patch (shares of the picture) is drawn anew and laid into the raw picture that is already there.
+The plates of the game: scale .85 for the worlds with things in them (spots.py), 1 for the others.
 
 The camera is level (no pitch) with lens shift, so the game can rebuild exactly
 the same projection for any crop:  camera at (0,-17,2.1), image plane at y=0."""
@@ -331,7 +333,13 @@ def zival():
     # eyes in the dark
     for x, y, z in ((-5.2, 7.2, 3.0), (4.6, 10.4, 3.4), (7.4, 9.4, 1.6), (-1.0, 9.0, 3.9), (10.4, 9.6, 3.6)):
         for s in (-1, 1): ell((.07, .03, .085), (x + s * .11, y, z), "#ffe35a", n=16, emit=5); ell((.022, .02, .06), (x + s * .11, y - .028, z), "#10100a", n=10)
-    inst(item("owl"), (-3.42, 2.2, 3.62), 25, .95); inst(item("frog"), (4.55, 1.88, -.06), -20, .55); inst(item("snail"), (-2.95, -.9, 0), 10, .55)
+    # an old tree with a bough over the clearing, and a puddle with one lily pad
+    old = join([tube([(0, 0, -.3), (.10, 0, 1.4), (-.06, 0, 3.0), (.15, 0, 5.4), (.3, 0, 8.5)], [.62, .42, .40, .38, .44], seg=36, sub=16, twist=lambda t, a: 1 + .13 * math.sin(a * 5 + t * 7) + .06 * math.sin(a * 11 - t * 9)),
+                tube([(.0, 0, 2.15), (-.75, -.25, 2.52), (-1.6, -.38, 2.62), (-2.25, -.40, 2.98), (-2.5, -.42, 3.35)], [.26, .17, .135, .09, .03], seg=18, sub=10), tube([(-1.9, -.40, 2.76), (-2.45, -.52, 2.66), (-2.8, -.6, 2.78)], [.075, .05, .012], seg=10, sub=6)]
+               + [tube([(.3 * math.cos(a), .3 * math.sin(a), .8), (.7 * math.cos(a), .7 * math.sin(a), .22), (1.4 * math.cos(a + .2), 1.4 * math.sin(a + .2), -.15)], [.22, .17, .04], seg=14, sub=8) for a in np.linspace(.4, TAU + .4, 7)[:-1]])
+    displace(old, .07, 2.4, 3, 9); paint(old, lambda q: mix(noisy("#35566a", "#182f3c", 1.6, 1.2)(q), rgb("#3aa876"), .6 * smooth(.05, .45, fbm(q, 1.1, 3, 4)))); place(old, (4.05, 6.0, h(4.05, 6)))
+    pud = grid(lambda u, v: ((.86 + .10 * math.sin(3 * u * TAU + 1)) * v * math.cos(u * TAU), (.60 + .06 * math.sin(2 * u * TAU)) * v * math.sin(u * TAU), .012 + .02 * smooth(.9, 1, v) * (1 - v) * 10), 70, 10, color="#2b93a8", rough=.05, coat=1, emit=.10); place(pud, (1.98, 2.2, 0))
+    rim = tube([((.89 + .10 * math.sin(3 * a + 1)) * math.cos(a), (.63 + .06 * math.sin(2 * a)) * math.sin(a), .0) for a in np.linspace(0, TAU, 40)[:-1]], .05, "#33564a", closed=True, seg=10, sub=2, rough=.9); displace(rim, .03, 5, 3); place(rim, (1.98, 2.2, 0)); inst(pad, (2.36, 2.1, .03), 200, .95)
     # moon with halo
     ell(4.0, (3.2, 90, 15.5), "#e8f7ff", n=60, emit=3.0); light((0, 30, 12), 5200, "#9fdcff", 3)
     for i in range(240):
@@ -397,9 +405,9 @@ def predmet():
     for c in ("#e63946", "#2fae66", "#ffb81c", "#8b5cf6", "#ff7f3f", "#38b6e8"):
         hx = place(prism([(.12 * math.cos(a), .12 * math.sin(a)) for a in np.linspace(0, TAU, 7)[:-1]], 3.0, c, bev=.012, rough=.3, coat=.4), rot=(90, 0, 0), loc=(0, 0, 1.5)); cn = lathe([(.115, 3.0), (.04, 3.32)], "#f0cc98", seg=30, sharp=True); tp = lathe([(.045, 3.30), (0, 3.45)], c, seg=20, sharp=True); pcl.append(lib_(join([hx, cn, tp])))
     for i, a in enumerate(np.linspace(0, TAU, 7)[:-1]): inst(pcl[i], (-2.6 + .4 * math.cos(a), 7.2 + .4 * math.sin(a), .1), 0, 1, -9 * math.sin(a), 9 * math.cos(a))
-    inst(pcl[0], (-2.9, -2.6, .11), 0, .8, 90, 0).rotation_euler = (math.radians(90), 0, math.radians(64)); inst(pcl[5], (3.0, -4.6, .11), 0, .8).rotation_euler = (math.radians(90), 0, math.radians(-70))
+    inst(pcl[0], (-3.35, -2.0, .11), 0, .8, 90, 0).rotation_euler = (math.radians(90), 0, math.radians(172)); inst(pcl[5], (6.0, -3.4, .11), 0, .8).rotation_euler = (math.radians(90), 0, math.radians(-78))
     # ruler, blocks, buttons, clips, spool
-    rl = box((9, 1.0, .06), color="#ffcf4d", bev=.02, dens=.05, rough=.3, coat=.4); paint(rl, lambda q: mix(np.tile(np.array(rgb("#ffcf4d")), (len(q), 1)), rgb("#5a3310"), (q[:, 2] > .02) * (np.abs((q[:, 0] * 5) % 1 - .5) > .42) * (q[:, 1] > np.where(np.abs(q[:, 0] % 1 - .5) > .42, .05, .25)))); place(rl, (6.2, -.9, .03), (0, 0, -7))
+    rl = box((9, 1.0, .06), color="#ffcf4d", bev=.02, dens=.05, rough=.3, coat=.4); paint(rl, lambda q: mix(np.tile(np.array(rgb("#ffcf4d")), (len(q), 1)), rgb("#5a3310"), (q[:, 2] > .02) * (np.abs((q[:, 0] * 5) % 1 - .5) > .42) * (q[:, 1] > np.where(np.abs(q[:, 0] % 1 - .5) > .42, .05, .25)))); place(rl, (6.9, -.9, .03), (0, 0, -7))
     def block(ch, c, loc, rz, s):
         b = [box((1, 1, 1), color="#f2cf98", bev=.07, rough=.5)]
         for k in range(4):
@@ -418,7 +426,8 @@ def predmet():
     ld = lathe([(0, .5), (.25, .48), (.5, .25), (1.05, -.65), (1.0, -.65), (.45, .18), (0, .3)], "#ffb52e", seg=60, sub=6, rough=.3, coat=.5); place(ld, (10.8, 4.5, 5.6), (0, 24, 0)); ell(.33, (10.65, 4.45, 5.15), "#fff0c0", emit=7, n=30); light((10.6, 4.3, 4.6), 380, "#ffd58a", .5)
     # dust motes
     for _ in range(140): ell(R.uniform(.008, .02), (R.uniform(-5, 12), R.uniform(-4, 12), R.uniform(.5, 7)), "#fff2c8", n=8, emit=2.5)
-    inst(item("key"), (2.4, -2.9, .10), 0, .95).rotation_euler = (math.radians(90), 0, math.radians(50))
+    inst(item("key"), (3.1, -2.6, .10), 0, .95).rotation_euler = (math.radians(90), 0, math.radians(50))
+    X = lambda x, y: x * (y + D) / D; tube([(X(1.60, 16.3), 16.6, 4.06), (X(1.60, 16.3), 16.0, 4.06), (X(1.60, 16.3), 15.92, 4.2)], .05, "#e0a83c", seg=12, rough=.3, metal=.9)  # a hook for the key
     return dict(fog=("#ffe2b8", 24, .012, .16), ev=.05)
 
 
@@ -458,7 +467,7 @@ def drzava():
     land("eiffel", -4.3, 13, 1.3, 2.2, 0, 0, 2.2); land("pyramid", 5.0, 16, .8, 2.8, 1, 0, 1.25); land("bigben", 9.8, 12.5, 1.0, 1.9, 2, 0, 2.0); land("torii", .9, 24, 2.2, 2.5, 3, 0, 1.45); land("windmill", 14.6, 21, 2.0, 2.9, 0, 0, 1.7)
     land("eiffel", 19, 40, 5, 3.0, 1, 30, 1.9); land("castle", -9.5, 32, 3.4, 3.4, 2, 0, 1.5); land("torii", 8.6, 38, 4.6, 2.7, 3, 0, 1.4); land("pyramid", -2.6, 46, 4.6, 3.6, 1)
     b = item("balloon")
-    for x, y, z, s in ((2.6, 9.5, 4.2, 1.55), (-2.6, 17, 5.6, 1.6), (7.4, 11.5, 5.2, 1.3), (12.8, 17, 6.8, 2.0), (5.5, 28, 7.6, 1.8), (-6.6, 26, 7.4, 1.8), (17.5, 30, 8.8, 2.0), (.6, 36, 8.6, 1.6)): inst(b, (x, y, z - .6), x * 40, s)
+    for x, y, z, s in ((-2.6, 17, 5.6, 1.6), (7.4, 11.5, 5.2, 1.3), (12.8, 17, 6.8, 2.0), (5.5, 28, 7.6, 1.8), (-6.6, 26, 7.4, 1.8), (17.5, 30, 8.8, 2.0), (.6, 36, 8.6, 1.6)): inst(b, (x, y, z - .6), x * 40, s)
     # foreground props: globe, suitcases, signpost with flag bunting
     inst(item("globe"), (7.0, 1.6, h(7, 1.6)), -20, 2.2)
     def case(c, w, d, hh, loc, rz):
@@ -529,9 +538,11 @@ def poklic():
             for z in np.arange(.8, hh - .4, .7): box((.26, .05, .38), (x + a, y - 1.0, z), "#fff4cf" if R.random() < .5 else "#6fa8bd", bev=0, seg=1, rough=.3)
     # street props
     cone = lib_(join([box((.42, .42, .05), (0, 0, .025), "#ff7a1a", bev=.02), lathe([(.16, .04), (.035, .60), (0, .61)], "#ff7a1a", seg=40, sharp=True, rough=.5), lathe([(.118, .22), (.082, .38)], "#ffffff", seg=40, sharp=True, rough=.5)]))
-    for x, y, s in ((3.6, 2.0, 1.1), (4.4, .9, 1.0), (-3.5, 1.4, 1.1), (-3.0, 2.4, 1.0), (9.0, .4, 1.1)): inst(cone, (x, y, 0), x * 20, s)
+    for x, y, s in ((3.6, 2.0, 1.1), (4.4, .9, 1.0), (-3.5, 1.4, 1.1), (9.0, .4, 1.1)): inst(cone, (x, y, 0), x * 20, s)
     cr = [box((1, .8, .05), (0, 0, .03), "#c98a4a", bev=.01)] + [box((1, .05, .16), (0, s * .39, .15 + k * .2), "#d99a55", bev=.012) for s in (-1, 1) for k in range(3)] + [box((.05, .8, .16), (s * .49, 0, .15 + k * .2), "#d99a55", bev=.012) for s in (-1, 1) for k in range(3)] + [box((.08, .08, .70), (a * .47, b * .37, .35), "#a86a34", bev=.012) for a in (-1, 1) for b in (-1, 1)]
-    cr = lib_(join(cr)); inst(cr, (-3.7, 2.9, 0), 20, 1.2); inst(item("hardhat"), (-3.7, 2.8, .7), -14, .95); inst(cr, (4.3, 4.0, 0), -20, 1.2); inst(item("hammer"), (4.3, 3.9, .55), 0, 1.1); inst(cr, (9.6, 2.2, 0), 10, 1.3); inst(item("camera"), (9.6, 2.1, .86), 14, 1.1)
+    cr = lib_(join(cr)); inst(cr, (-3.7, 2.9, 0), 20, 1.2); inst(cr, (-2.12, 2.5, 0), -8, .9); inst(cr, (4.3, 4.0, 0), -20, 1.2); inst(item("hammer"), (4.3, 3.9, .55), 0, 1.1); inst(cr, (9.6, 2.2, 0), 10, 1.3); inst(item("camera"), (9.6, 2.1, .86), 14, 1.1)
+    tb = [box((1.62, .62, .07), (0, 0, .60), "#d99a55", bev=.02, rough=.6)] + [box((.07, .60, .07), (s * .62, 0, .54), "#a86a34", bev=.015) for s in (-1, 1)] + [box((.07, .07, .62), (s * .62, t * .20, .29), "#a86a34", rot=(t * 11, 0, 0), bev=.015) for s in (-1, 1) for t in (-1, 1)]
+    place(join(tb), (1.97, 3.0, 0), (0, 0, -3), (1, 1, 1))
     lp = item("lamp"); [inst(lp, (x, y, 0), 0, s) for x, y, s in ((-2.9, 5.4, 2.6), (4.7, 6.6, 2.7), (9.3, 5.0, 2.7))]
     pt = [lathe([(0, 0), (.28, 0), (.36, .40), (.40, .42), (.36, .46), (0, .42)], "#d9693f", seg=40, sharp=True, rough=.7)] + [tree(1.0, ("#2f8f4a", "#8fd15a"), 4)]; place(pt[1], (0, 0, .35)); pt = lib_(join(pt)); [inst(pt, (x, y, 0), x * 50, s) for x, y, s in ((-3.3, 6.0, 1.3), (.2, 7.6, 1.5), (4.9, 7.4, 1.5), (9.0, 6.4, 1.6), (8.3, 1.0, 1.2))]
     # bunting
@@ -646,6 +657,8 @@ def izziv():
         else: q = join([box((.5, .42, .16), (0, 0, .08), bev=.02, dens=.05), box((.36, .30, .10), (0, 0, .20), bev=.02, dens=.05), lathe([(.13, .24), (.10, .8), (.06, 1.12), (0, 1.2)], seg=5, sub=6, rough=.95)])
         modify(q, "TRIANGULATE"); modify(q, "SUBSURF", subdivision_type="SIMPLE", levels=2, render_levels=2); displace(q, .025, 6, 3, k); paint(q, lambda c: mix(stone(c), rgb("#3f5a3a"), .6 * smooth(.25, 0, c[:, 2]))); G.append(lib_(q))
     for x, y, k, s in ((-3.4, 1.9, 0, 1.15), (-2.5, 3.9, 2, 1.1), (3.0, 4.1, 1, 1.15), (4.3, 3.0, 0, 1.25), (5.5, 3.9, 2, 1.35), (6.9, 2.5, 3, 1.3), (1.0, 5.6, 3, 1.05), (-.9, 6.2, 1, 1.0), (2.2, 7.4, 2, 1.1), (4.6, 7.0, 0, 1.2), (7.9, 6.3, 1, 1.3), (-5.6, 5.2, 3, 1.2), (.2, 9.2, 0, 1.1), (6.5, 10, 3, 1.4), (9.8, 1.2, 0, 1.2), (3.3, 11, 1, 1.2), (-2.4, 9.8, 0, 1.1), (10.6, 7.8, 2, 1.5)): inst(G[k], (x, y, h(x, y) - .06), R.uniform(-22, 22), s, R.uniform(-9, 9), R.uniform(-10, 10))
+    tomb = [box((1.72, .72, .13), (0, 0, .07), bev=.03, dens=.08), box((1.50, .56, .36), (0, 0, .30), bev=.03, dens=.08), box((1.78, .76, .12), (0, 0, .53), bev=.035, dens=.08)] + [box((.10, .06, .34), (x, -.29, .30), bev=.02, dens=.08) for x in (-.70, -.24, .24, .70)]
+    tomb = join(tomb); displace(tomb, .022, 6, 3, 5); paint(tomb, lambda c: mix(stone(c), rgb("#3f5a3a"), .6 * smooth(.25, 0, c[:, 2]))); place(tomb, (1.97, 3.4, 0), (0, 0, -4))
     # iron fence behind the graves
     pk = lib_(join([tube([(0, 0, -.1), (0, 0, 1.15)], .022, "#17121c", seg=8, rough=.4, metal=.6), lathe([(.045, 1.13), (.03, 1.2), (0, 1.36)], "#17121c", seg=8, sub=3, rough=.4, metal=.6)]))
     fx = lambda t: (-9 + 24 * t, 13.4 + 1.2 * math.sin(t * 5))
@@ -657,9 +670,9 @@ def izziv():
         for a, b in ((0, .42), (.50, 1)): tube([(*fx(t), h(*fx(t)) + z * 1.25) for t in np.linspace(a, b, 30)], .020, "#17121c", seg=6, sub=2, rough=.4, metal=.6)
     # pumpkins, candles, skulls
     pu, ca, sk = item("pumpkin"), item("candle"), item("skull")
-    for x, y, s, r in ((-3.1, .55, .72, 22), (-2.55, .95, .45, 10), (3.55, 1.5, .85, -16), (4.35, 1.15, .52, -24), (6.1, .6, 1.0, -20), (8.2, .1, .75, -26), (-4.7, 1.4, .9, 26), (2.0, 5.2, .7, 0), (7.4, -2.6, .7, -28), (-2.2, 6.6, .8, 10), (-1.95, -5.2, .55, 24), (2.05, -6.2, .62, -20)): inst(pu, (x, y, h(x, y) - .03), r, s); light((x, y - .62 * s, h(x, y) + .28 * s), 13 * s * s, "#ff8a22", .1)
-    for x, y, s in ((-2.85, 1.65, .55), (3.1, 3.4, .6), (4.9, 2.2, .65), (7.0, 1.6, .7), (.7, 5.0, .6), (5.2, -.6, .55), (-2.3, -3.6, .5), (2.4, -4.2, .5)): inst(ca, (x, y, h(x, y) - .02), x * 40, s); light((x, y - .2, h(x, y) + 1.0 * s), 20 * s, "#ffb454", .08)
-    for x, y, s, r in ((2.85, 2.35, .42, -30), (5.6, 1.5, .50, 14), (-3.75, .1, .42, 34), (9.0, -1.4, .5, -20), (1.7, -5.0, .40, 20)): inst(sk, (x, y, h(x, y) - .04), r, s)
+    for x, y, s, r in ((-3.1, .55, .72, 22), (-2.55, .95, .45, 10), (3.55, 1.5, .85, -16), (4.35, 1.15, .52, -24), (6.1, .6, 1.0, -20), (8.2, .1, .75, -26), (-4.7, 1.4, .9, 26), (7.4, -2.6, .7, -28), (-2.2, 6.6, .8, 10), (-1.95, -5.2, .55, 24), (2.05, -6.2, .62, -20)): inst(pu, (x, y, h(x, y) - .03), r, s); light((x, y - .62 * s, h(x, y) + .28 * s), 13 * s * s, "#ff8a22", .1)
+    for x, y, s in ((-2.85, 1.65, .55), (3.1, 3.4, .6), (4.9, 2.2, .65), (7.0, 1.6, .7), (5.2, -.6, .55), (-2.3, -3.6, .5), (2.4, -4.2, .5)): inst(ca, (x, y, h(x, y) - .02), x * 40, s); light((x, y - .2, h(x, y) + 1.0 * s), 20 * s, "#ffb454", .08)
+    for x, y, s, r in ((5.6, 1.5, .50, 14), (-3.75, .1, .42, 34), (9.0, -1.4, .5, -20), (1.7, -5.0, .40, 20)): inst(sk, (x, y, h(x, y) - .04), r, s)
     # ravens and bats
     rv = lib_(join([ell((.10, .20, .11), (0, 0, .16), "#17131f", rot=(-24, 0, 0), rough=.35), ell((.075, .085, .075), (0, -.16, .30), "#17131f", rough=.35), lathe([(.030, 0), (.016, .06), (0, .11)], "#3a3340", seg=12, sub=3), prism([(-.05, 0), (.05, 0), (.07, .26), (-.07, .26)], .02, "#100d17", bev=.006)] + [ell(.014, (s * .058, -.205, .32), "#ff3b1f", n=10, emit=6) for s in (-1, 1)]))
     for x, y, z, r, s in ((5.5, 3.85, 1.36, 40, 1.25), (-2.5, 3.85, 1.08, -30, 1.1), (6.9, 2.5, 1.62, -60, 1.2)): inst(rv, (x, y, z + h(x, y) - .14), r, s)
@@ -806,8 +819,8 @@ def _own(name):
 W_ = dict(postaja=_own("postaja"), prelaz=_own("prelaz"), obracun=obracun, izziv=izziv, hrana=hrana, zival=zival, predmet=predmet, drzava=drzava, poklic=poklic, mesto=mesto)
 
 
-def render(name, outd, which, scale, samples):
-    import PIL.Image as PI
+def render(name, outd, which, scale, samples, what="all"):
+    import json
     sc = reset(); _c.clear(); random.seed(3); np.random.seed(3); R.seed(11)
     info = W_[name]()
     # low prop so stage objects never cover library originals
@@ -819,21 +832,46 @@ def render(name, outd, which, scale, samples):
     cd = nt.nodes.new("ShaderNodeCameraData"); dv = nt.nodes.new("ShaderNodeMath"); dv.operation = "DIVIDE"; dv.inputs[0].default_value = D / 4; em = nt.nodes.new("ShaderNodeEmission"); ou = nt.nodes.new("ShaderNodeOutputMaterial")
     nt.links.new(cd.outputs["View Z Depth"], dv.inputs[1]); nt.links.new(dv.outputs[0], em.inputs[0]); nt.links.new(em.outputs[0], ou.inputs[0])
     vl = sc.view_layers[0]
+    import spots as P
+    info["rects"] = json.load(open(f"{outd}/{name}.json")).get("rects", {}) if os.path.exists(f"{outd}/{name}.json") else {}
+
+    def shoot(to, pre):
+        """the picture and its depth: (D / z) / 4, sky = 0"""
+        sc.cycles.samples = samples; sc.cycles.use_denoising = True; sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - High Contrast"; sc.view_settings.exposure = info.get("ev", .25); vl.material_override = None
+        sc.render.image_settings.color_depth = "8"; sc.render.filepath = f"{pre}-raw.png"; bpy.ops.render.render(write_still=True)
+        sc.cycles.samples = 4; sc.cycles.use_denoising = False; sc.view_settings.view_transform = "Raw"; sc.view_settings.look = "None"; sc.view_settings.exposure = 0; vl.material_override = dm; old = sc.world; sc.world = None
+        sc.render.image_settings.color_depth = "16"; sc.render.filepath = f"{pre}-depth.png"; bpy.ops.render.render(write_still=True); sc.world = old
+        print("PLATE", pre, flush=True)
+
+    def border(x, y, X, Y): sc.render.use_border = True; sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = x / rw, X / rw, 1 - Y / rh, 1 - y / rh
+
     for v in which:
         x0, x1, z0, z1, rw, rh = WINDOWS[v]; rw, rh = int(rw * scale), int(rh * scale); big = max(x1 - x0, z1 - z0)
         cam.data.sensor_fit = "AUTO"; cam.data.angle = 2 * math.atan(big / 2 / D); cam.data.shift_x = ((x0 + x1) / 2) / big; cam.data.shift_y = ((z0 + z1) / 2 - CZ) / big
         sc.render.resolution_x, sc.render.resolution_y = rw, rh; sc.render.resolution_percentage = 100; sc.render.image_settings.file_format = "PNG"
-        sc.cycles.samples = samples; sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - High Contrast"; sc.view_settings.exposure = info.get("ev", .25); vl.material_override = None
-        p = f"{outd}/{name}-{v}-raw.png"; sc.render.filepath = p; bpy.ops.render.render(write_still=True)
-        # depth: stores (D / z) / 4, sky = 0
-        sc.cycles.samples = 4; sc.cycles.use_denoising = False; sc.view_settings.view_transform = "Raw"; sc.view_settings.look = "None"; sc.view_settings.exposure = 0; vl.material_override = dm; old = sc.world; sc.world = None
-        sc.render.image_settings.color_depth = "16"; pd = f"{outd}/{name}-{v}-depth.png"; sc.render.filepath = pd; bpy.ops.render.render(write_still=True); sc.world = old; sc.render.image_settings.color_depth = "8"; sc.cycles.use_denoising = True
-        print("PLATE", p, flush=True)
-    import json
+        gone = P.sweep(v); things = P.build(name, v) if name in P.SPOTS and what != "base" and what[:5] != "patch" else []
+        if what == "look":                                 # everything at once, for a quick look
+            for _, o, _ in things: o.hide_render = False
+        if what in ("look", "base", "all"): shoot(v, f"{outd}/{name}-{v}")
+        if what[:5] == "patch":
+            from PIL import Image, ImageFilter
+            x, y, X, Y = [round(float(k) * n) for k, n in zip(what[6:].split(","), (rw, rh, rw, rh))]; pre = f"{outd}/{name}-{v}"; border(x, y, X, Y); shoot(v, pre + "-patch"); sc.render.use_border = False
+            soft = Image.new("L", (rw, rh)); e = 10; soft.paste(255, (x + e if x else 0, y + e if y else 0, X - e if X < rw else rw, Y - e if Y < rh else rh)); soft = soft.filter(ImageFilter.GaussianBlur(3))
+            old = Image.open(f"{pre}-raw.png").convert("RGB"); old.paste(Image.open(f"{pre}-patch-raw.png").convert("RGB"), (0, 0), soft); old.save(f"{pre}-raw.png")
+            old = Image.open(f"{pre}-depth.png"); old.paste(Image.open(f"{pre}-patch-depth.png").convert(old.mode).crop((x, y, X, Y)), (x, y)); old.save(f"{pre}-depth.png")
+        info["rects"][v] = info["rects"].get(v, {})
+        for n, o, r in things if what != "look" else []:
+            if what[:5] == "patch" or what not in ("all", "things") and n not in what.split("+"): continue
+            # whole blocks of 8 pixels, so that the depth map (a quarter of the size) fits as well
+            px = rw / (x1 - x0); a = [max(0, int((r[0] - x0) * px) // 8 * 8), max(0, int((z1 - r[3]) * px) // 8 * 8)]; b = [min(rw // 8 * 8, -(-int((r[1] - x0) * px) // 8) * 8), min(rh // 8 * 8, -(-int((z1 - r[2]) * px) // 8) * 8)]
+            border(*a, *b)
+            o.hide_render = False; shoot(v, f"{outd}/{name}-{v}-{n}"); o.hide_render = True; sc.render.use_border = False; info["rects"][v][n] = [*a, *b]
+        for _, o, _ in things: bpy.data.objects.remove(o)
+        for o in gone: o.hide_render = False
     json.dump(info, open(f"{outd}/{name}.json", "w"))
 
 
 if __name__ == "__main__":
     o = os.path.abspath(sys.argv[1]); os.makedirs(o, exist_ok=True)
     for n in sys.argv[2].split(","):
-        render(n, o, sys.argv[3] if len(sys.argv) > 3 else "LP", float(sys.argv[4]) if len(sys.argv) > 4 else 1, int(sys.argv[5]) if len(sys.argv) > 5 else 128)
+        render(n, o, sys.argv[3] if len(sys.argv) > 3 else "LP", float(sys.argv[4]) if len(sys.argv) > 4 else 1, int(sys.argv[5]) if len(sys.argv) > 5 else 128, sys.argv[6] if len(sys.argv) > 6 else "all")

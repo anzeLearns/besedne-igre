@@ -1,12 +1,12 @@
 // Raw Blender GLBs -> quantised + meshopt-compressed GLBs in assets/models.
-// node tools/optimize-models.mjs <dir with hangman.glb, wardrobe.glb, the thieves and chests> <items dir>
+// node tools/optimize-models.mjs <dir with hangman.glb, wardrobe.glb, the thieves and chests>
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { dedup, joinPrimitives, meshopt, prune, weld } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import { existsSync, mkdirSync, statSync } from "node:fs";
 
-const [models, items] = process.argv.slice(2);
+const [models] = process.argv.slice(2);
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
   "meshopt.decoder": MeshoptDecoder,
@@ -44,8 +44,8 @@ function fewerMaterials(doc) {
 }
 
 // Collapses what nobody can see; unlike simplify() it also protects shading (normals) and painted colours.
-// `errors` are shares of the size of a part: the first one that leaves at most `most` triangles in a mesh is used.
-function collapse(doc, errors, most = Infinity) {
+// `error` is a share of the size of a part.
+function collapse(doc, error) {
   for (const mesh of doc.getRoot().listMeshes()) {
     const parts = mesh.listPrimitives().map((prim) => {
       const [pos, nor, col] = ["POSITION", "NORMAL", "COLOR_0"].map((k) => prim.getAttribute(k));
@@ -59,16 +59,12 @@ function collapse(doc, errors, most = Infinity) {
       }
       return { prim, p, a, index: new Uint32Array(prim.getIndices().getArray()) };
     });
-    let left;
-    for (const error of errors) {
-      left = parts.map(({ p, a, index }) => MeshoptSimplifier.simplifyWithAttributes(index, p, 3, a, 6, [0.5, 0.5, 0.5, 1, 1, 1], null, 3, error, [])[0]);
-      if (left.reduce((sum, index) => sum + index.length / 3, 0) <= most) break;
-    }
+    const left = parts.map(({ p, a, index }) => MeshoptSimplifier.simplifyWithAttributes(index, p, 3, a, 6, [0.5, 0.5, 0.5, 1, 1, 1], null, 3, error, [])[0]);
     parts.forEach(({ prim }, i) => prim.setIndices(doc.createAccessor().setType("SCALAR").setArray(new Uint32Array(left[i])).setBuffer(doc.getRoot().listBuffers()[0])));
   }
 }
 
-async function run(src, dst, errors, most) {
+async function run(src, dst, error) {
   const doc = await io.read(src);
   // Quantisation moves node origins; keep the animation pivots on a wrapper node.
   const scene = doc.getRoot().getDefaultScene() || doc.getRoot().listScenes()[0];
@@ -82,7 +78,7 @@ async function run(src, dst, errors, most) {
     dedup(),
     prune(),
     weld(),
-    (d) => collapse(d, errors, most),
+    (d) => collapse(d, error),
     weld(),
     prune(),
     meshopt({ encoder: MeshoptEncoder, level: "high", quantizePosition: 14, quantizeNormal: 10, quantizeColor: 10 })
@@ -95,11 +91,7 @@ async function run(src, dst, errors, most) {
 // Flat areas need few triangles, curves many.
 for (const name of ["hangman", "wardrobe", "groga", "nace", "zala", "chest-moustache", "chest-hat", "chest-scarf", "chest-weapon"]) {
   if (!existsSync(`${models}/${name}.glb`)) continue;
-  await run(`${models}/${name}.glb`, `assets/models/${name}.glb`, [name.startsWith("chest") ? 0.004 : 0.006]);
+  await run(`${models}/${name}.glb`, `assets/models/${name}.glb`, name.startsWith("chest") ? 0.004 : 0.006);
   // For browsers that draw without a graphics card.
-  if (!name.startsWith("chest")) await run(`${models}/${name}.glb`, `assets/models/${name}-low.glb`, [0.01]);
-}
-// The things in the background are small: never more than 8000 triangles for one of them.
-if (items) for (const cat of ["hrana", "zival", "predmet", "drzava", "poklic", "mesto", "izziv"]) {
-  await run(`${items}/items-${cat}.glb`, `assets/models/items-${cat}.glb`, [0.006, 0.008, 0.01, 0.012, 0.015], 8000);
+  if (!name.startsWith("chest")) await run(`${models}/${name}.glb`, `assets/models/${name}-low.glb`, 0.01);
 }

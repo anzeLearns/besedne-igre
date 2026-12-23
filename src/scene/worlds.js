@@ -1,5 +1,6 @@
 // One world per category: camera window of the pre-rendered plates, light that
-// matches them, ambient particles and the 3D items that can turn up.
+// matches them, ambient particles and the things that can stand in the picture
+// (their places are in tools/blender/spots.py).
 
 export const CAMERA = { distance: 17, height: 2.1 };
 
@@ -9,7 +10,11 @@ export const PLATES = {
   P: { x0: -2.8125, x1: 2.8125, y0: -4.5, y1: 5.5 }
 };
 
-// `answers` lists words that the item would give away; the item is then skipped.
+// At most so many things of a world are there at a time. At least one is always away,
+// so that a missing one says nothing about the answer.
+export const SHOWN = 5;
+
+// Each item lists the words that it would give away; the item is then skipped.
 export const WORLDS = {
   hrana: {
     sun: { az: -38, el: 42, color: "#fff0cf", power: 3.0 },
@@ -17,7 +22,7 @@ export const WORLDS = {
     rim: { color: "#ffd9ea", power: 1.4 },
     exposure: 1.0,
     tufts: true,
-    particles: { colors: ["#ff7ab0", "#ffd23f", "#ffffff", "#7ad8ff"], count: 46, size: 0.055, fall: 0.22, sway: 0.5, glow: 0 },
+    particles: { colors: ["#ff7ab0", "#ffd23f", "#ffffff", "#7ad8ff"], count: 34, size: 0.055, fall: 0.07, sway: 0.4, glow: 0 },
     items: {
       burger: ["HAMBURGER"],
       pizza: ["PICA", "SALAMA"],
@@ -35,14 +40,13 @@ export const WORLDS = {
     rim: { color: "#5dffd8", power: 3.2 },
     exposure: 1.02,
     tufts: true,
-    particles: { colors: ["#fff59a", "#b4ffda", "#8affea"], count: 70, size: 0.075, fall: -0.05, sway: 1.1, glow: 1 },
+    particles: { colors: ["#fff59a", "#b4ffda", "#8affea"], count: 48, size: 0.075, fall: -0.02, sway: 0.8, glow: 1 },
     items: {
       bee: ["ČEBELA", "ČMRLJ"],
       owl: ["SOVA"],
       frog: ["ŽABA", "KRASTAČA"],
       snail: ["POLŽ"],
       fish: ["RIBA", "ZLATA RIBICA"],
-      penguin: ["PINGVIN"],
       bear: ["MEDVED", "RJAVI MEDVED", "BELI MEDVED", "GRIZLI"],
       ladybird: ["PIKAPOLONICA"]
     }
@@ -53,7 +57,7 @@ export const WORLDS = {
     rim: { color: "#ffd08a", power: 2.0 },
     exposure: 0.98,
     tufts: false,
-    particles: { colors: ["#fff2c8", "#ffe0a0"], count: 60, size: 0.04, fall: -0.03, sway: 0.7, glow: 1 },
+    particles: { colors: ["#fff2c8", "#ffe0a0"], count: 40, size: 0.04, fall: -0.012, sway: 0.5, glow: 1 },
     items: {
       umbrella: ["DEŽNIK", "SONČNIK"],
       bulb: ["ŽARNICA", "LUČ", "NAMIZNA SVETILKA"],
@@ -71,7 +75,7 @@ export const WORLDS = {
     rim: { color: "#ff9a6b", power: 3.0 },
     exposure: 1.0,
     tufts: true,
-    particles: { colors: ["#ffd9e6", "#ffb9a0", "#ffffff"], count: 40, size: 0.06, fall: 0.14, sway: 1.2, glow: 0 },
+    particles: { colors: ["#ffd9e6", "#ffb9a0", "#ffffff"], count: 28, size: 0.06, fall: 0.05, sway: 0.8, glow: 0 },
     items: {
       globe: [],
       eiffel: ["FRANCIJA"],
@@ -89,7 +93,7 @@ export const WORLDS = {
     rim: { color: "#fff1c9", power: 1.4 },
     exposure: 1.0,
     tufts: false,
-    particles: { colors: ["#ffffff", "#ffd23f", "#ff7a5a"], count: 26, size: 0.05, fall: 0.18, sway: 0.9, glow: 0 },
+    particles: { colors: ["#ffffff", "#ffd23f", "#ff7a5a"], count: 18, size: 0.05, fall: 0.06, sway: 0.6, glow: 0 },
     items: {
       chefhat: ["KUHAR", "PEK", "SLAŠČIČAR", "KUHARICA"],
       hardhat: ["ZIDAR", "RUDAR", "INŽENIR", "GRADBINEC"],
@@ -97,8 +101,7 @@ export const WORLDS = {
       firehat: ["GASILEC", "POKLICNI GASILEC"],
       palette: ["SLIKAR", "PLESKAR", "ILUSTRATOR", "UMETNIK"],
       camera: ["FOTOGRAF", "SNEMALEC", "FOTOREPORTER"],
-      hammer: ["MEHANIK", "AVTOMEHANIK", "MIZAR", "TESAR", "MONTER", "SERVISER"],
-      scissors: ["FRIZER", "BRIVEC", "KROJAČ", "ŠIVILJA"]
+      hammer: ["MEHANIK", "AVTOMEHANIK", "MIZAR", "TESAR", "MONTER", "SERVISER"]
     }
   },
   mesto: {
@@ -107,10 +110,8 @@ export const WORLDS = {
     rim: { color: "#ffb45e", power: 3.2 },
     exposure: 1.04,
     tufts: false,
-    particles: { colors: ["#ffd98a", "#ffb45e", "#fff0c4"], count: 54, size: 0.07, fall: -0.09, sway: 0.8, glow: 1 },
+    particles: { colors: ["#ffd98a", "#ffb45e", "#fff0c4"], count: 38, size: 0.07, fall: -0.03, sway: 0.6, glow: 1 },
     items: {
-      townhouse: [],
-      bled: ["BLED"],
       castle: [],
       lamp: [],
       dragon: ["LJUBLJANA"],
@@ -126,7 +127,7 @@ export const WORLDS = {
     exposure: 1.04,
     tufts: false,
     storm: true,
-    particles: { colors: ["#ff7a2a", "#ffb347", "#ff4a1f"], count: 70, size: 0.06, fall: -0.32, sway: 1.0, glow: 1 },
+    particles: { colors: ["#ff7a2a", "#ffb347", "#ff4a1f"], count: 44, size: 0.06, fall: -0.09, sway: 0.7, glow: 1 },
     items: { skull: [], pumpkin: [], bat: [], candle: [], hourglass: [], goblet: [] }
   },
   // the fight with lopov Groga
@@ -136,7 +137,7 @@ export const WORLDS = {
     rim: { color: "#ff9a3a", power: 3.6 },
     exposure: 1.02,
     tufts: false,
-    particles: { colors: ["#ffd98a", "#ffb45e", "#ffe9c0"], count: 50, size: 0.06, fall: -0.05, sway: 1.3, glow: 1 },
+    particles: { colors: ["#ffd98a", "#ffb45e", "#ffe9c0"], count: 36, size: 0.06, fall: -0.02, sway: 0.9, glow: 1 },
     items: {}
   },
   // with poglavar Nace
@@ -146,7 +147,7 @@ export const WORLDS = {
     rim: { color: "#ffdc90", power: 3.2 },
     exposure: 1.06,
     tufts: false,
-    particles: { colors: ["#ffd98a", "#ffe9b0", "#bfe8dc"], count: 44, size: 0.055, fall: -0.09, sway: 1.1, glow: 1 },
+    particles: { colors: ["#ffd98a", "#ffe9b0", "#bfe8dc"], count: 32, size: 0.055, fall: -0.03, sway: 0.8, glow: 1 },
     items: {}
   },
   // with roparica Zala
@@ -156,13 +157,14 @@ export const WORLDS = {
     rim: { color: "#ffc08a", power: 3.0 },
     exposure: 1.0,
     tufts: false,
-    particles: { colors: ["#ffffff", "#e6f1ff", "#cfe2ff"], count: 90, size: 0.055, fall: 0.42, sway: 0.9, glow: 0 },
+    particles: { colors: ["#ffffff", "#e6f1ff", "#cfe2ff"], count: 64, size: 0.055, fall: 0.14, sway: 0.7, glow: 0 },
     items: {}
   }
 };
 
 export function pickItems(categoryId, answer, count, random = Math.random) {
-  const pool = Object.entries(WORLDS[categoryId].items)
+  const items = Object.entries(WORLDS[categoryId].items);
+  const pool = items
     .filter(([, answers]) => !answers.includes(answer))
     .map(([name]) => name);
 
@@ -171,5 +173,5 @@ export function pickItems(categoryId, answer, count, random = Math.random) {
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
 
-  return pool.slice(0, count);
+  return pool.slice(0, Math.min(count, items.length - 1));
 }

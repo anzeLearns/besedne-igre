@@ -143,7 +143,8 @@ export class Effects {
   }
 }
 
-// Ambient motes: fireflies, sprinkles, petals, dust – animated on the GPU.
+// Ambient motes: fireflies, sprinkles, petals, dust – animated on the GPU. They stay
+// behind the gallows, drift slowly and hardly twinkle.
 export class Motes {
   constructor(scene) {
     const n = 80;
@@ -162,13 +163,13 @@ export class Motes {
         varying vec3 vTint; varying float vA;
         void main() {
           float s = 0.6 + seed.w;
-          vec3 p = vec3(mix(-7.0, 11.0, seed.x), 0.0, mix(-9.0, 7.0, seed.z));
+          vec3 p = vec3(mix(-7.0, 12.0, seed.x), 0.0, mix(-12.0, 0.0, seed.z));
           p.y = 7.0 * fract(seed.y - time * fall * s / 7.0) - 0.4;
-          p.x += sin(time * 0.6 * s + seed.y * 40.0) * sway * 0.5;
-          p.y += sin(time * 0.9 * s + seed.x * 50.0) * sway * 0.18;
+          p.x += sin(time * 0.16 * s + seed.y * 40.0) * sway * 0.5;
+          p.y += sin(time * 0.21 * s + seed.x * 50.0) * sway * 0.18;
           vTint = tint;
           float y = (p.y + 0.4) / 7.0;
-          vA = smoothstep(0.0, 0.1, y) * smoothstep(1.0, 0.88, y) * (0.55 + 0.45 * sin(time * (1.0 + 2.0 * seed.w) + seed.z * 30.0));
+          vA = smoothstep(0.0, 0.1, y) * smoothstep(1.0, 0.88, y) * (0.68 + 0.26 * sin(time * (0.25 + 0.35 * seed.w) + seed.z * 30.0));
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mv;
           gl_PointSize = size * s * px / -mv.z;

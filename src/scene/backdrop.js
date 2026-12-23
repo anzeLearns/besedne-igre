@@ -1,4 +1,5 @@
 import { asset } from "../assets.js";
+import { SPOTS } from "./spots.js";
 import { Mesh, NoColorSpace, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Texture, TextureLoader, Vector2, Vector4, LinearFilter } from "../../vendor/three.js";
 
 const VERTEX = `
@@ -69,13 +70,16 @@ async function loadTexture(url, colorSpace) {
   return texture;
 }
 
+// `sheet` has the cuttings of the things that can be laid on the picture (props.js).
 export function loadPlate(categoryId, orientation) {
   const key = `${categoryId}-${orientation}`;
   if (!cache.has(key)) {
+    const spots = SPOTS[categoryId]?.[orientation];
     const promise = Promise.all([
       loadTexture(asset(`worlds/${key}.webp`), SRGBColorSpace),
-      loadTexture(asset(`worlds/${key}-depth.webp`), NoColorSpace)
-    ]).then(([color, depth]) => ({ color, depth }));
+      loadTexture(asset(`worlds/${key}-depth.webp`), NoColorSpace),
+      spots && openPicture(asset(`worlds/${key}-things.webp`)).catch(() => null)
+    ]).then(([color, depth, sheet]) => ({ color, depth, sheet: sheet?.image, spots, things: [] }));
     promise.catch(() => cache.delete(key));
     cache.set(key, promise);
   }

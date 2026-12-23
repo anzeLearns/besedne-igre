@@ -1,7 +1,7 @@
 import { asset } from "../assets.js";
 import {
-  BackSide, Box3, BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, NeutralToneMapping, PCFShadowMap,
-  PerspectiveCamera, PlaneGeometry, PMREMGenerator, Raycaster, Scene, ShaderMaterial, ShadowMaterial, SphereGeometry, Vector2,
+  BackSide, BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, NeutralToneMapping, PCFShadowMap,
+  PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, ShadowMaterial, SphereGeometry,
   Vector3, WebGLRenderer, WebGLRenderTarget, GLTFLoader, MeshoptDecoder
 } from "../../vendor/three.js";
 import { Backdrop, loadPlate } from "./backdrop.js";
@@ -9,14 +9,15 @@ import { Chest } from "./chest.js";
 import { Effects, Motes } from "./effects.js";
 import { Hangman, PART_ORDER, partsFor } from "./hangman.js";
 import { prepareInk, prepareMaterials } from "./look.js";
+import { Props } from "./props.js";
 import { THIEVES } from "./thieves.js";
 import { Tweens, clamp, damp, ease } from "./tween.js";
-import { CAMERA, PLATES, WORLDS, pickItems } from "./worlds.js";
+import { CAMERA, PLATES, SHOWN, WORLDS, pickItems } from "./worlds.js";
 
 const FIGHT_PARTS = new Set(PART_ORDER.filter((part) => part !== "face"));
 const FADE = 1.25;
 // What has to fit into the free area: from `left` to `right` and `low` to `low + height`.
-// `room` is the width that is kept free, with a column of items on each side.
+// `room` is the width that is kept free.
 const FRAMES = {
   gallows: { left: -1.85, right: 1.95, low: 0, height: 4.62, room: 5.0 },
   fight: { left: -1.85, right: 3.6, low: 0, height: 5.8, room: 5.7 },
@@ -83,16 +84,14 @@ export class Stage {
     this.scene.add(this.floor);
 
     this.group = new Group();
-    this.itemGroup = new Group();
-    this.group.add(this.itemGroup);
     this.scene.add(this.group);
     this.fx = new Effects(this.scene, calm);
     this.motes = new Motes(this.scene);
 
     this.pmrem = new PMREMGenerator(this.renderer);
     this.envs = new Map();
-    this.itemSets = new Map();
-    this.items = [];
+    this.props = new Props(this.renderer);
+    this.things = []; // what stands in this world now
     this.files = new Map();
     this.bosses = {};
     this.world = null;
@@ -104,7 +103,6 @@ export class Stage {
     this.now = 0;
     this.last = 0;
     this.frame = this.frame.bind(this);
-    this.raycaster = new Raycaster();
 
     window.addEventListener("pointermove", (e) => {
       this.pan.tx = (e.clientX / window.innerWidth) * 2 - 1;
@@ -113,7 +111,7 @@ export class Stage {
     for (const type of ["pointermove", "pointerdown", "keydown"]) window.addEventListener(type, () => (this.touched = performance.now()), { passive: true });
     document.addEventListener("visibilitychange", () => this.run(!document.hidden));
     canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.run(false); });
-    canvas.addEventListener("webglcontextrestored", () => this.run(true));
+    canvas.addEventListener("webglcontextrestored", () => { this.props.renew(); this.run(true); });
   }
 
   async load() {
@@ -334,10 +332,13 @@ export class Stage {
     Object.assign(cam, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 40 });
     cam.updateProjectionMatrix();
     this.placeLights();
-    this.layoutItems();
     this.chest?.resize(width, height);
 
-    if (changed && this.world) loadPlate(this.world, orientation).then((p) => this.orientation === orientation && this.backdrop.show(p)).catch(() => {});
+    if (changed && this.world) loadPlate(this.world, orientation).then((plate) => {
+      if (this.orientation !== orientation) return;
+      this.props.lay(plate, this.things);
+      this.backdrop.show(plate);
+    }).catch(() => {});
   }
 
   updateCamera() {
@@ -438,19 +439,27 @@ export class Stage {
   }
 
   async setWorld(id, answer) {
-    if (this.world === id) {
-      this.setItems(id, answer);
-      return;
-    }
+    if (this.world === id) return this.changeThings(id, answer);
     const first = !this.world;
     this.world = id;
-    this.clearItems();
+    this.things = pickItems(id, answer, SHOWN);
     const plate = await loadPlate(id, this.orientation || "L");
     if (this.world !== id) return;
+    this.tweens.finish("things");
+    this.props.lay(plate, this.things);
     if (first) this.backdrop.show(plate);
     else this.backdrop.fadeTo(plate, this.tweens, FADE);
     this.light(id, first ? 0 : FADE);
-    this.setItems(id, answer, first ? 0.2 : FADE * 0.55);
+  }
+
+  // Another word in the same world: other things. If only the one that would give the
+  // word away went, that would give it away as well.
+  async changeThings(id, answer) {
+    const things = (this.things = pickItems(id, answer, SHOWN));
+    const plate = await loadPlate(id, this.orientation || "L");
+    if (this.things !== things) return;
+    this.tweens.finish("things");
+    this.tweens.add({ tag: "things", duration: 0.6, fn: (t) => this.props.lay(plate, things, t) });
   }
 
   // Everything a world needs, prepared one piece at a time between frames so
@@ -466,10 +475,6 @@ export class Stage {
           }
           await idle();
           this.environment(id);
-          const set = await this.loadItems(id);
-          if (this.ready?.has(id)) continue;
-          (this.ready ||= new Set()).add(id);
-          for (const item of Object.values(set)) await this.prepare(item);
         } catch (error) {
           // Tried again when the world is shown.
         }
@@ -477,96 +482,11 @@ export class Stage {
     });
   }
 
-  // ------------------------------------------------------------ category items
-  loadItems(id) {
-    if (!Object.keys(WORLDS[id].items).length) return Promise.resolve({});
-    if (!this.itemSets.has(id)) {
-      const promise = gltf.loadAsync(asset(`models/items-${id}.glb`)).then(({ scene }) => {
-        prepareMaterials(scene, this.lite);
-        return Object.fromEntries([...scene.children].map((child) => {
-          // Every item fills the same space, whatever its proportions.
-          const size = new Box3().setFromObject(child).getSize(new Vector3());
-          child.scale.setScalar(1.12 / Math.max(size.x, size.y * 0.95, size.z * 0.9));
-          child.traverse((n) => (n.castShadow = false));
-          return [child.name, child];
-        }));
-      });
-      promise.catch(() => this.itemSets.delete(id));
-      this.itemSets.set(id, promise);
-    }
-    return this.itemSets.get(id);
-  }
-
-  clearItems() {
-    this.itemToken = {};
-    for (const item of this.items) {
-      item.leaving = true;
-      const from = item.pop;
-      this.tweens.add({
-        duration: 0.35,
-        fn: (t) => (item.pop = from * (1 - ease.inOut(t))),
-        done: () => {
-          this.itemGroup.remove(item.node);
-          this.items = this.items.filter((other) => other !== item);
-        }
-      });
-    }
-  }
-
-  async setItems(id, answer, delay = 0) {
-    this.clearItems();
-    const token = this.itemToken;
-    const set = await this.loadItems(id);
-    if (this.itemToken !== token) return;
-    pickItems(id, answer, 6).forEach((name, i) => {
-      const node = new Group();
-      const model = set[name].clone();
-      node.add(model);
-      this.itemGroup.add(node);
-      const item = { node, model, name, index: i, pop: 0, spin: 0, phase: Math.random() * 6, turn: Math.random() < 0.5 ? -1 : 1 };
-      this.items.push(item);
-      this.tweens.add({ delay: delay + 0.13 * i, duration: 0.65, fn: (t) => (item.pop = Math.max(0, ease.back(t))) });
-    });
-    this.layoutItems();
-  }
-
-  // Items keep to the sides of the gallows; wider screens get wider columns.
-  layoutItems() {
-    if (!this.rect || !this.unitPx) return;
-    const half = this.rect.width / 2 / this.unitPx;
-    const centre = (this.box.left + this.box.right) / 2;
-    const roomy = half > 3.1;
-    const size = roomy ? 1.05 : clamp(half - 1.6, 0.7, 0.92);
-    const edge = Math.max(half - size * 0.6, 1.85);
-    const slots = roomy
-      ? [[-Math.min(edge, 3.0), 3.2], [Math.min(edge, 3.0), 3.4], [-Math.min(edge, 2.7), 1.5], [Math.min(edge, 3.1), 1.3], [-Math.min(edge, 4.4), 2.55], [Math.min(edge, 4.4), 2.4]]
-      : [[-edge, 2.85], [edge, 3.3], [-edge, 1.35], [edge, 1.15], [0, 0], [0, 0]];
-    const count = half > 4.6 ? 6 : 4;
-    for (const item of this.items) {
-      if (item.leaving) continue;
-      const [x, y] = slots[item.index];
-      item.home = new Vector3(centre + x, y, -0.5);
-      item.size = size;
-      item.node.visible = item.index < count;
-    }
-  }
-
-  tap(clientX, clientY) {
+  tap(clientX) {
     if (this.chestOn) return this.chest.tap();
     if (this.posing) return this.cheer();
     if (!this.size) return;
-    const p = new Vector2((clientX / this.size.width) * 2 - 1, 1 - (clientY / this.size.height) * 2);
-    this.raycaster.setFromCamera(p, this.camera);
-    for (const item of this.items) {
-      if (!item.node.visible || !item.home) continue;
-      const c = item.node.getWorldPosition(new Vector3());
-      if (this.raycaster.ray.distanceToPoint(c) < item.size * 0.55 * this.group.scale.x) {
-        item.spin += Math.PI * 2 * item.turn;
-        item.hop = 1;
-        return;
-      }
-    }
-    if (this.hangman?.visible.has("rope") && !this.hangman.standing) this.hangman.push((p.x > 0 ? -1 : 1) * 1.2, 0.4, 1.5, -1.5);
+    if (this.hangman?.visible.has("rope") && !this.hangman.standing) this.hangman.push((clientX > this.size.width / 2 ? -1 : 1) * 1.2, 0.4, 1.5, -1.5);
   }
 
   // ------------------------------------------------------------ game events
@@ -585,7 +505,6 @@ export class Stage {
   pose(on) {
     this.posing = on;
     this.setFrame(on ? "wardrobe" : this.fighting ? "fight" : "gallows", on ? 0.45 : 0);
-    this.itemGroup.visible = !on;
     const h = this.hangman;
     if (!h) return;
     h.standing = !on;
@@ -749,7 +668,7 @@ export class Stage {
   }
 
   quiet(time) {
-    const busy = this.chestOn || this.tweens.list.length || this.items.some((item) => item.hop > 0.02) || (this.hangman && this.hangman.mood !== "idle");
+    const busy = this.chestOn || this.tweens.list.length || (this.hangman && this.hangman.mood !== "idle");
     if (busy) this.touched = time;
     return time - (this.touched ||= time) > PATIENCE;
   }
@@ -765,17 +684,6 @@ export class Stage {
       this.hangman.look.y = damp(this.hangman.look.y, clamp(-this.pan.ty + 0.1, -1, 1), 4, dt);
       this.hangman.update(dt, this.now);
       this.boss?.update(dt, this.now, this.hangman.look);
-    }
-    for (const item of this.items) {
-      if (!item.home) continue;
-      const t = this.now + item.phase;
-      const k = this.calm ? 0.25 : 1;
-      item.spin = damp(item.spin, 0, 3.2, dt);
-      item.hop = damp(item.hop || 0, 0, 3, dt);
-      item.node.position.copy(item.home);
-      item.node.position.y += Math.sin(t * 1.3) * 0.09 * k + item.hop * 0.25;
-      item.node.rotation.set(Math.sin(t * 0.8) * 0.08 * k, Math.sin(t * 0.55) * 0.5 * k + item.spin, Math.sin(t * 0.9) * 0.07 * k);
-      item.node.scale.setScalar(Math.max(0.0001, item.pop * item.size));
     }
     this.storm(dt);
     this.fx.update(dt, this.now);
