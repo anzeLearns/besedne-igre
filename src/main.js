@@ -1,6 +1,6 @@
 import { asset } from "./assets.js";
 import { naCrkoCategories } from "./data/na-crko-data.js";
-import { advanceState, clearEffects, guessLetter, prepareGame, useHint } from "./game/na-crko-engine.js";
+import { advanceState, clearEffects, guessLetter, prepareGame } from "./game/na-crko-engine.js";
 import {
   advanceChallenge, challengeStatus, guessChallenge, msToNextDay, previewChallenge, resumeChallenge, solvedCount, startChallenge
 } from "./game/challenge.js";
@@ -90,7 +90,7 @@ function renderWithEffects() {
   window.clearTimeout(effectsTimer);
   render();
   if (!Object.values(state.effects).some(Boolean)) return;
-  const long = state.effects.lockedLetter || state.effects.hintRevealedLetter || state.effects.hintUnavailable || state.effects.wrongLetter;
+  const long = state.effects.lockedLetter || state.effects.wrongLetter;
   effectsTimer = window.setTimeout(() => {
     clearEffects(state);
     render();
@@ -284,13 +284,13 @@ function markSeen() {
 
 function afterMove(stolen = "") {
   const { status } = state.round;
-  const { correctLetter, wrongLetter, hintRevealedLetter } = state.effects;
+  const { correctLetter, wrongLetter } = state.effects;
   syncStage();
   if (state.round.boss) afterBossMove(stolen);
   if (status === "word-solved") stage.react("solved");
   else if (status === "game-over" && correctLetter) stage.react("complete");
   else if (wrongLetter) stage.react("wrong");
-  else if (correctLetter || hintRevealedLetter) stage.react("correct");
+  else if (correctLetter) stage.react("correct");
 
   renderWithEffects();
   startAutoAdvance();
@@ -440,11 +440,6 @@ const ACTIONS = {
     closeChest();
   },
   "close-chest": closeChest,
-  hint() {
-    if (overlayKind() || locked || state !== normal) return;
-    useHint(state);
-    afterMove();
-  },
   advance() {
     if (!overlayKind() && !locked) advance();
   }

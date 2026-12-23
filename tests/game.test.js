@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { naCrkoCategories } from "../src/data/na-crko-data.js";
 import { CHALLENGE_MISTAKES } from "../src/game/challenge.js";
-import { advanceState, guessLetter, prepareGame, useHint } from "../src/game/na-crko-engine.js";
+import { advanceState, guessLetter, prepareGame } from "../src/game/na-crko-engine.js";
 import { ALPHABET, LETTER_LEVELS, MAX_LIVES, MISTAKES, STAGE_CONFIGS, createGameState, getTargetLevel } from "../src/game/na-crko-state.js";
 import { createDefaultProfile } from "../src/game/na-crko-storage.js";
 import { wordLevel } from "../src/game/word-level.js";
@@ -70,7 +70,6 @@ test("a perfect player moves through the letters as before", () => {
 
 test("failed words cost lives until the game is over", () => {
   const state = newGame();
-  useHint(state);
   assert.equal(state.run.lives, MAX_LIVES);
   for (let steps = 0; state.round.status !== "game-over" && steps < 200; steps += 1) {
     if (state.round.status === "playing") {

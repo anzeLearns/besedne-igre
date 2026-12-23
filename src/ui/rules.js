@@ -33,8 +33,7 @@ export function renderRules(firstVisit) {
           ${card("cat-zival", "Življenja in napake", [
             "Začneš s 5 življenji. Pri vsaki besedi smeš narediti 6 napak, pri tretji in četrti črki 7, od pete naprej pa 8.",
             "Če besede ne rešiš, izgubiš 1 življenje.",
-            "Ko zaključiš celo črko, dobiš +1 življenje, največ do 5.",
-            "Pri vsaki črki lahko enkrat uporabiš pomoč."
+            "Ko zaključiš celo črko, dobiš +1 življenje, največ do 5."
           ])}
           ${card("cat-drzava", "Točke", [
             "Rešena beseda: +100 točk, manj napak pomeni več bonus točk.",
@@ -71,7 +70,7 @@ export function renderChallengeIntro(day, unused) {
         <p class="threat" aria-hidden="true">${DAYS.map((_, i) => `<i${i <= day ? ' class="on"' : ""}></i>`).join("")}</p>
         <ul class="terms">
           <li><b>${WORDS_PER_DAY} težkih besed</b>, vsaka težja od prejšnje. Vsak dan so nove, od ponedeljka do nedelje vse težje.</li>
-          <li><b>${CHALLENGE_LIVES} življenja</b>, ${CHALLENGE_MISTAKES} napake na besedo, brez pomoči.</li>
+          <li><b>${CHALLENGE_LIVES} življenja</b>, ${CHALLENGE_MISTAKES} napake na besedo.</li>
           <li><b>En sam poskus na dan.</b> Če igro zapreš, danes nadaljuješ na istem mestu.</li>
         </ul>
         <div class="sheet-actions">

@@ -131,7 +131,6 @@ function emptyState(day, words = wordsForDay(day)) {
     day,
     lives: CHALLENGE_LIVES,
     maxLives: CHALLENGE_LIVES,
-    hintAvailableForLetter: false,
     selectedCategoryIds: state.words.map(({ categoryId }) => categoryId),
     categoryResults: state.words.map(() => "pending")
   });

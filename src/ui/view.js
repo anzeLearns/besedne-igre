@@ -60,10 +60,6 @@ const TEMPLATE = `
 
     <div class="assist">
       <p class="status" aria-live="polite" data-status></p>
-      <button class="hint" type="button" data-action="hint" aria-label="Uporabi pomoč za razkritje ene črke">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.3 1 2.3h6c0-1 .3-1.700 1-2.300A7 7 0 0 0 12 2Zm-3 17h6v1.200a1.800 1.800 0 0 1-1.800 1.800h-2.400A1.800 1.800 0 0 1 9 20.200Z"/></svg>
-        Pomoč
-      </button>
     </div>
 
     <section class="tray" data-tray>
@@ -225,7 +221,7 @@ export class View {
 
     const revealAll = !["playing", "word-solved", "boss-won"].includes(round.status);
     const letters = [...round.answer].filter((c) => c !== " ");
-    const hitLetter = effects.correctLetter || effects.hintRevealedLetter;
+    const hitLetter = effects.correctLetter;
     let hits = 0;
     box.querySelectorAll(".tile").forEach((tile, i) => {
       const letter = letters[i];
@@ -314,12 +310,7 @@ export class View {
     }
   }
 
-  updateStatus({ round, run, effects }) {
-    const hidden = [...new Set([...round.answer])].some((l) => l !== " " && l !== run.currentLetter && !round.revealedLetters.has(l));
-    const hint = this.root.querySelector(".hint");
-    hint.hidden = run.maxLives > 0 || Boolean(round.boss);
-    hint.disabled = round.status !== "playing" || run.hintUsedForCurrentLetter || !run.hintAvailableForLetter || !hidden;
-
+  updateStatus({ round, effects }) {
     const left = round.maxWrongGuesses - round.wrongGuessCount;
     let text = `Še ${left} ${plural(left, "napaka", "napaki", "napake", "napak")} do konca`;
     let tone = "";
@@ -334,8 +325,6 @@ export class View {
         padlock: "Samoglasniki so zaklenjeni. Najprej ugani soglasnik!"
       }[boss.trick];
     } else if (untouched) text = "Vsaka prava črka prereže eno nit vrvi.";
-    else if (effects.hintRevealedLetter) { text = `Pomoč je razkrila črko ${effects.hintRevealedLetter}.`; tone = "good"; }
-    else if (effects.hintUnavailable) text = "V tej besedi ni več skritih črk za pomoč.";
     else if (effects.wrongLetter) { text = `Črke ${effects.wrongLetter} ni v besedi.`; tone = "bad"; }
     const node = this.$("status");
     setText(node, text);

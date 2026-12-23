@@ -259,18 +259,10 @@ button:disabled { cursor: default; }
 .tile.hit { animation: flip .5s ease var(--d, 0ms) backwards; }
 .word.solved .tile { background: #d8f7dd; color: #125c37; box-shadow: 0 calc(var(--tile) * .08) 0 #8cc79b; animation: hop .55s ease calc(var(--i) * 45ms); }
 
-/* ------------------------------------------------------------- status + hint */
+/* ------------------------------------------------------------- status */
 .assist { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; }
 .status { font-size: 15px; font-weight: 800; text-shadow: 0 1px 3px var(--ink); }
 .status[data-tone="bad"] { color: #ffc9c0; }
-.status[data-tone="good"] { color: #c5f7d3; }
-.hint {
-  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 15px 0 11px; border-radius: 20px;
-  font-weight: 900; color: #4a2a00; background: var(--gold); box-shadow: 0 3px 0 var(--gold-edge);
-}
-.hint svg { width: 20px; fill: currentColor; }
-.hint:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--gold-edge); }
-.hint:disabled { color: rgb(255 255 255 / .72); background: color-mix(in srgb, var(--ink) 60%, transparent); box-shadow: none; }
 
 /* ------------------------------------------------------------- keyboard + result share one cell */
 .tray { display: grid; width: 100%; max-width: 760px; margin-inline: auto; }
@@ -458,7 +450,6 @@ button:disabled { cursor: default; }
   .outcome { grid-template-columns: repeat(12, 24px); }
   .sheet-badge { width: 60px; }
   .terms { margin: 10px 0; gap: 5px; font-size: 14px; }
-  .hint { height: 33px; }
   .key { border-radius: 7px; box-shadow: 0 3px 0 var(--tile-edge); }
   /* the gallows need the whole height, so the counter moves up into the bar */
   .mistakes { top: -36px; left: 262px; display: flex; align-items: center; gap: 9px; padding: 5px 10px; }
@@ -500,9 +491,7 @@ button:disabled { cursor: default; }
   .mode-button { height: 74px; padding: 0 7px; font-size: 30px; }
   .mode-button img { width: 60px; height: 60px; }
   .steps.dots li { width: 24px; height: 24px; }
-  .category-copy p, .status, .hint, .result-text { font-size: 32px; }
-  .hint { height: 72px; padding: 0 28px 0 20px; border-radius: 36px; }
-  .hint svg { width: 36px; }
+  .category-copy p, .status, .result-text { font-size: 32px; }
   .key { border-radius: 16px; }
   .result { padding: 36px 44px 42px; }
   .result-title { font-size: 48px; }

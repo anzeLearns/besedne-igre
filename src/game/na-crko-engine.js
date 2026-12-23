@@ -33,12 +33,6 @@ function shuffle(items) {
   return copy;
 }
 
-function getHiddenLetters(state) {
-  return [...new Set([...state.round.answer])].filter((letter) => {
-    return letter !== " " && letter !== state.run.currentLetter && !state.round.revealedLetters.has(letter);
-  });
-}
-
 function getCategoryById(categoryId) {
   return naCrkoCategories.find((category) => category.id === categoryId);
 }
@@ -117,7 +111,6 @@ function buildNewWordRound(state) {
   state.round.lastLetterBonus = 0;
   state.round.lastPerfectBonus = 0;
   state.round.lastLifeGained = false;
-  state.round.hintRevealedLetter = "";
   state.round.finalSummary = null;
   state.round.boss = null;
   state.effects = createEmptyEffects();
@@ -138,8 +131,6 @@ function setupNextLetter(state) {
   state.run.currentCategoryIndex = 0;
   state.run.carriedWrongGuessCount = 0;
   state.run.failedWordThisLetter = false;
-  state.run.hintAvailableForLetter = true;
-  state.run.hintUsedForCurrentLetter = false;
   buildNewWordRound(state);
 }
 
@@ -188,8 +179,6 @@ export function startNewRun(state) {
   state.run.usedAnswers = new Set();
   state.run.recentLetters = [];
   state.run.carriedWrongGuessCount = 0;
-  state.run.hintAvailableForLetter = true;
-  state.run.hintUsedForCurrentLetter = false;
   state.effects = createEmptyEffects();
   setupNextLetter(state);
 }
@@ -251,37 +240,6 @@ export function guessLetter(state, rawLetter) {
     if (state.run.lives <= 0) {
       commitGameOver(state);
     }
-  }
-}
-
-export function useHint(state) {
-  if (state.round.status !== "playing" || state.round.boss) {
-    return;
-  }
-
-  state.effects = createEmptyEffects();
-
-  const hiddenLetters = getHiddenLetters(state);
-  if (!state.run.hintAvailableForLetter || state.run.hintUsedForCurrentLetter || hiddenLetters.length === 0) {
-    state.effects.hintUnavailable = true;
-    return;
-  }
-
-  const revealedLetter = randomItem(hiddenLetters);
-  state.run.hintAvailableForLetter = false;
-  state.run.hintUsedForCurrentLetter = true;
-  state.round.hintRevealedLetter = revealedLetter;
-  state.effects.hintRevealedLetter = revealedLetter;
-  state.round.revealedLetters.add(revealedLetter);
-
-  if (isRoundSolved(state)) {
-    const points = calculateWordPoints(state);
-    state.round.pointsAwardedLastStep = points;
-    state.run.runPoints += points;
-    state.run.usedAnswers.add(state.round.answer);
-    state.run.categoryResults[state.run.currentCategoryIndex] = "solved";
-    state.round.status = "word-solved";
-    state.effects.pulseBanner = true;
   }
 }
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BOSS_POINTS, TRICKS, bossMistakes, isLocked, startBoss, strands } from "../src/game/boss.js";
-import { advanceState, guessLetter, prepareGame, useHint } from "../src/game/na-crko-engine.js";
+import { advanceState, guessLetter, prepareGame } from "../src/game/na-crko-engine.js";
 import { ALPHABET, createGameState } from "../src/game/na-crko-state.js";
 import { createDefaultProfile } from "../src/game/na-crko-storage.js";
 import { lettersOf, wordLevel } from "../src/game/word-level.js";
@@ -64,11 +64,9 @@ test("a win pays, cuts the whole rope and goes on to the next letter", () => {
   assert.deepEqual([state.run.lives, state.run.completedLettersCount], [lives, completedLettersCount]);
 });
 
-test("a defeat costs no life and there is no help", () => {
+test("a defeat costs no life", () => {
   const state = reachBoss();
   const { lives } = state.run;
-  useHint(state);
-  assert.equal(state.round.revealedLetters.size, 1);
   for (let i = 0; i < bossMistakes(1); i += 1) guessLetter(state, wrong(state));
   assert.equal(state.round.status, "boss-lost");
   assert.equal(state.run.lives, lives);

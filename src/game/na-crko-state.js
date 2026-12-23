@@ -88,8 +88,6 @@ export function createGameState(profile) {
       categoryResults: [],
       currentCategoryIndex: 0,
       failedWordThisLetter: false,
-      hintAvailableForLetter: true,
-      hintUsedForCurrentLetter: false,
       recentLetters: []
     },
     round: {
@@ -105,7 +103,6 @@ export function createGameState(profile) {
       lastLetterBonus: 0,
       lastPerfectBonus: 0,
       lastLifeGained: false,
-      hintRevealedLetter: "",
       finalSummary: null,
       boss: null
     },
@@ -117,8 +114,6 @@ export function createEmptyEffects() {
   return {
     correctLetter: "",
     wrongLetter: "",
-    hintRevealedLetter: "",
-    hintUnavailable: false,
     lockedLetter: "",
     trick: "",
     pulseMistakes: false,

@@ -52,7 +52,6 @@ export function startBoss(state) {
     maxWrongGuesses: bossMistakes(state.run.completedLettersCount),
     status: "playing",
     pointsAwardedLastStep: 0,
-    hintRevealedLetter: "",
     boss: { trick: pick(TRICKS), played: false, active: false, stolen: "", dust: 0 }
   });
   state.effects = createEmptyEffects();
