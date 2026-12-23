@@ -21,10 +21,10 @@ export const WORLDS = {
     items: {
       burger: ["HAMBURGER"],
       pizza: ["PICA", "SALAMA"],
-      apple: ["JABOLKO", "JABOLČNI ZAVITEK"],
+      apple: ["JABOLKO", "JABOLČNI ZAVITEK", "JABOLČNI SOK"],
       icecream: ["SLADOLED", "VANILIJA"],
-      cheese: ["SIR", "GORGONZOLA", "PARMEZAN", "EMENTALEC", "MOCARELA"],
-      carrot: ["KORENJE"],
+      cheese: ["SIR", "OCVRTI SIR", "PARMEZAN", "EMENTALEC", "MOCARELA"],
+      carrot: ["KORENJE", "KORENČEK"],
       donut: ["KROF"],
       melon: ["LUBENICA"]
     }
@@ -38,7 +38,7 @@ export const WORLDS = {
     particles: { colors: ["#fff59a", "#b4ffda", "#8affea"], count: 70, size: 0.075, fall: -0.05, sway: 1.1, glow: 1 },
     items: {
       bee: ["ČEBELA", "ČMRLJ"],
-      owl: ["SOVA", "UHARICA", "ČUK"],
+      owl: ["SOVA"],
       frog: ["ŽABA", "KRASTAČA"],
       snail: ["POLŽ"],
       fish: ["RIBA", "ZLATA RIBICA"],
@@ -55,13 +55,13 @@ export const WORLDS = {
     tufts: false,
     particles: { colors: ["#fff2c8", "#ffe0a0"], count: 60, size: 0.04, fall: -0.03, sway: 0.7, glow: 1 },
     items: {
-      umbrella: ["DEŽNIK"],
-      bulb: ["ŽARNICA", "LUČ"],
+      umbrella: ["DEŽNIK", "SONČNIK"],
+      bulb: ["ŽARNICA", "LUČ", "NAMIZNA SVETILKA"],
       key: ["KLJUČ", "KLJUČAVNICA"],
-      clock: ["BUDILKA", "URA", "ŽEPNA URA", "SONČNA URA"],
-      book: ["KNJIGA", "UČBENIK", "ENCIKLOPEDIJA"],
-      ball: ["ŽOGA"],
-      pencil: ["SVINČNIK", "ŠILČEK", "RADIRKA", "BARVICA", "PISALO"],
+      clock: ["BUDILKA", "URA", "ŽEPNA URA", "SONČNA URA", "ROČNA URA", "STENSKA URA"],
+      book: ["KNJIGA", "UČBENIK", "ENCIKLOPEDIJA", "KNJIŽNA POLICA"],
+      ball: ["ŽOGA", "NOGOMETNA ŽOGA", "KOŠARKARSKA ŽOGA"],
+      pencil: ["SVINČNIK", "ŠILČEK", "RADIRKA", "BARVICA", "PISALO", "BARVNI SVINČNIK", "PERESNICA"],
       cup: ["SKODELICA", "LONČEK"]
     }
   },
@@ -91,10 +91,10 @@ export const WORLDS = {
     tufts: false,
     particles: { colors: ["#ffffff", "#ffd23f", "#ff7a5a"], count: 26, size: 0.05, fall: 0.18, sway: 0.9, glow: 0 },
     items: {
-      chefhat: ["KUHAR", "PEK", "SLAŠČIČAR"],
+      chefhat: ["KUHAR", "PEK", "SLAŠČIČAR", "KUHARICA"],
       hardhat: ["ZIDAR", "RUDAR", "INŽENIR", "GRADBINEC"],
-      stetho: ["ZDRAVNIK", "KARDIOLOG", "PEDIATER", "DRUŽINSKI ZDRAVNIK", "MEDICINSKA SESTRA"],
-      firehat: ["GASILEC"],
+      stetho: ["ZDRAVNIK", "KARDIOLOG", "PEDIATER", "DRUŽINSKI ZDRAVNIK", "MEDICINSKA SESTRA", "MEDICINSKI TEHNIK"],
+      firehat: ["GASILEC", "POKLICNI GASILEC"],
       palette: ["SLIKAR", "PLESKAR", "ILUSTRATOR", "UMETNIK"],
       camera: ["FOTOGRAF", "SNEMALEC", "FOTOREPORTER"],
       hammer: ["MEHANIK", "AVTOMEHANIK", "MIZAR", "TESAR", "MONTER", "SERVISER"],

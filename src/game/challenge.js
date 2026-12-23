@@ -7,7 +7,7 @@ import { UNUSED_MISTAKE_POINTS, WORD_BASE_POINTS, createEmptyEffects, createGame
 export const WORDS_PER_DAY = 12;
 export const CHALLENGE_LIVES = 3;
 export const CHALLENGE_MISTAKES = 4;
-export const WEEKS = 10; // all 840 words are used once before they are shuffled again
+export const WEEKS = 9; // all 756 words are used once before they are shuffled again
 const STORAGE_KEY = "vislice-izziv-v1";
 
 // ---------------------------------------------------------------- the calendar

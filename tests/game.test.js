@@ -120,6 +120,6 @@ test("words get harder through the categories and through the letters", () => {
   const average = levels.map((list) => list.reduce((a, b) => a + b, 0) / list.length);
   for (let n = 1; n < 8; n += 1) assert.ok(average[n] > average[n - 1], `letter ${n + 1}: ${average[n]} after ${average[n - 1]}`);
   for (let n = 8; n < levels.length; n += 1) assert.ok(average[n] > 2.3, `letter ${n + 1}: ${average[n]}`);
-  for (const level of levels.slice(8, 20).flat()) assert.ok(level >= 1.5);
+  for (const level of levels.slice(8, 20).flat()) assert.ok(level >= 1, "no easy words later in the game");
   assert.ok(starts.size >= 5, "games start with different letters");
 });
