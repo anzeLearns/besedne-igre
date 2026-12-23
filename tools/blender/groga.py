@@ -2,7 +2,7 @@
 Feet at 0, everybody faces -Y."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from carved import *
+from melt import *
 
 COAT, COAT2, PLUM, RED, SKIN, SKIN2, INKY, GLOVE, GOLD = "#4a3068", "#3a2452", "#8a2152", "#c22a55", "#dba585", "#b97c60", "#2d1b3a", "#7a5636", "#ffc12e"
 NK, HB = 2.06, 2.12                                         # neck joint, chin
@@ -43,7 +43,7 @@ def body():
         chunk(*_plate([(s * .06, -.25, 2.00), (s * .21, -.27, 2.17), (s * .285, -.10, 2.23), (s * .27, .05, 2.10), (s * .16, -.23, 1.90)], .035), RED, "matte", .010, .5, .2, 25)
     hit = onto(vest)
     for z in (1.52, 1.34, 1.16):
-        p, q = hit((0, -2, z), (0, 1, 0)); chunk(*limb([p + Vector((0, .01, 0)), p + Vector((0, -.03, 0))], [.036, .028], 6, up=(0, 0, 1)), GOLD, "metal", .005, .6, .1)
+        p, q = hit((0, -2, z), (0, 1, 0)); chunk(*limb([p + Vector((0, .01, 0)), p + Vector((0, -.03, 0))], [.036, .028], 12, up=(0, 0, 1)), GOLD, "metal", .005, .6, .1)
     a, b = Vector((-.24, -.30, 1.90)), Vector((.26, -.31, 1.18)); d = (b - a).normalized(); m = Vector((d.z, 0, -d.x))   # belt of stolen letters
     chunk([tuple(p + m * w + Vector((0, e, 0))) for e in (0, .03) for p, w in ((a, .062), (b, .062), (b, -.062), (a, -.062))], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], "#6b4424", "leather", .008, .5, .1)
     for i, ch in enumerate("BEDA"):
@@ -65,14 +65,14 @@ def head():
         for k, d, c, y in ((1, .08, SKIN, 0), (.58, .03, SKIN2, -.045)): xf(chunk(*slab([(s * x * k + s * .05 * (1 - k), q * k) for x, q in ((0, -.11), (.06, -.10), (.12, .04), (.15, .20), (.02, .11))], d, y), c, "skin", .010 if k == 1 else .003, .4, .2), (s * (hw(HB + .5) - .02), -.02, HB + .44), (0, 0, s * 18))
         chunk(*slab([(s * x, q) for x, q in ((-.05, .30), (.05, .30), (.045, .0), (0, -.10), (-.04, .0))], .16, -.13, HB + .56, s * (hw(HB + .7) - .012)), INKY, "matte", .010, .6, .2)
     chunk(*loft([cham(w, f, b, HB + z, .09) for z, w, f, b in ((.12, .20, -.02, .24), (.35, .325, .0, .30), (.86, .355, .05, .30))]), INKY, "matte", .012, .6, .3, 25)
-    chunk(*limb([(0, fy(HB + .03) - .005, HB + .07), (0, fy(HB) - .045, HB - .07), (.012, fy(HB) - .03, HB - .30)], [.062, .058, .004], 5), INKY, "matte", .008, .6, .2, 25)
+    chunk(*limb([(0, fy(HB + .03) - .005, HB + .07), (0, fy(HB) - .045, HB - .07), (.012, fy(HB) - .03, HB - .30)], [.062, .058, .004], 8), INKY, "matte", .008, .6, .2, 25)
 
 
 def hat():
     first = len(ALL)
     w = .74; up = (.40, .52); r = lambda k, dz: [(x, y * .92, z) for x, y, z in _brim(k, dz, w, up)]
-    chunk(*loft([_crown(.385, -.04), _crown(.375, .16), _crown(.355, .50), _crown(.385, .92, .10, .13), _crown(.30, .95, .12, .10), _crown(.13, .84, .1, .02)]), lambda c, n: rgb("#452a63") if c[0] < .02 else rgb("#372250"), "leather", .016, .6, .30, 30)
-    chunk(*loft([r(0, .03), r(.55, .028), r(1, .020), r(1, -.024), r(.55, -.03), r(0, -.03)], closed=True), "#452a63", "leather", .014, .7, .30, 32)
+    chunk(*loft([_crown(.385, -.04), _crown(.375, .16), _crown(.355, .50), _crown(.385, .92, .10, .13), _crown(.30, .95, .12, .10), _crown(.13, .84, .1, .02)]), lambda c, n: rgb("#452a63") if c[0] < .02 else rgb("#372250"), "leather", .016, .6, .30, 30, levels=3)
+    chunk(*loft([r(0, .03), r(.55, .028), r(1, .020), r(1, -.024), r(.55, -.03), r(0, -.03)], closed=True), "#452a63", "leather", .014, .7, .30, 32, levels=3)
     b = lambda q, z: [(math.cos(a) * q, math.sin(a) * q * .93, z) for a in RING]
     chunk(*loft([b(.34, .035), b(.408, .035), b(.396, .200), b(.34, .200)], closed=True), RED, "matte", .012, .5, .3, 40)
     for o in tile("G", .25, .05): xf(o, rot=(0, 9, 20)); xf(o, (.165, -.385, .17))
@@ -103,8 +103,8 @@ def eyes_mad():
 
 def eyes_wide():                                            # beaten
     for s, _ in SIDES:
-        y = fy(EZ) - .004; r = lambda R, m=9: [(s * .15 + R * math.cos(TAU * i / m), R * 1.15 * math.sin(TAU * i / m)) for i in range(m)]
-        for R, yy, c, m in ((.118, y, INKY, "matte"), (.100, y - .012, "#fff3c8", "glow"), (.034, y - .022, "#1c0c18", "matte")): chunk(*slab(r(R), .03, yy, EZ), c, m, 0, 0, 0)
+        y = fy(EZ) - .004; r = lambda R, m=24: [(s * .15 + R * math.cos(TAU * i / m), R * 1.15 * math.sin(TAU * i / m)) for i in range(m)]
+        for R, yy, c, m in ((.118, y, INKY, "matte"), (.100, y - .012, "#fff3c8", "glow"), (.034, y - .022, "#1c0c18", "matte")): chunk(*slab(r(R), .03, yy, EZ), c, m, 0, 0, 0, levels=0)
 
 
 def brow(s):
@@ -142,16 +142,16 @@ ARM = {"L": (Vector((.42, .0, 1.90)), Vector((.84, -.06, 1.58)), Vector((1.02, -
 
 def arm_up(n):
     a, e, _ = ARM[n]; s = 1 if n == "L" else -1
-    chunk(*limb([a + Vector((-s * .08, 0, .03)), a + Vector((s * .05, 0, 0)), e], [.12, .145, .105], 6), COAT, "matte", .012, .55, .3, 25)
+    chunk(*limb([a + Vector((-s * .08, 0, .03)), a + Vector((s * .05, 0, 0)), e, e + (e - a).normalized() * .06], [.12, .145, .114, .055], 7), COAT, "matte", .012, .55, .3, 25)
 
 
 def arm_lo(n):
     _, e, w = ARM[n]; s = 1 if n == "L" else -1; d = (w - e).normalized()
-    chunk(*limb([e - d * .05, e + d * .12, w], [.100, .115, .085], 6), COAT, "matte", .012, .55, .3, 25)
-    chunk(*limb([w - d * .07, w + d * .02], [.112, .122], 6), RED, "matte", .010, .5, .25, 30); k = len(ALL)
+    chunk(*limb([e - d * .10, e - d * .04, e + d * .12, w], [.045, .094, .115, .085], 7), COAT, "matte", .012, .55, .3, 25)
+    chunk(*limb([w - d * .07, w + d * .02], [.112, .122], 12), RED, "matte", .010, .5, .25, 30); k = len(ALL)
     chunk(*loft([[(x * q, y * t, z) for x, y in ((-1, -.55), (-.5, -1), (.5, -1), (1, -.55), (1, .55), (.5, 1), (-.5, 1), (-1, .55))] for z, q, t in ((-.02, .060, .050), (.07, .092, .058), (.17, .088, .052))]), GLOVE, "leather", .010, .4, .2, 25)
     fing = ((-.062, .13, -10), (-.018, .17, -3), (.030, .17, 4), (.070, .13, 12)) if s > 0 else ((-.062, .10, -6), (-.018, .11, 0), (.030, .11, 0), (.070, .10, 6))
-    for x, l, t in fing: t = math.radians(t); c = -.035 if s > 0 else -.10; chunk(*limb([(x, 0, .15), (x + math.sin(t) * l * .55, c * .4, .15 + l * .55), (x + math.sin(t) * l, c, .15 + l * (1 if s > 0 else .75))], [.030, .028, .018 if s > 0 else .024], 5), GLOVE, "leather", .007, .4, .15, 25)
+    for x, l, t in fing: t = math.radians(t); c = -.035 if s > 0 else -.10; chunk(*limb([(x, 0, .15), (x + math.sin(t) * l * .55, c * .4, .15 + l * .55), (x + math.sin(t) * l, c, .15 + l * (1 if s > 0 else .75))], [.030, .028, .018 if s > 0 else .024], 7), GLOVE, "leather", .007, .4, .15, 25)
     chunk(*limb([(-s * .06, -.02, .04), (-s * .13, -.06, .10), (-s * .13, -.10, .19)], [.036, .032, .020], 5), GLOVE, "leather", .007, .4, .15, 25)
     q = d.to_track_quat("Z", "Y").to_matrix().to_4x4()
     for o in ALL[k:]: o.data.transform(q); xf(o, tuple(w))
@@ -163,12 +163,12 @@ SK = Vector((-.92, -.34, 0))
 def sack():
     r = random.Random(6); m = 10; tie = 1.0
     def ring(R, z, j=.03): return [(SK.x + math.cos(TAU * i / m) * R * (1 + r.uniform(-j, j) * 2), SK.y + math.sin(TAU * i / m) * R * .82 * (1 + r.uniform(-j, j) * 2), z + r.uniform(-j, j) * .4) for i in range(m)]
-    chunk(*loft([ring(.30, .02), ring(.43, .12), ring(.455, .34), ring(.38, .58), ring(.21, .76), ring(.125, .85)]), lambda c, n: rgb("#c29a5a") if c[0] < SK.x + .1 else rgb("#a8803f"), "matte", .014, .45, .35, 18)
+    chunk(*loft([ring(.30, .02), ring(.43, .12), ring(.455, .34), ring(.38, .58), ring(.21, .76), ring(.125, .85)]), lambda c, n: rgb("#c29a5a") if c[0] < SK.x + .1 else rgb("#a8803f"), "matte", .014, .45, .35, 18, levels=3)
     chunk(*loft([ring(.125, .85), ring(.15, .90), ring(.235, .985, .10)]), "#cda768", "matte", .010, .5, .2, 20)
     rope([(SK.x + math.cos(a) * .135, SK.y + math.sin(a) * .115, .855) for a in np.linspace(0, TAU, 9)[:-1]], .026, True, "#7a4c25")
     for ch, x, y, z, a in (("Š", -.13, -.09, 1.02, -24), ("R", .14, -.06, 1.03, 22), ("Ž", -.02, .04, 1.08, -5)):
         for o in tile(ch, .20, .04): xf(o, rot=(0, a, 0)); xf(o, (SK.x + x, SK.y + y, z))
-    for o in tile("A", .17, .04): xf(o, rot=(-14, 10, 4)); xf(o, (SK.x + .03, SK.y - .355, .36))
+    for o in tile("A", .17, .04): xf(o, rot=(-14, 10, 4)); xf(o, (SK.x + .03, SK.y - .385, .36))
 
 
 # ------------------------------------------------------------------ Jaka
@@ -198,7 +198,7 @@ def jaka_head():
     chunk(*loft([[(math.cos(TAU * (i + .5) / 6) * w, y + (z - 1.2) * 0, z + math.sin(TAU * (i + .5) / 6) * h) for i in range(6)] for y, z, w, h in B]), lambda c, n: rgb("#ffb92e") if c[1] > -.42 else rgb("#d98a1c"), "matte", .008, .55, .25, 22)
     chunk(*slab([(-.05, 1.115), (.05, 1.115), (.035, 1.085), (-.035, 1.085)], .16, -.27), "#d98a1c", "matte", .006, .4, .1)
     for s in (-1, 1):
-        o = [chunk(*limb([(s * .10, -.19, 1.225), (s * .128, -.215, 1.228)], [.058, .050], 8, up=(0, 0, 1)), "#fff3d0", "glow", 0, 0, 0), chunk(*limb([(s * .12, -.215, 1.222), (s * .134, -.227, 1.224)], [.022, .020], 6, up=(0, 0, 1)), "#1c0c18", "matte", 0, 0, 0)]
+        o = [chunk(*limb([(s * .10, -.19, 1.225), (s * .128, -.215, 1.228)], [.058, .050], 18, up=(0, 0, 1)), "#fff3d0", "glow", 0, 0, 0, levels=0), chunk(*limb([(s * .12, -.215, 1.222), (s * .134, -.227, 1.224)], [.022, .020], 14, up=(0, 0, 1)), "#1c0c18", "matte", 0, 0, 0, levels=0)]
         chunk(*slab([(-.075, .0), (.06, -.022), (.065, .035), (-.06, .055)], .05), INKY, "matte", .005, .5, 0); xf(ALL[-1], rot=(0, 0, s * 58)); xf(ALL[-1], (s * .118, -.205, 1.262))
     c = lambda r, z: [(math.cos(TAU * (i + .5) / 10) * r, -.05 + math.sin(TAU * (i + .5) / 10) * r, z) for i in range(10)]; k = len(ALL)
     chunk(*loft([c(.205, 1.305), c(.205, 1.335)]), COAT, "leather", .008, .6, .1); chunk(*loft([c(.125, 1.33), c(.120, 1.40)]), GOLD, "matte", .006, .5, .2); chunk(*loft([c(.115, 1.39), c(.145, 1.58)]), COAT, "leather", .010, .6, .3)

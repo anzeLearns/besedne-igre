@@ -5,7 +5,7 @@ import bpy
 import numpy as np
 from mathutils import Vector
 from lib import *
-import carved as K
+import carved as K; K.FLAT = True
 from carved import loft, cham, limb, slab, xf, timber
 
 D, CZ = 17.0, 2.1
@@ -106,9 +106,38 @@ def hut():
     o = join(K.ALL[n0:] + extra); del K.ALL[n0:]; import worlds as W; return W.lib_(o)
 
 
+A, FOLDS = np.array, (.0, -.12, -.44, -.04)
+lerp = lambda a, b, t: A(a, float) * (1 - t) + A(b, float) * t
+
+
+def sh(c, s):
+    """facet shades of the drawing: warm white in the light, cold navy in the shade"""
+    return mix(rgb(c), rgb("#fff3e4" if s > 0 else "#1c2150"), min(abs(s), 1))
+
+
+def spike(a, b, tip, d=.022):
+    """one tooth of fringe between a and b"""
+    V = [a, b, tip, lerp(a, b, .5) + A((0, d, 0))]
+    return V, [(0, 1, 2), (1, 3, 2), (3, 0, 2), (1, 0, 3)]
+
+
+def ribbon(E, col, th=.028, bands=(), fringe=0, cyc=FOLDS, k0=0):
+    """cloth from folds (centre, half width, along); the front is broken along the middle"""
+    S = []
+    for p, w, t in E: p = A(p, float); n = A((-t[2], 0, t[0])); S.append([p + n * w, p + n * w * .25 + A((0, -th - .018, 0)), p - n * w, p + n * w * .25 + A((0, th * .6, 0))])
+    def P(i, u): return [lerp(a, b, u) for a, b in zip(S[i], S[i + 1])]
+    for i in range(len(E) - 1):
+        cut = sorted([0, 1] + [u for j, a, b, _ in bands if j == i for u in (a, b)]); s = cyc[(i + k0) % len(cyc)]
+        for a, b in zip(cut, cut[1:]):
+            c = next((q for j, x, y, q in bands if j == i and x <= (a + b) / 2 <= y), col)
+            K.chunk(*loft([P(i, a), P(i, b)]), lambda q, m, c=c: sh(c, s + (.05 if m[2] > .12 else -.10 if m[2] < -.12 else 0)), "matte", .009 if len(cut) == 2 else .004, .4, .10, 25)
+    if fringe:
+        a, b = S[-1][0], S[-1][2]; t = A(E[-1][2])
+        for k in range(7): p, q = lerp(a, b, (k + .06) / 7), lerp(a, b, (k + .94) / 7); K.chunk(*spike(p, q, lerp(p, q, .5) + t * fringe * (1 if k % 2 else .72), .03), sh(col, .1 if k % 2 else -.1), "matte", 0, 0, 0)
+
+
 def pole(cols, seed=0):
     """leaning pole with tattered scarves, the wind blows to the right"""
-    from zala import ribbon, sh
     n0 = len(K.ALL); r = random.Random(seed); K.chunk(*limb([(0, 0, -.2), (.02, 0, 1.4), (-.02, 0, 2.75)], [.085, .075, .062], 6), "#7a4d48", "wood", .010, .5, .3); lump([(math.cos(TAU * i / 6) * .10 - .02, math.sin(TAU * i / 6) * .10) for i in range(6)], 2.73, .13)
     lump([(math.cos(TAU * i / 8) * .42 * r.uniform(.8, 1.15), math.sin(TAU * i / 8) * .32) for i in range(8)], -.05, .24)
     for i, c in enumerate(cols):

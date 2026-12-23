@@ -16,7 +16,7 @@ await page.goto("http://127.0.0.1:4173/blank.html");
 await page.evaluate(async ([w, h]) => {
   const { Stage } = await import("./src/scene/stage.js");
   const { Color } = await import("./vendor/three.js");
-  const stage = new Stage(document.querySelector("canvas"), { calm: true });
+  const stage = new Stage(document.querySelector("canvas"), { calm: true, full: true });
   await stage.load();
   stage.resize(w, h, { x: 0, y: 0, width: w, height: h });
   stage.world = "hrana";

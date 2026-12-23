@@ -1,9 +1,10 @@
-"""Hand-carved game style on top of lib.py: flat planes, a narrow lighter bevel
-on every sharp edge, colours that deepen towards the bottom and occlusion baked
+"""Hand-carved game style on top of lib.py: flowing planes between crisp main edges,
+lighter where an edge is worn, colours that deepen towards the bottom and occlusion baked
 into the corner colours.  Everything built by these helpers is collected in ALL
 until `group` turns it into one named node with its own pivot."""
 from lib import *
 from mathutils.bvhtree import BVHTree
+import bmesh
 
 A = np.array
 ALL = []
@@ -16,8 +17,33 @@ def mat(name):
     return material(*MATS[name])
 
 
-def chunk(V, F, col, m="matte", bev=.014, hi=.32, grad=.42, ang=38, shade=False):
-    """solid from vertices and faces; col: colour or f(centre, normal)"""
+def flow(o, levels=2, soft=(30, 75), keep=.82, tries=3):
+    """Rounds a carved solid: shallow folds become one flowing surface, real
+    corners stay corners with a soft edge. The surface still passes through the
+    carved points, so nothing shrinks or turns into a ball."""
+    me = o.data; bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    cr = bm.edges.layers.float.get("crease_edge") or bm.edges.layers.float.new("crease_edge")
+    for e in bm.edges:
+        a = math.degrees(e.calc_face_angle(math.pi)) if len(e.link_faces) == 2 else 180
+        e[cr] = keep * smooth(soft[0], soft[1], a)
+    bm.to_mesh(me); bm.free()
+    want = coords(o).copy(); n = len(want); dg = bpy.context.evaluated_depsgraph_get
+    mod = o.modifiers.new("s", "SUBSURF"); mod.levels = mod.render_levels = levels; mod.use_limit_surface = True
+    for _ in range(tries):
+        bpy.context.view_layer.update(); ev = o.evaluated_get(dg()); m2 = ev.to_mesh()
+        now = np.empty(len(m2.vertices) * 3, np.float32); m2.vertices.foreach_get("co", now); ev.to_mesh_clear()
+        set_coords(o, coords(o) + (want - now.reshape(-1, 3)[:n]) * .8)
+    bpy.context.view_layer.objects.active = o
+    for q in bpy.context.view_layer.objects: q.select_set(q == o)
+    bpy.ops.object.modifier_apply(modifier="s")
+
+
+LEVEL = 2
+FLAT = False                                                # the backgrounds set this
+
+
+def facet(V, F, col, m="matte", bev=.014, hi=.32, grad=.42, ang=38, shade=False):
+    """the same with flat planes and one narrow bevel: the style of the three fight backgrounds"""
     o = make(V, F, smooth_shade=False); me = o.data
     me.materials.clear(); me.materials.append(mat(m)); me.materials.append(mat(m))
     if bev:
@@ -35,6 +61,43 @@ def chunk(V, F, col, m="matte", bev=.014, hi=.32, grad=.42, ang=38, shade=False)
             C[l, :3] = c + (np.minimum(b * 1.9 + .05, 1) - c) * hi if p.material_index == 1 else c
         p.use_smooth = shade
     me.polygons.foreach_set("material_index", [0] * len(me.polygons)); me.materials.pop(index=1)
+    at.data.foreach_set("color", np.clip(C, 0, 1).ravel()); me.color_attributes.active_color = at
+    ALL.append(o)
+    return o
+
+
+def chunk(V, F, col, m="matte", bev=.014, hi=.32, grad=.42, ang=38, shade=False, levels=None):
+    """solid from vertices and faces; col: colour or f(centre, normal)"""
+    if FLAT: return facet(V, F, col, m, bev, hi, grad, ang, shade)
+    levels = LEVEL if levels is None else levels
+    o = make(V, F, smooth_shade=False); size = max(np.ptp(coords(o), axis=0))
+    if size < .06: levels = min(levels, 1)
+    if levels: flow(o, levels)
+    me = o.data; me.materials.clear(); me.materials.append(mat(m))
+    for a in list(me.color_attributes):
+        me.color_attributes.remove(a)
+    me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(62))
+    co = coords(o); lo, top = co[:, 2].min(), co[:, 2].max()
+    # how far a point stands out from its neighbours: worn, lighter edges
+    vn = np.empty(len(co) * 3, np.float32); me.vertex_normals.foreach_get("vector", vn); vn = vn.reshape(-1, 3)
+    E = np.empty(len(me.edges) * 2, np.int32); me.edges.foreach_get("vertices", E); E = E.reshape(-1, 2)
+    d = co[E[:, 1]] - co[E[:, 0]]; L = np.linalg.norm(d, axis=1) + 1e-9
+    k = np.zeros(len(co)); w = np.zeros(len(co))
+    np.maximum.at(k, E[:, 0], -(d * vn[E[:, 0]]).sum(1) / L); np.maximum.at(k, E[:, 1], (d * vn[E[:, 1]]).sum(1) / L)
+    for _ in range(2):                                     # spread a little, so the light edge has a soft border
+        q = k.copy(); np.maximum.at(q, E[:, 0], k[E[:, 1]] * .72); np.maximum.at(q, E[:, 1], k[E[:, 0]] * .72); k = q
+    edge = np.array([smooth(.13, .42, x) for x in k]) if bev else k * 0
+    at = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER"); C = np.ones((len(me.loops), 4), np.float32)
+    ix = np.empty(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", ix)
+    if callable(col):
+        # painted areas keep their hard border: colour per face, not blended
+        for p in me.polygons:
+            b = A(col(A(p.center), A(p.normal)))
+            for l in p.loop_indices: C[l, :3] = b
+    else: C[:, :3] = A(rgb(col))
+    t = (grad * (1 - (co[:, 2] - lo) / (top - lo + 1e-6)) ** 1.3)[ix][:, None]; b = C[:, :3].copy()
+    c = b * (1 - t) + b * SHADE * 2.0 * t; c = c + (np.minimum(b * 1.9 + .05, 1) - c) * (hi * edge[ix])[:, None]
+    C[:, :3] = c
     at.data.foreach_set("color", np.clip(C, 0, 1).ravel()); me.color_attributes.active_color = at
     ALL.append(o)
     return o
@@ -188,6 +251,12 @@ def corner_ao(ob, strength=.72):
         o.select_set(o == ob)
     bpy.context.view_layer.objects.active = ob; bpy.ops.object.bake(type="AO", target="VERTEX_COLORS", use_clear=True)
     a = np.empty(n * 4, np.float32); me.color_attributes["AO"].data.foreach_get("color", a)
+    # corners that share a point and a normal share their shade, otherwise nothing can be welded or simplified
+    a = a.reshape(-1, 4)[:, 0]; ix = np.empty(n, np.int32); me.loops.foreach_get("vertex_index", ix)
+    nn = np.empty(n * 3, np.float32); me.corner_normals.foreach_get("vector", nn)
+    key = np.concatenate([ix[:, None], np.round(nn.reshape(-1, 3) * 20).astype(np.int32)], 1)
+    inv = np.unique(key, axis=0, return_inverse=True)[1].ravel(); a = (np.bincount(inv, a) / np.bincount(inv))[inv]
+    a = np.repeat(a[:, None], 4, 1)
     f = 1 - strength * (1 - np.clip(a.reshape(-1, 4)[:, :1], 0, 1)); c = c.reshape(-1, 4); c[:, :3] *= np.concatenate([f ** .85, f, f ** .9], 1)
     me.color_attributes.remove(me.color_attributes["AO"]); at = me.color_attributes["Col"]; at.data.foreach_set("color", c.ravel()); me.color_attributes.active_color = at
 

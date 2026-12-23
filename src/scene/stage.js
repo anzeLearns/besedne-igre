@@ -39,7 +39,7 @@ function sunPosition({ az, el }) {
 }
 
 export class Stage {
-  constructor(canvas, { lite = false, calm = false } = {}) {
+  constructor(canvas, { lite = false, calm = false, full = false } = {}) {
     this.canvas = canvas;
     this.calm = calm;
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -49,7 +49,7 @@ export class Stage {
     // The browser draws without a graphics card when it is switched off or not supported.
     const gl = this.renderer.getContext();
     const card = gl.getExtension("WEBGL_debug_renderer_info");
-    this.weak = /swiftshader|llvmpipe|software|basic render/i.test(card ? gl.getParameter(card.UNMASKED_RENDERER_WEBGL) : "");
+    this.weak = !full && /swiftshader|llvmpipe|software|basic render/i.test(card ? gl.getParameter(card.UNMASKED_RENDERER_WEBGL) : "");
     this.lite = lite || this.weak;
     this.quality = 1; // lowered by tune()
     this.hangmanThere = new Promise((resolve) => (this.arrived = resolve));
@@ -112,9 +112,9 @@ export class Stage {
   }
 
   async load() {
-    const clothes = gltf.loadAsync(asset("models/wardrobe.glb")).then(({ scene }) => this.loadWardrobe(scene));
-    clothes.catch(() => {}); // he then wears his own
-    const file = await gltf.loadAsync(asset("models/hangman.glb"));
+    this.clothes = this.character("wardrobe").then(({ scene }) => this.loadWardrobe(scene));
+    this.clothes.catch(() => {}); // he then wears his own
+    const file = await this.character("hangman");
     this.hangman = new Hangman(file.scene, { lite: this.lite, tweens: this.tweens, fx: this.fx, calm: this.calm });
     this.group.add(this.hangman.root);
     if (this.world) this.hangman.setTufts(WORLDS[this.world].tufts);
@@ -124,7 +124,13 @@ export class Stage {
     if (this.posing) this.pose(true);
     else if (this.progress) this.setProgress(...this.progress, { instant: true });
     // Nobody waits for clothes that he does not wear.
-    if (Object.values(this.outfit).some(Boolean)) await clothes;
+    if (Object.values(this.outfit).some(Boolean)) await this.clothes;
+  }
+
+  // Without a graphics card every triangle counts, so there are lighter versions.
+  character(name) {
+    const usual = () => gltf.loadAsync(asset(`models/${name}.glb`));
+    return this.weak ? gltf.loadAsync(asset(`models/${name}-low.glb`)).catch(usual) : usual();
   }
 
   async loadWardrobe(scene) {
@@ -139,7 +145,7 @@ export class Stage {
 
   // Each thief is fetched while the word before the fight is played, and so is the chest.
   loadBoss(id) {
-    return this.once(`models/${id}.glb`, async (scene) => {
+    return this.once(id, () => this.character(id), async (scene) => {
       await prepareInk(THIEVES[id].inked(scene), THIEVES[id].ink(this.lite), idle);
       const boss = new THIEVES[id](scene, this.options());
       await this.prepare(boss.parts);
@@ -149,7 +155,7 @@ export class Stage {
   }
 
   loadChest(slot) {
-    return this.once(`models/chest-${slot}.glb`, async (scene) => {
+    return this.once(slot, () => gltf.loadAsync(asset(`models/chest-${slot}.glb`)), async (scene) => {
       await prepareInk(scene.children.filter(({ name }) => name !== "loot"), 0.014, idle);
       this.chest ||= new Chest(this.options());
       this.chest.add(slot, scene);
@@ -162,16 +168,16 @@ export class Stage {
     return { lite: this.lite, tweens: this.tweens, fx: this.fx, calm: this.calm };
   }
 
-  once(path, use) {
-    if (!this.files.has(path)) {
-      const file = gltf.loadAsync(asset(path)).then(async ({ scene }) => {
+  once(name, load, use) {
+    if (!this.files.has(name)) {
+      const file = load().then(async ({ scene }) => {
         await idle();
         await use(scene);
       });
-      file.catch(() => this.files.delete(path));
-      this.files.set(path, file);
+      file.catch(() => this.files.delete(name));
+      this.files.set(name, file);
     }
-    return this.files.get(path);
+    return this.files.get(name);
   }
 
   // Draw every part once behind the loading screen. Otherwise the first drop of

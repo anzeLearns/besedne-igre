@@ -15,8 +15,9 @@ await page.goto("http://127.0.0.1:4173/blank.html");
 await page.evaluate(async () => {
   const { Stage } = await import("./src/scene/stage.js");
   const { Box3, Color, Group, PerspectiveCamera, Vector3 } = await import("./vendor/three.js");
-  const stage = new Stage(document.querySelector("canvas"), { calm: true });
+  const stage = new Stage(document.querySelector("canvas"), { calm: true, full: true });
   await stage.load();
+  await stage.clothes;
   for (const id of ["groga", "nace", "zala"]) await stage.loadBoss(id);
   stage.resize(780, 780, { x: 0, y: 0, width: 780, height: 780 });
   stage.world = "hrana";

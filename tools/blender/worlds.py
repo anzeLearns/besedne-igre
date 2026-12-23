@@ -674,7 +674,7 @@ def izziv():
 
 def obracun():
     """Boss fight: western town in front of a giant setting sun, in the carved style."""
-    import carved as K
+    import carved as K; K.FLAT = True
     from carved import chunk, loft, cham, limb, slab, xf, timber, letter
     K.ALL.clear()
     X = lambda x, y: x * (y + D) / D                       # where to stand at depth y to show up at x on the stage

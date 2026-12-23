@@ -1,6 +1,6 @@
 """Nočna postaja: the night station of Poglavar Nace, in the carved style.  Rendered by worlds.py as "postaja"."""
 from worlds import *
-import carved as K
+import carved as K; K.FLAT = True
 from carved import chunk, loft, cham, limb, slab, xf, timber, letter
 
 WALL, WALL2, DARK, STEEL, BODY, TRIM, BRASS, GLOW, RED, CREAM, TEAL = "#2a717a", "#1f5c68", "#143c4a", "#235c6a", "#2c7580", "#f0a04c", "#d79a35", "#ffd050", "#a03c36", "#d9cda8", "#1f8a86"

@@ -43,7 +43,25 @@ function fewerMaterials(doc) {
   }
 }
 
-async function run(src, dst, ratio, error, lite = false) {
+// Collapses what nobody can see; unlike simplify() it also protects shading (normals) and painted colours.
+function collapse(doc, ratio, error) {
+  for (const prim of doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives())) {
+    const [pos, nor, col] = ["POSITION", "NORMAL", "COLOR_0"].map((k) => prim.getAttribute(k));
+    const n = pos.getCount();
+    const p = new Float32Array(n * 3);
+    const a = new Float32Array(n * 6);
+    for (let i = 0; i < n; i += 1) {
+      p.set(pos.getElement(i, []), i * 3);
+      a.set(nor.getElement(i, []), i * 6);
+      a.set(col.getElement(i, []).slice(0, 3), i * 6 + 3);
+    }
+    const index = new Uint32Array(prim.getIndices().getArray());
+    const [out] = MeshoptSimplifier.simplifyWithAttributes(index, p, 3, a, 6, [0.5, 0.5, 0.5, 1, 1, 1], null, Math.floor((index.length * ratio) / 3) * 3, error, []);
+    prim.setIndices(doc.createAccessor().setType("SCALAR").setArray(new Uint32Array(out)).setBuffer(doc.getRoot().listBuffers()[0]));
+  }
+}
+
+async function run(src, dst, ratio, error, { lite = false, painted = false } = {}) {
   const doc = await io.read(src);
   // Quantisation moves node origins; keep the animation pivots on a wrapper node.
   const scene = doc.getRoot().getDefaultScene() || doc.getRoot().listScenes()[0];
@@ -57,7 +75,7 @@ async function run(src, dst, ratio, error, lite = false) {
     dedup(),
     prune(),
     weld(),
-    ...(ratio < 1 ? [simplify({ simplifier: MeshoptSimplifier, ratio, error })] : []),
+    ...(painted ? [(d) => collapse(d, ratio, error), weld(), prune()] : [simplify({ simplifier: MeshoptSimplifier, ratio, error })]),
     meshopt({ encoder: MeshoptEncoder, level: "high", quantizePosition: 14, quantizeNormal: 10, quantizeColor: 10 })
   );
   await io.write(dst, doc);
@@ -65,11 +83,13 @@ async function run(src, dst, ratio, error, lite = false) {
   console.log(dst, Math.round(statSync(dst).size / 1024) + " KB", tris + " tris");
 }
 
-// Carved models are light already, and their hard planes must not be simplified.
+// Flat areas of the characters need few triangles, their curves many.
 for (const name of ["hangman", "wardrobe", "groga", "nace", "zala", "chest-moustache", "chest-hat", "chest-scarf", "chest-weapon"]) {
-  if (existsSync(`${models}/${name}.glb`)) await run(`${models}/${name}.glb`, `assets/models/${name}.glb`, 1, 0, true);
+  if (existsSync(`${models}/${name}.glb`)) await run(`${models}/${name}.glb`, `assets/models/${name}.glb`, 0.2, 0.002, { lite: true, painted: true });
+  // For browsers that draw without a graphics card.
+  if (existsSync(`${models}/${name}.glb`) && !name.startsWith("chest")) await run(`${models}/${name}.glb`, `assets/models/${name}-low.glb`, 0.02, 0.01, { lite: true, painted: true });
 }
 if (items) for (const cat of ["hrana", "zival", "predmet", "drzava", "poklic", "mesto", "izziv"]) {
   await run(`${items}/items-${cat}.glb`, `assets/models/items-${cat}.glb`, 0.55, 0.0015);
-  await run(`${items}/items-${cat}.glb`, `assets/models/items-${cat}-lite.glb`, 0.1, 0.012, true);
+  await run(`${items}/items-${cat}.glb`, `assets/models/items-${cat}-lite.glb`, 0.2, 0.004, { lite: true });
 }

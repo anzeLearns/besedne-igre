@@ -534,12 +534,12 @@ async function keepForOffline() {
   await controlled;
   const urls = new Set(performance.getEntriesByType("resource").map((entry) => entry.name).filter((url) => url.startsWith(location.origin)));
   for (const id of [...naCrkoCategories.map((category) => category.id), "izziv"]) {
-    for (const file of [`worlds/${id}-L.webp`, `worlds/${id}-L-depth.webp`, `worlds/${id}-P.webp`, `worlds/${id}-P-depth.webp`, `models/items-${id}${LITE ? "-lite" : ""}.glb`, `icons/cat-${id}.webp`]) {
+    for (const file of [`worlds/${id}-L.webp`, `worlds/${id}-L-depth.webp`, `worlds/${id}-P.webp`, `worlds/${id}-P-depth.webp`, `models/items-${id}${stage.lite ?? LITE ? "-lite" : ""}.glb`, `icons/cat-${id}.webp`]) {
       urls.add(new URL(asset(file), document.baseURI).href);
     }
   }
   const fights = Object.entries(BOSSES).flatMap(([id, { slot, world }]) => [
-    ...["L", "L-depth", "P", "P-depth"].map((plate) => `worlds/${world}-${plate}.webp`), `models/${id}.glb`, `models/chest-${slot}.glb`, `icons/cat-${id}.webp`
+    ...["L", "L-depth", "P", "P-depth"].map((plate) => `worlds/${world}-${plate}.webp`), `models/${id}${stage.weak ? "-low" : ""}.glb`, `models/chest-${slot}.glb`, `icons/cat-${id}.webp`
   ]);
   for (const file of [...fights, "models/chest-weapon.glb", "icons/items.webp", "icons/worn.webp"]) {
     urls.add(new URL(asset(file), document.baseURI).href);

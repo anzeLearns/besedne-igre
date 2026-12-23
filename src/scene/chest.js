@@ -120,8 +120,8 @@ export class Chest {
     this.rays.position.set(0, 1.7, -2);
     this.world.add(this.rays);
 
-    const coin = new CylinderGeometry(0.075, 0.075, 0.03, 8);
-    const gold = new MeshStandardMaterial({ color: "#ffbe33", roughness: 0.4, flatShading: true });
+    const coin = new CylinderGeometry(0.075, 0.075, 0.03, 18);
+    const gold = new MeshStandardMaterial({ color: "#ffbe33", roughness: 0.4 });
     this.bits = Array.from({ length: lite ? 48 : 70 }, (_, i) => {
       const mesh = i % 3 ? new Mesh(coin, gold) : letterTile("ABEČIKOŠRŽ"[i % 10], 0.16);
       const size = mesh.scale.x;
