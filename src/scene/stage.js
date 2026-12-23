@@ -19,9 +19,9 @@ const FADE = 1.25;
 // What has to fit into the free area: from `left` to `right` and `low` to `low + height`.
 // `room` is the width that is kept free, with a column of items on each side.
 const FRAMES = {
-  gallows: { left: -1.85, right: 1.95, low: 0, height: 5.24, room: 5.0 },
-  fight: { left: -1.85, right: 3.6, low: 0, height: 6.4, room: 5.7 },
-  wardrobe: { left: -0.98, right: 1.32, low: 0.62, height: 3.75, room: 2.7 }
+  gallows: { left: -1.85, right: 1.95, low: 0, height: 5.32, room: 5.0 },
+  fight: { left: -1.85, right: 3.6, low: 0, height: 6.45, room: 5.7 },
+  wardrobe: { left: -0.98, right: 1.32, low: 0, height: 3.75, room: 2.7 }
 };
 const PAN = 0.22;
 // More pixels than this cost time and show nothing: the picture is soft and all text is drawn by the browser.
@@ -702,7 +702,7 @@ export class Stage {
       h.face(!this.posing);
       if (this.posing) return;
       this.takeStand();
-      if (won) h.setMood("happy", 60, this.now);
+      h.setMood(won ? "happy" : "idle", won ? 60 : 0, this.now);
       if (instant) return;
       h.feet += 0.32;
       this.fx.puff(this.group.localToWorld(new Vector3(0.2, 0.9, 0.7)), 1.3, 12);

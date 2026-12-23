@@ -15,11 +15,11 @@ export function partsFor(wrong, max) {
 }
 
 // The beam is higher than in the model, so that the tallest hat fits under it.
-export const LIFT = 0.68;
+export const LIFT = 0.78;
 const DECK = 0.62;
 const HOOK = new Vector3(0.17, 4.07 + LIFT, -0.02); // where the rope leaves the beam
-const AIR = 0.4; // under his soles while he hangs above the closed trapdoor
-const SAG = 0.27; // and so much deeper when it opens
+const AIR = 0.42; // under his soles while he hangs above the closed trapdoor
+const SAG = 0.12; // and so much deeper when it opens
 const FRONT = 0.24; // he is a little in front of the beam; the rope comes down behind him
 const KNOT = new Vector3(0, 0.111, -0.493); // where the rope goes into the knot, from his neck
 const LOOP = 0.92; // from the end of the rope to the middle of the waiting noose
@@ -345,6 +345,7 @@ export class Hangman {
     this.boards.group.visible = false;
     this.free = false;
     this.stand(on);
+    if (on) this.feet = 0; // on the ground, where his shadow is
   }
 
   // Dragged sideways by so many pixels: he follows slowly and turns on a little.
@@ -560,7 +561,7 @@ export class Hangman {
     this.mood = "panic";
     this.moodUntil = Infinity;
     this.push(1.4, 0.8, 3.0, -4);
-    this.tweens.add({ tag: "hangman", delay: 0.12, duration: 0.8, fn: (t) => (this.offset.hat = 0.28 * Math.sin(Math.PI * t)) });
+    this.tweens.add({ tag: "hangman", delay: 0.12, duration: 0.8, fn: (t) => (this.offset.hat = 0.12 * Math.sin(Math.PI * t)) });
     this.tweens.add({ tag: "hangman", delay: 1.05, duration: 0.01, fn() {}, done: () => {
       this.ko = true;
       this.mood = "ko";
@@ -699,7 +700,7 @@ export class Hangman {
     n.head.position.y = this.home.head.y + this.offset.head;
     n.head.position.z = this.home.head.z + Math.min(1.3, this.offset.head * 1.1);
     n.hat.position.y = this.home.hat.y + this.offset.hat;
-    n.hat.position.z = this.home.hat.z + Math.min(1.3, this.offset.hat * (flail ? 0.4 : 1.1));
+    n.hat.position.z = this.home.hat.z + Math.min(1.3, this.offset.hat * (flail ? 1.8 : 1.1));
     n.hat.rotation.z = Math.sin(clamp(this.offset.hat, 0, 1) * Math.PI) * (flail ? 0.05 : 0.25);
 
     // face
@@ -734,7 +735,7 @@ export class Hangman {
 
   // His soles fall until there is a board or the ground.
   fall(h) {
-    const floor = this.free ? FREE.y : DECK + (this.boards.group.visible ? this.boards.top : 0);
+    const floor = this.free || this.posing ? 0 : DECK + (this.boards.group.visible ? this.boards.top : 0);
     if (this.feet <= floor && this.fallV <= 0) {
       this.feet = floor;
       this.fallV = 0;
