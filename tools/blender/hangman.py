@@ -376,16 +376,40 @@ def moustache():
 ZM = HZ - .375
 
 
+def facing(o):
+    """an open sheet shows its painted side to the front"""
+    if sum(p.normal.y * p.area for p in o.data.polygons) > 0: o.data.flip_normals()
+    return o
+
+
+def teeth(lay, top, bot, x0, x1, n, off=(.004, .016), up=1, col="#fff4df", line="#dcbf98"):
+    """one closed row that follows the lip: a curved sheet with thin, light lines between n teeth. Every tooth is an open
+    sheet of its own that lies a hair over the next one: too small for the game's ink, which would draw black gaps.
+    lay(x, z, off): point in front of the face; up = -1 for a lower row"""
+    T, H_ = (-.008, .05, .13, .5, .87, .95, 1.008), (0, .3, .62, .88, 1, 1.0); c0, c1 = A(rgb(col)[:3]), A(rgb(line)[:3]); m = len(T)
+    for k in range(n):
+        V, C = [], []
+        for j, v in enumerate(H_):
+            for t in T:
+                e = min(1, abs(2 * t - 1)); u = min(1, max(0, (k + t) / n)); x = x0 + (x1 - x0) * u; arch = 1 - .75 * abs(2 * u - 1) ** 2.6; g = max(0, (e - .88) / .12)
+                V.append(lay(x, top(x) + (bot(x) - top(x) - up * .003) * v + up * .0045 * e ** 5 * (v > .8), (off[0] + (off[1] - off[0]) * arch * (.75 + .25 * math.sin(math.pi * min(1, v * 1.05)))) if j < 5 else 0))
+                C.append(c0 * (1 - .10 * abs(2 * u - 1) ** 2) * (.93 + .07 * min(1, v * 2.5)) * (1 - .75 * g) + c1 * .75 * g)
+        facing(soft(make(V, [(j * m + i, (j + 1) * m + i, (j + 1) * m + i + 1, j * m + i + 1) for j in range(len(H_) - 1) for i in range(m - 1)]), lambda _: A(C), "eye"))
+
+
+def flat_lay(z0, y): return lambda x, z, off: (x, y - off + .28 * x * x, z0 + z)
+
+
 def mouth():                                                 # crooked clenched grin
     chunk(*slab([(-.19, .045), (.20, .070), (.235, .0), (.17, -.075), (-.14, -.070), (-.215, -.015)], .05, face(ZM), ZM), "#3a0f12", "matte", .010, .1, 0)
-    for a, b, c, d in ((-.150, -.072, .036, -.045), (-.064, .018, .042, -.050), (.026, .108, .048, -.052), (.116, .180, .050, -.040)):
-        chunk(*slab([(a, c), (b, c + .006), (b - .004, d), (a + .004, d)], .05, face(ZM) - .020, ZM), "#fff1d6", "eye", .007, .5, .25)
+    lay = flat_lay(ZM, face(ZM) - .024); w = lambda x: min(1, max(0, (x + .205) / .05), max(0, (.222 - x) / .05)) ** .5; mid = lambda x: -.022 + .04 * x
+    teeth(lay, lambda x: mid(x) + .072 * w(x) + .04 * x, mid, -.203, .220, 7); teeth(lay, lambda x: -.058 + mid(x) * .1 + .042 * (1 - w(x)), lambda x: mid(x) - .002, -.195, .212, 8, up=-1)
 
 
 def smile():                                                 # open laugh for good moments
     y = face(ZM)
     chunk(*slab([(-.225, .075), (.225, .085), (.215, .0), (.13, -.105), (-.05, -.125), (-.17, -.075)], .05, y + .004, ZM), "#4a1116", "matte", .010, .1, 0)
-    chunk(*slab([(-.185, .078), (.19, .086), (.165, .018), (-.155, .012)], .05, y - .016, ZM), "#fff1d6", "eye", .008, .5, .2)
+    teeth(flat_lay(ZM, y - .020), lambda x: .082 + .02 * x, lambda x: .014 + .02 * x + .055 * abs(x / .2) ** 3, -.205, .208, 7, (.004, .018))
     chunk(*slab([(-.085, -.055), (.03, -.040), (.105, -.060), (.075, -.098), (-.045, -.112)], .04, y - .014, ZM), "#e2606a", "skin", .008, .4, .2)
 
 

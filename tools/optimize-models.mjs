@@ -58,9 +58,9 @@ function marks(index, count) {
 
 // Collapses what nobody can see; unlike simplify() it also protects shading (normals) and painted colours.
 // `errors` are shares of the size of a part: the first one that leaves at most `most` triangles in a mesh is used.
-function collapse(doc, errors, most = Infinity, keep = false) {
+function collapse(doc, errors, most = Infinity, keep = false, more = {}) {
   for (const mesh of doc.getRoot().listMeshes()) {
-    const limit = /^(head|torso)$/.test(mesh.getName()) ? most * 1.6 : most;
+    const limit = most * (/^(head|torso)$/.test(mesh.getName()) ? 1.6 : (more[mesh.getName()] ?? 1));
     const parts = mesh.listPrimitives().map((prim) => {
       const [pos, nor, col] = ["POSITION", "NORMAL", "COLOR_0"].map((k) => prim.getAttribute(k));
       const n = pos.getCount();
@@ -83,7 +83,7 @@ function collapse(doc, errors, most = Infinity, keep = false) {
   }
 }
 
-async function run(src, dst, errors, most, keep) {
+async function run(src, dst, errors, most, keep, more) {
   const doc = await io.read(src);
   // Quantisation moves node origins; keep the animation pivots on a wrapper node.
   const scene = doc.getRoot().getDefaultScene() || doc.getRoot().listScenes()[0];
@@ -97,7 +97,7 @@ async function run(src, dst, errors, most, keep) {
     dedup(),
     prune(),
     weld(),
-    (d) => collapse(d, errors, most, keep),
+    (d) => collapse(d, errors, most, keep, more),
     weld(),
     prune(),
     meshopt({ encoder: MeshoptEncoder, level: "high", quantizePosition: 14, quantizeNormal: 10, quantizeColor: 10 })
@@ -108,17 +108,18 @@ async function run(src, dst, errors, most, keep) {
 }
 
 // Flat areas need few triangles, curves many. A single part of a character or a thing to wear stays below a limit.
-for (const name of ["hangman", "wardrobe", "groga", "nace", "zala", "chest-moustache", "chest-hat", "chest-scarf", "chest-weapon"]) {
+for (const name of ["hangman", "heroine", "wardrobe", "wardrobe-new", "groga", "nace", "zala", "chest-moustache", "chest-hat", "chest-scarf", "chest-weapon"]) {
   if (!existsSync(`${models}/${name}.glb`)) continue;
   const [src, dst] = [`${models}/${name}.glb`, `assets/models/${name}`];
   if (name.startsWith("chest")) {
     await run(src, `${dst}.glb`, [0.004]);
     continue;
   }
-  const [most, mostLow] = { hangman: [3000, 1000], wardrobe: [3900, 1700] }[name] || [6000, Infinity];
-  await run(src, `${dst}.glb`, [0.004, 0.005, 0.006, 0.008], most, true);
+  const [most, mostLow] = { hangman: [3000, 1000], heroine: [3000, 1300], wardrobe: [3900, 1700], "wardrobe-new": [6000, 2600] }[name] || [6000, Infinity];
+  const more = name === "heroine" ? { moustache: 2.4 } : {}; // her hair
+  await run(src, `${dst}.glb`, [0.004, 0.005, 0.006, 0.008, 0.01, 0.012], most, true, more);
   // For browsers that draw without a graphics card.
-  await run(src, `${dst}-low.glb`, [0.01, 0.013, 0.016, 0.02], mostLow);
+  await run(src, `${dst}-low.glb`, [0.01, 0.013, 0.016, 0.02], mostLow, false, more);
 }
 // The things in the background are small: never more than 8000 triangles for one of them.
 if (items) for (const cat of ["hrana", "zival", "predmet", "drzava", "poklic", "mesto", "izziv"]) {
