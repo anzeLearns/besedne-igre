@@ -87,7 +87,7 @@ await page.evaluate(async () => {
   };
   window.face = (who) => {
     window.worn(who === "kavboj" ? "hat_" : "hat_ona");
-    return shoot(560, 560, h.nodes.head.getWorldPosition(new Vector3()).add(new Vector3(0, 0.52, 0)), 2.15, 0.12, 0.02);
+    return shoot(560, 560, h.nodes.head.getWorldPosition(new Vector3()).add(new Vector3(0, 0.52, 0)), 2.3, 0.12, 0.02);
   };
   window.portrait = (id) => {
     h.root.visible = false;

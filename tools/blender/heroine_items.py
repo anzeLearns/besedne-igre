@@ -97,7 +97,7 @@ def avba():                                                  # festive headdress
     m2 = 60                                                  # lace between the velvet and the face
     for i in range(27):
         a = math.radians(-90 + (i - 13) * 8.6); c = A((math.cos(a) * .535, math.sin(a) * .535 * .95, -.055)); t = A((-math.sin(a), math.cos(a), 0)); chunk(*W._thick([tuple(c - t * .040), tuple(c + t * .040), tuple(c + t * .036 - A((0, 0, .045))), tuple(c - A((0, 0, .066))), tuple(c - t * .036 - A((0, 0, .045)))], [(0, 1, 2, 3, 4)], .014), "#ffffff", "matte", 0, 0, .1, levels=0)
-    bow((0, .62, .10), 1.35, "#fffaf0", (0, 0, 180)); wear(n, (-7, 0, 0)); [xf(o, (0, 0, -.01)) for o in ALL[n:]]
+    bow((0, .66, .25), 1.35, "#fffaf0", (0, 0, 180)); wear(n, (-7, 0, 0)); [xf(o, (0, 0, -.01)) for o in ALL[n:]]
 
 
 def koncnica():                                              # a little beehive with a painted front panel
