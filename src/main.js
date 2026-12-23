@@ -577,7 +577,8 @@ async function keepForOffline() {
   const fights = Object.entries(BOSSES).flatMap(([id, { slot, world }]) => [
     ...["L", "L-depth", "P", "P-depth"].map((plate) => `worlds/${world}-${plate}.webp`), `models/${id}${stage.weak ? "-low" : ""}.glb`, `models/chest-${slot}.glb`, `icons/cat-${id}.webp`
   ]);
-  for (const file of [...fights, "models/chest-weapon.glb", "icons/items.webp", "icons/worn.webp"]) {
+  const her = [`models/heroine${stage.weak ? "-low" : ""}.glb`, "icons/kavboj.webp", "icons/kavbojka.webp"];
+  for (const file of [...fights, ...her, "models/chest-weapon.glb", "icons/items.webp", "icons/worn.webp"]) {
     urls.add(new URL(asset(file), document.baseURI).href);
   }
   // Read to the end: an unread answer keeps the worker busy, and then a new
