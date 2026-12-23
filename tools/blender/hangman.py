@@ -280,6 +280,8 @@ def head():
 
 def hair():                                                  # carved locks around the back of the head, cut above the neck
     chunk(*loft([cham(w, f, b, HZ + z, c) for z, w, f, b, c in ((-.27, .37, -.20, .36, .15), (-.18, .455, -.14, .410, .15), (.12, .480, -.06, .430, .16), (.34, .466, .06, .424, .18), (.475, .450, .22, .405, .20))]), "#46200e", "matte", .02, .2, .3, 25)
+    k = len(ALL); ring = band      # the top of his hair fills every hat: no gap under the brim, and no band needed
+    chunk(*loft([ring(.36, -.16), ring(.432, -.09), ring(.440, -.04), ring(.424, .02), ring(.400, .07), ring(.33, .125), ring(.18, .165), ring(.05, .175)]), "#34170b", "matte", .008, .3, .2, 30); wear(k, (-10, -4, 1))
     r = random.Random(3)
     def at(a, z, e=.0):                                      # a: angle from the middle of the back
         w, b = (float(np.interp(z, (-.36, -.20, .15, .46), v)) for v in ((.350, .470, .500, .465), (.355, .418, .440, .425))); q = (abs(math.sin(a) / (w + e)) ** 3.2 + abs(math.cos(a) / (b + e)) ** 3.2) ** (-1 / 3.2)
@@ -405,15 +407,13 @@ def brim(k, dz, wide=.62, up=(.36, .46), front=.10):
     return P
 
 
-def sweatband(r, low=-.105, col="#5a3018"):                   # inside every brimmed hat, around the hair
-    chunk(*loft([band(r - .04, low + .012), band(r - .004, low), band(r + .008, low + .02), band(r - .004, -.032), band(r - .04, -.032)], closed=True), col, "leather", .006, .5, .2, 40, levels=1)
+hollow = lambda col: lambda c, nn: A(rgb(col)) * (.34 if nn[2] < -.5 and c[2] < .06 else 1)      # the floor of a crown is dark, as if one looked into it; it ends inside the brim
 
 
 def felt_hat(col, ribbon, top=(.56, .10), m="matte"):
-    chunk(*loft([crown(.500, -.04), crown(.505, .12), crown(.465, .34, .16), crown(.430, .50, .30, .10), crown(.33, .56, .36, .10), crown(.17, .44, .3, .06)]), col, m, .016, .40, .38, 34)
+    chunk(*loft([crown(.500, .002), crown(.505, .12), crown(.465, .34, .16), crown(.430, .50, .30, .10), crown(.33, .56, .36, .10), crown(.17, .44, .3, .06)]), hollow(col), m, .016, .40, .38, 34)
     chunk(*loft([brim(0, .03), brim(.55, .028), brim(1.0, .024), brim(1.0, -.028), brim(.55, -.030), brim(0, -.03)], closed=True), col, m, .014, .50, .30, 35)
     chunk(*loft([band(.45, .035), band(.532, .035), band(.516, .150), band(.45, .150)], closed=True), ribbon, "matte", .012, .45, .3, 40)
-    sweatband(.520)
 
 
 def hat():
