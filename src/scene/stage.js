@@ -10,6 +10,7 @@ import { Effects, Motes } from "./effects.js";
 import { Hangman, PART_ORDER, partsFor } from "./hangman.js";
 import { prepareInk, prepareMaterials } from "./look.js";
 import { THIEVES } from "./thieves.js";
+import { letterTile } from "./tiles.js";
 import { Tweens, clamp, damp, ease } from "./tween.js";
 import { CAMERA, PLATES, WORLDS, pickItems } from "./worlds.js";
 
@@ -18,9 +19,9 @@ const FADE = 1.25;
 // What has to fit into the free area: from `left` to `right` and `low` to `low + height`.
 // `room` is the width that is kept free, with a column of items on each side.
 const FRAMES = {
-  gallows: { left: -1.85, right: 1.95, low: 0, height: 4.62, room: 5.0 },
-  fight: { left: -1.85, right: 3.6, low: 0, height: 5.8, room: 5.7 },
-  wardrobe: { left: -0.98, right: 1.32, low: 0.62, height: 3.75, room: 2.7 }
+  gallows: { left: -1.85, right: 1.95, low: 0, height: 5.32, room: 5.0 },
+  fight: { left: -1.85, right: 3.6, low: 0, height: 6.45, room: 5.7 },
+  wardrobe: { left: -0.98, right: 1.32, low: 0, height: 3.75, room: 2.7 }
 };
 const PAN = 0.22;
 // More pixels than this cost time and show nothing: the picture is soft and all text is drawn by the browser.
@@ -29,6 +30,7 @@ const WEAK_PIXELS = 0.32e6; // without a graphics card
 const SHORTEST = 9.5; // ms between two pictures; screens with 120 or more a second get every other one
 const RESTING = 30; // the same while nobody plays and only the gentle swaying is left
 const PATIENCE = 10000; // ms without a touch, a key or an animation until then
+const QUIET = 900; // ms after a move during which nothing heavy may happen
 
 const idle = () => new Promise((resolve) => (window.requestIdleCallback ? requestIdleCallback(resolve, { timeout: 400 }) : setTimeout(resolve, 60)));
 
@@ -57,6 +59,8 @@ export class Stage {
     this.lite = lite || this.weak;
     this.quality = 1; // lowered by tune()
     this.hangmanThere = new Promise((resolve) => (this.arrived = resolve));
+    this.lit = new Promise((resolve) => (this.lightsOn = resolve));
+    this.pause = this.pause.bind(this);
     this.renderer.shadowMap.autoUpdate = false;
 
     this.scene = new Scene();
@@ -111,6 +115,7 @@ export class Stage {
       this.pan.ty = (e.clientY / window.innerHeight) * 2 - 1;
     }, { passive: true });
     for (const type of ["pointermove", "pointerdown", "keydown"]) window.addEventListener(type, () => (this.touched = performance.now()), { passive: true });
+    for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, () => (this.moved = performance.now()), { passive: true });
     document.addEventListener("visibilitychange", () => this.run(!document.hidden));
     canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.run(false); });
     canvas.addEventListener("webglcontextrestored", () => this.run(true));
@@ -118,50 +123,90 @@ export class Stage {
 
   async load() {
     this.clothes = this.character("wardrobe").then(({ scene }) => this.loadWardrobe(scene));
-    this.clothes.catch(() => {}); // he then wears his own
+    this.moreClothes = this.clothes.then(() => this.character("wardrobe-new")).then(({ scene }) => this.loadWardrobe(scene));
+    for (const some of [this.clothes, this.moreClothes]) some.catch(() => {}); // they then wear their own
     const file = await this.character("hangman");
     this.hangman = new Hangman(file.scene, { lite: this.lite, tweens: this.tweens, fx: this.fx, calm: this.calm });
     this.group.add(this.hangman.root);
-    if (this.world) this.hangman.setTufts(WORLDS[this.world].tufts);
+    if (this.world) {
+      this.hangman.setTufts(WORLDS[this.world].tufts);
+      this.hangman.paint.towards(this.world)(1);
+    }
     this.arrived();
+    if (this.outfit.who === "kavbojka") await this.loadHeroine();
     this.hangman.dress(this.outfit);
+    // The shaders depend on the lights and the reflections, so those have to be there first.
+    await Promise.race([this.lit, new Promise((resolve) => setTimeout(resolve, 5000))]);
     this.warmUp();
     if (this.posing) this.pose(true);
     else if (this.progress) this.setProgress(...this.progress, { instant: true });
     // Nobody waits for clothes that he does not wear.
-    if (Object.values(this.outfit).some(Boolean)) await this.clothes;
+    for (const some of [this.clothes, this.moreClothes]) {
+      const missing = ([slot, id]) => slot !== "who" && id && !this.hangman.items?.[`${slot}_${id}`];
+      if (Object.entries(this.outfit).some(missing)) await some;
+    }
   }
 
   // Without a graphics card every triangle counts, so there are lighter versions.
   character(name) {
-    const usual = () => gltf.loadAsync(asset(`models/${name}.glb`));
-    return this.weak ? gltf.loadAsync(asset(`models/${name}-low.glb`)).catch(usual) : usual();
+    const usual = () => this.model(name);
+    return this.weak ? this.model(`${name}-low`).catch(usual) : usual();
+  }
+
+  // Fetched at once, but unpacked only when nobody is in the middle of a move.
+  async model(name) {
+    const url = asset(`models/${name}.glb`);
+    const file = await fetch(url);
+    if (!file.ok) throw new Error(`${url}: ${file.status}`);
+    const data = await file.arrayBuffer();
+    await this.pause();
+    return gltf.parseAsync(data, "");
+  }
+
+  // She is fetched when somebody opens the wardrobe, or at the start when she is playing.
+  loadHeroine() {
+    return this.once("kavbojka", () => this.character("heroine"), async (scene) => {
+      prepareMaterials(scene, this.lite);
+      await prepareInk(scene.children.filter(({ name }) => !/^(eye|pupil|lid|ko)/.test(name)), this.lite ? 0.02 : 0.017, this.pause);
+      await this.hangmanThere;
+      await this.prepare(scene);
+      this.hangman.addFigure("kavbojka", scene);
+    });
   }
 
   async loadWardrobe(scene) {
     prepareMaterials(scene, this.lite);
-    await prepareInk(scene.children, this.lite ? 0.02 : 0.017, idle);
+    await prepareInk(scene.children, this.lite ? 0.02 : 0.017, this.pause);
     await this.hangmanThere;
     await this.prepare(scene);
-    this.hangman.outfit = this.outfit;
+    scene.items = [...scene.children];
     this.hangman.addWardrobe(scene);
+    for (const item of scene.items) {
+      const { name } = item;
+      const slot = name.split("_")[0];
+      if (!["hat", "moustache", "hair"].includes(slot)) continue;
+      await this.pause();
+      this.hangman.outline(slot === "hair" ? "moustache" : slot, item);
+    }
     if (this.posing) this.pose(true);
   }
 
   // Each thief is fetched while the word before the fight is played, and so is the chest.
   loadBoss(id) {
     return this.once(id, () => this.character(id), async (scene) => {
-      await prepareInk(THIEVES[id].inked(scene), THIEVES[id].ink(this.lite), idle);
+      await prepareInk(THIEVES[id].inked(scene), THIEVES[id].ink(this.lite), this.pause);
       const boss = new THIEVES[id](scene, this.options());
+      boss.parts.add(...(this.samples ||= [letterTile("A")])); // for the loot that flies about
       await this.prepare(boss.parts);
+      boss.parts.remove(...this.samples);
       this.bosses[id] = boss;
       this.group.add(boss.parts);
     });
   }
 
   loadChest(slot) {
-    return this.once(slot, () => gltf.loadAsync(asset(`models/chest-${slot}.glb`)), async (scene) => {
-      await prepareInk(scene.children.filter(({ name }) => name !== "loot"), 0.014, idle);
+    return this.once(slot, () => this.model(`chest-${slot}`), async (scene) => {
+      await prepareInk(scene.children.filter(({ name }) => name !== "loot"), 0.014, this.pause);
       this.chest ||= new Chest(this.options());
       this.chest.add(slot, scene);
       if (this.size) this.chest.resize(this.size.width, this.size.height);
@@ -176,7 +221,7 @@ export class Stage {
   once(name, load, use) {
     if (!this.files.has(name)) {
       const file = load().then(async ({ scene }) => {
-        await idle();
+        await this.pause();
         await use(scene);
       });
       file.catch(() => this.files.delete(name));
@@ -185,11 +230,42 @@ export class Stage {
     return this.files.get(name);
   }
 
+  // Waits for a moment in which nothing moves and nobody plays. Decoding a model or
+  // compiling its shader takes a phone a tenth of a second, and that would show.
+  async pause() {
+    const late = performance.now() + 15000;
+    for (;;) {
+      if (this.hurry) return new Promise((resolve) => setTimeout(resolve));
+      await idle();
+      if (!this.running || this.calmNow() || performance.now() > late) return null;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+
+  calmNow() {
+    return !this.tweens.list.length && performance.now() - (this.moved || 0) > QUIET;
+  }
+
+  // Somebody waits for this, so it may not wait for a quiet moment.
+  async hurried(work) {
+    this.hurry = (this.hurry || 0) + 1;
+    try {
+      return await work;
+    } finally {
+      this.hurry -= 1;
+    }
+  }
+
   // Draw every part once behind the loading screen. Otherwise the first drop of
   // each part would stall while its shader compiles and its mesh is uploaded.
   warmUp() {
     const hidden = [];
+    const empty = [];
     this.scene.traverse((node) => {
+      if (node.isInstancedMesh && !node.count) {
+        node.count = 1;
+        empty.push(node);
+      }
       if (node.visible || node === this.backdrop.mesh) return;
       node.visible = true;
       hidden.push(node);
@@ -200,9 +276,13 @@ export class Stage {
       node.frustumCulled = false;
       frustum.push(node);
     });
-    this.renderer.shadowMap.needsUpdate = true;
-    this.renderer.render(this.scene, this.camera);
+    // Twice, because the first shadow is drawn before the lights are counted, with another shader.
+    for (let i = 0; i < 2; i += 1) {
+      this.renderer.shadowMap.needsUpdate = true;
+      this.renderer.render(this.scene, this.camera);
+    }
     hidden.forEach((node) => (node.visible = false));
+    empty.forEach((node) => (node.count = 0));
     frustum.forEach((node) => (node.frustumCulled = true));
   }
 
@@ -210,15 +290,22 @@ export class Stage {
   // the background and the meshes go to the graphics card a few at a time.
   async prepare(root, scene = this.scene) {
     const { renderer } = this;
-    await renderer.compileAsync(root, this.camera, scene).catch(() => {});
+    // One material at a time: all shaders of a thief at once would take too long.
+    const materials = new Map();
+    root.traverse((node) => node.isMesh && !materials.has(node.material) && materials.set(node.material, node));
+    for (const node of materials.values()) {
+      await this.pause();
+      const alone = node.clone(false); // without what hangs on it
+      await renderer.compileAsync(alone, this.camera, scene).catch(() => {});
+    }
     this.dock ||= { target: new WebGLRenderTarget(1, 1), scene: new Scene(), material: new MeshBasicMaterial() };
     const { dock } = this;
     const shapes = new Set();
     root.traverse((node) => node.isMesh && !node.isInstancedMesh && shapes.add(node.geometry));
     const list = [...shapes];
     while (list.length) {
-      await idle();
-      for (let corners = 0; list.length && corners < 60000;) {
+      await this.pause();
+      for (let corners = 0; list.length && corners < (this.lite ? 24000 : 60000);) {
         const geometry = list.pop();
         corners += geometry.index?.count || 0;
         const mesh = new Mesh(geometry, dock.material);
@@ -345,11 +432,11 @@ export class Stage {
     if (!v) return;
     const k = this.calm ? 0 : PAN;
     const h = this.hangman?.shake || 0;
-    const jolt = this.calm ? 0 : h * h * 0.05;
+    const jolt = this.calm ? 0 : h * h * 0.04;
     const dx = this.pan.x * k + Math.sin(this.now * 0.23) * 0.05 * (this.calm ? 0 : 1);
     const dy = -this.pan.y * k * 0.35 + Math.sin(this.now * 0.31) * 0.02 * (this.calm ? 0 : 1);
-    const sx = Math.sin(this.now * 61) * jolt;
-    const sy = Math.cos(this.now * 53) * jolt;
+    const sx = Math.sin(this.now * 37) * jolt;
+    const sy = Math.cos(this.now * 31) * jolt;
     this.camera.position.set(dx, CAMERA.height + dy, CAMERA.distance);
     const near = 1;
     const s = near / CAMERA.distance;
@@ -411,9 +498,11 @@ export class Stage {
     };
     this.placeLights();
     const dir = this.sun.position.clone();
+    const paint = this.hangman?.paint.towards(id);
     const to = { sun: new Color(w.sun.color), rim: new Color(w.rim.color), sky: new Color(w.env.top), low: new Color(w.env.ground) };
     let swapped = false;
     const apply = (t) => {
+      paint?.(t);
       this.sun.color.lerpColors(from.sun, to.sun, t);
       this.sun.intensity = from.sp + (w.sun.power - from.sp) * t;
       this.sun.position.lerpVectors(from.dir, dir, t);
@@ -421,6 +510,7 @@ export class Stage {
       this.rim.intensity = from.rp + (w.rim.power - from.rp) * t;
       this.fill.color.lerpColors(from.sky, to.sky, t);
       this.fill.groundColor.lerpColors(from.low, to.low, t);
+      this.fx.light(this.sun.color, this.sun.intensity, this.fill.color, w.env.power);
       this.renderer.toneMappingExposure = from.ex + (w.exposure - from.ex) * t;
       const dip = seconds ? Math.abs(t * 2 - 1) : 1;
       this.scene.environmentIntensity = w.env.power * (0.55 + 0.45 * dip);
@@ -432,6 +522,7 @@ export class Stage {
         this.hangman?.setTufts(w.tufts);
       }
     };
+    this.lightsOn();
     if (!seconds) return apply(1);
     this.tweens.finish("light");
     this.tweens.add({ tag: "light", duration: seconds, fn: apply });
@@ -459,12 +550,13 @@ export class Stage {
     this.queue = (this.queue || Promise.resolve()).then(async () => {
       for (const id of ids) {
         try {
+          await this.pause();
           const plate = await loadPlate(id, this.orientation || "L");
           for (const texture of [plate.color, plate.depth]) {
-            await idle();
+            await this.pause();
             this.renderer.initTexture(texture);
           }
-          await idle();
+          await this.pause();
           this.environment(id);
           const set = await this.loadItems(id);
           if (this.ready?.has(id)) continue;
@@ -578,27 +670,36 @@ export class Stage {
 
   setOutfit(outfit) {
     this.outfit = outfit;
-    this.hangman?.dress(outfit);
+    if (outfit.who === "kavbojka" && this.hangman && !this.hangman.figures.kavbojka) {
+      this.hurried(this.loadHeroine()).then(() => this.hangman.dress(this.outfit)).catch(() => {});
+    } else this.hangman?.dress(outfit);
   }
 
-  // In the wardrobe he stands on the planks, without the gallows, close to the viewer.
+  // In the wardrobe he stands without the gallows, close to the viewer, and can be turned.
   pose(on) {
     this.posing = on;
     this.setFrame(on ? "wardrobe" : this.fighting ? "fight" : "gallows", on ? 0.45 : 0);
     this.itemGroup.visible = !on;
     const h = this.hangman;
     if (!h) return;
-    h.standing = !on;
-    h.posing = on;
+    if (on) this.loadHeroine().catch(() => {});
     h.face(!on && Boolean(this.fighting));
-    h.stand(on, { instant: true });
+    h.pose(on);
     if (on) h.setParts(new Set(["head", "torso", "arms", "legs"]), { instant: true });
-    else if (this.fighting) {
-      h.setParts(FIGHT_PARTS, { instant: true });
-      h.stand(Boolean(this.boss?.beaten), { instant: true });
-    }
+    else if (this.fighting) this.takeStand();
     else if (this.progress) this.setProgress(...this.progress, { instant: true });
-    if (this.boss && this.fighting) this.boss.parts.visible = !on;
+    if (this.boss && this.fighting) this.boss.parts.visible = !on && !this.boss.gone;
+  }
+
+  // Dragged sideways by so many pixels: he turns slowly, and back after a while.
+  turn(dx) {
+    if (!this.posing) return;
+    this.hangman?.turn(dx);
+    this.touched = performance.now();
+  }
+
+  turnTo(angle) {
+    if (this.posing) this.hangman?.turnTo(angle);
   }
 
   cheer() {
@@ -606,54 +707,72 @@ export class Stage {
   }
 
   // ------------------------------------------------------------ the fight
-  // `strain` is the share of the rope that is cut; `ownHat` the hat the thief wears of his.
-  async startFight(id, { strain = 0, hatGone = false, ownHat, won = false, instant = false } = {}) {
+  // He stands on the boards that are left, the noose loose around his neck, or
+  // free on the ground once the fight is won.
+  takeStand() {
+    this.hangman.setParts(FIGHT_PARTS, { instant: true });
+    this.hangman.fight(this.boards.left, { free: this.boards.won });
+  }
+
+  // `hatGone`: the thief wears his hat already, `ownHat` is which one. `won` and `lost`
+  // are for a fight that is over and is only opened again.
+  async startFight(id, { boards = { left: 8, total: 8 }, hatGone = false, ownHat, won = false, lost = false, instant = false } = {}) {
     this.fighting = true;
+    this.boards = { ...boards, won, there: false };
     this.setFrame("fight", instant ? 0 : 0.9);
     const h = this.hangman;
-    // He is already on the rope when the town appears.
+    // He is already on the boards when the town appears.
     const ready = () => {
       if (!this.fighting || !h) return;
+      this.boards.there = true;
       h.face(!this.posing);
-      h.stand(false);
-      h.setStrain(strain);
-      h.setParts(FIGHT_PARTS, { instant: true });
+      if (this.posing) return;
+      this.takeStand();
+      h.setMood(won ? "happy" : "idle", won ? 60 : 0, this.now);
       if (instant) return;
+      h.feet += 0.32;
       this.fx.puff(this.group.localToWorld(new Vector3(0.2, 0.9, 0.7)), 1.3, 12);
-      h.push(1, 0.4, 1, -2);
+      h.push(0.6, 0.2, 1);
       h.setMood("scared", 3, this.now);
     };
+    this.tweens.clear("ready");
     if (instant) ready();
     else this.tweens.add({ tag: "ready", delay: 0.45, duration: 0.01, fn() {}, done: ready });
     this.boss?.leave();
     this.boss = null;
     this.rival = id;
-    await this.loadBoss(id);
+    await this.hurried(this.loadBoss(id));
     if (!this.fighting || this.rival !== id) return;
     this.boss = this.bosses[id];
     this.boss.enter({ instant });
-    if (hatGone && this.hangman) this.boss.wearHat(this.hangman.hatClone(ownHat));
-    if (won) {
-      this.hangman?.stand(true, { instant: true });
-      this.boss.lose();
-    }
+    this.boss.gone = lost;
+    if (lost) this.boss.leave();
+    else if (hatGone && this.hangman) this.boss.wearHat(this.hangman.hatClone(ownHat));
+    if (won) this.boss.lose();
     if (this.posing) this.pose(true);
   }
 
   endFight() {
     if (!this.fighting) return;
     this.fighting = false;
+    this.tweens.clear("ready");
     this.boss?.leave();
     this.boss = null;
     this.hangman?.face(false);
-    this.hangman?.stand(false);
-    this.hangman?.setStrain(0);
+    if (!this.posing) this.hangman?.leaveFight();
     this.setFrame("gallows", 0.9);
   }
 
-  setStrain(strain) {
-    this.hangman?.setStrain(strain);
-    if (this.boss) this.boss.worry = strain > 0.6 ? 1 : 0;
+  // `close` is the share of the word that is found: near the end the thief gets nervous.
+  setBoards(left, total, close = 0) {
+    if (!this.fighting) return;
+    const fewer = left < this.boards.left;
+    this.boards.left = left;
+    this.boards.total = total;
+    if (this.boss) this.boss.worry = close > 0.6 ? 1 : 0;
+    if (!this.boards.there || this.posing || !fewer) return;
+    this.hangman?.pull(left);
+    this.boss?.tug();
   }
 
   // `x` and `y` say where the letter stands on the screen.
@@ -672,9 +791,9 @@ export class Stage {
 
   winFight(outfit) {
     const h = this.hangman;
+    this.boards.won = true;
     if (!h) return;
-    h.setStrain(1);
-    h.stand(true);
+    h.release();
     h.setMood("happy", 60, this.now);
     this.fx.confetti(this.group.localToWorld(new Vector3(0.6, 3.7, 0.4)), 1.3);
     if (!this.boss) return this.setOutfit(outfit);
@@ -684,19 +803,24 @@ export class Stage {
     this.boss.lose();
   }
 
+  // The last board is gone (setBoards), he stands on the planks and is fine, but his hat goes.
   loseFight(outfit) {
     const h = this.hangman;
     if (!h) return;
     h.setMood("scared", 4, this.now);
-    h.push(1, 0.4, 1.5, -2);
-    if (this.boss && !this.boss.stolenHat) this.boss.takeHat(h.hatClone(this.outfit.hat), h.nodes.hat.getWorldPosition(new Vector3()));
+    if (this.boss) {
+      const news = !this.boss.stolenHat;
+      if (news) this.boss.takeHat(h.hatClone(this.outfit.hat), h.nodes.hat.getWorldPosition(new Vector3()));
+      this.boss.gone = true;
+      this.boss.escape(news ? 2.3 : 1.2);
+    }
     this.setOutfit(outfit);
-    h.dropHat();
+    h.dropHat(this.boss ? 1.15 : 0);
   }
 
   // ------------------------------------------------------------ the chest
   async openChest(slot, cards, win, hooks) {
-    await this.loadChest(slot);
+    await this.hurried(this.loadChest(slot));
     this.chestOn = true;
     this.chest.resize(this.size.width, this.size.height);
     this.chest.start(slot, cards, win, hooks);
@@ -716,11 +840,12 @@ export class Stage {
     if (!h) return;
     const top = this.group.localToWorld(new Vector3(0.3, 1.4, 0.6));
     if (this.fighting && kind === "wrong") this.boss?.setMood("gloat", 1.5, this.now);
+    this.moved = performance.now();
     if (kind === "wrong" && h.mood !== "panic" && h.mood !== "ko") {
       h.setMood("scared", 1.6, this.now);
-      h.push(0.8 * (Math.random() < 0.5 ? -1 : 1), 0.3, 0.4);
+      if (!h.standing) h.push(0.8 * (Math.random() < 0.5 ? -1 : 1), 0.3, 0.4);
     } else if (kind === "correct") {
-      if (h.standing) return; // already free
+      if (h.free) return;
       h.setMood("happy", 0.9, this.now);
       h.push(0, 0, 0, 1.2);
     } else if (kind === "solved") {
@@ -742,14 +867,16 @@ export class Stage {
     if (time - this.last < (this.resting ? RESTING : SHORTEST)) return;
     const raw = (time - this.last) / 1000;
     this.last = time;
-    const dt = clamp(raw, 0, 0.1);
-    this.step(dt);
+    // A single late picture must not make everything jump: the movement goes on from
+    // where it was, at most a little faster than the usual pace of this device.
+    this.pace = damp(this.pace || 0.017, Math.min(raw, 0.1), 3, Math.min(raw, 0.1));
+    this.step(clamp(raw, 0, Math.max(0.034, this.pace * 1.5)));
     if (this.resting) this.times = [];
     else this.tune(raw);
   }
 
   quiet(time) {
-    const busy = this.chestOn || this.tweens.list.length || this.items.some((item) => item.hop > 0.02) || (this.hangman && this.hangman.mood !== "idle");
+    const busy = this.chestOn || this.tweens.list.length || this.items.some((item) => item.hop > 0.02) || (this.hangman && (this.hangman.mood !== "idle" || Math.abs(this.hangman.turnV) > 0.02));
     if (busy) this.touched = time;
     return time - (this.touched ||= time) > PATIENCE;
   }
@@ -814,16 +941,21 @@ export class Stage {
   // steps, so one step down may not help yet: only after two without any gain is the
   // limit somewhere else (low power mode runs at 30 frames), and it goes back.
   tune(raw) {
+    // A new size throws the picture away for a moment, so that waits until nothing moves.
+    if (this.wish) {
+      if (!this.calmNow()) return;
+      this.quality = this.wish;
+      this.wish = 0;
+      if (this.rect) this.fitTo(this.size.width, this.size.height, this.rect);
+      return;
+    }
     if (this.tuned || this.now < 1 || raw > 1) return;
     this.times ||= [];
     this.times.push(raw);
     if (this.times.length < 24) return;
     const middle = this.times.sort((a, b) => a - b)[12];
     this.times = [];
-    const set = (quality) => {
-      this.quality = quality;
-      if (this.rect) this.fitTo(this.size.width, this.size.height, this.rect);
-    };
+    const set = (quality) => (this.wish = quality);
     this.steps ||= [];
     const { steps } = this;
     if (steps.length > 1 && middle > steps.at(-2).middle * 0.88) {

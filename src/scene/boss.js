@@ -57,7 +57,7 @@ export class Boss {
       }
     }
     for (const [name, node] of Object.entries(n)) if (!hung.has(name)) (name.startsWith("pet") ? this.pet : this.root).add(node);
-    this.letter = new Mesh(new PlaneGeometry(0.2, 0.235), new MeshBasicMaterial());
+    this.letter = new Mesh(new PlaneGeometry(0.2, 0.235), new MeshBasicMaterial({ map: letterTexture("A") })); // with a picture from the start: the same shader later
     this.letter.position.fromArray(this.letterAt.slice(0, 3));
     this.letter.rotation.z = this.letterAt[3];
     n.petTile.add(this.letter);
@@ -98,6 +98,9 @@ export class Boss {
     this.flight = 0;
     this.worry = 0;
     this.beaten = false;
+    this.walking = 0;
+    this.away = 0;
+    this.root.rotation.y = 0;
     this.setMood("idle");
   }
 
@@ -109,7 +112,7 @@ export class Boss {
   // ---------------------------------------------------------- entrance and exit
   enter({ instant = false } = {}) {
     this.reset();
-    this.parts.visible = true;
+    this.parts.visible = this.root.visible = true;
     if (instant) return;
     this.root.position.x = HOME.x + 5;
     this.pet.position.copy(this.perch).add(this.petFrom);
@@ -125,6 +128,29 @@ export class Boss {
       }
     });
     this.fly([this.pet.position.clone(), this.perch.clone().addScaledVector(this.petFrom, 0.3).add(new Vector3(0, 0.6, 0.5)), this.perch], 1.5, 0.5);
+  }
+
+  // With the hat on his head he laughs once more and is off, and his pet after him.
+  escape(delay = 0) {
+    this.tweens.add({ tag: "boss", delay, duration: 0.25, fn: (t) => (this.away = 1.1 * ease.inOut(t)) });
+    this.tweens.add({
+      tag: "boss", delay: delay + 0.2, duration: 1.3,
+      fn: (t) => {
+        this.walking = 1;
+        this.root.position.x = HOME.x + 7.5 * t * t;
+      },
+      done: () => {
+        this.walking = 0;
+        this.root.visible = false;
+      }
+    });
+    this.wait(delay + 0.2, () => this.fx.puff(this.root.getWorldPosition(new Vector3()), 0.8, 7, true));
+    this.fly([this.pet.position.clone(), this.perch.clone().addScaledVector(this.petFrom, 0.5).add(new Vector3(0, 0.7, 0.5)), this.perch.clone().addScaledVector(this.petFrom, 1.6).add(new Vector3(3, 0, 0))], 1.5, delay + 0.35, () => (this.parts.visible = false));
+  }
+
+  // He helps with a jerk of his arm when a board goes.
+  tug() {
+    this.a.reach = Math.max(this.a.reach, 0.7);
   }
 
   leave() {
@@ -159,7 +185,6 @@ export class Boss {
     this.tweens.finish("boss");
     this.setMood("gloat", 2.6, this.now);
     this.letter.material.map = letterTexture(letter);
-    this.letter.material.needsUpdate = true;
     const from = this.pet.position.clone();
     this.fly([from, new Vector3((from.x + at.x) / 2, Math.max(from.y, at.y) + 0.9, 1.4), at], 0.7, 0, () => {
       this.nodes.petTile.visible = true;
@@ -295,6 +320,7 @@ export class Boss {
     n.browL.position.y = this.home.browL.y + a.brow;
     n.browR.position.y = this.home.browR.y + a.brow;
     n.legs.rotation.x = this.walking ? Math.sin(now * 11) * 0.12 : 0;
+    this.root.rotation.y = this.away;
     this.turnOfPet = damp(this.turnOfPet, this.petFacing ? this.petFacing * 1.05 : this.petTurn, 8, dt);
     this.animate({ dt, now, n, a, calm, gloat, slow, laugh, shiver, f: this.flight });
 
