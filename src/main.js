@@ -7,7 +7,7 @@ import {
 } from "./game/challenge.js";
 import { solvedShare } from "./game/boss.js";
 import {
-  SLOTS, dealWheel, finishBoss, finishDay, finishLetter, loadWardrobe, openChest as drawPrize, outfitOf, saveWardrobe, shuffleOutfit, wear
+  clothesOf, dealWheel, finishBoss, finishDay, finishLetter, loadWardrobe, openChest as drawPrize, outfitOf, saveWardrobe, shuffleOutfit, slotsOf, wear
 } from "./game/wardrobe.js";
 import { ALPHABET, createGameState, normalizeInput } from "./game/na-crko-state.js";
 import { loadIntroSeen, resetProfile, saveIntroSeen } from "./game/na-crko-storage.js";
@@ -49,7 +49,7 @@ let stage;
 
 const wardrobe = loadWardrobe();
 let screen = ""; // "wardrobe", "chest" or "boss-intro" over the game
-let tab = SLOTS[0][0];
+let tab = "hat";
 let news = []; // keys of items that were just earned
 let newsOpen = false;
 let afterNews = null;
@@ -170,7 +170,7 @@ function enterRound() {
   const { boss, status } = state.round;
   const world = boss ? BOSSES[boss.id].world : state === normal ? state.round.categoryId : "izziv";
   if (boss) {
-    const fight = { boards: boards(state.round), hatGone: wardrobe.hatGone, ownHat: wardrobe.outfit.hat, won: status === "boss-won", lost: status === "boss-lost", instant: screen !== "boss-intro" };
+    const fight = { boards: boards(state.round), hatGone: wardrobe.hatGone, ownHat: clothesOf(wardrobe).hat, won: status === "boss-won", lost: status === "boss-lost", instant: screen !== "boss-intro" };
     Promise.resolve(stage.startFight(boss.id, fight)).catch(() => {});
   } else stage.endFight();
   stage.setWorld(world, state.round.answer).catch(() => {});
@@ -213,7 +213,7 @@ function afterBossMove(stolen) {
     boss.chests = chests;
     earn(items);
     stage.winFight(outfitOf(wardrobe));
-    view.shout(`Rešen!<small>+${round.pointsAwardedLastStep}</small>`, "big", 3.2);
+    view.shout(`${wardrobe.who === "kavbojka" ? "Rešena" : "Rešen"}!<small>+${round.pointsAwardedLastStep}</small>`, "big", 3.2);
   } else if (round.status === "boss-lost") {
     earn(finishBoss(wardrobe, boss.id, false).items);
     stage.loseFight(outfitOf(wardrobe));
@@ -407,7 +407,8 @@ const ACTIONS = {
     if (overlayKind()) return;
     stopAutoAdvance();
     screen = "wardrobe";
-    tab = SLOTS.map(([slot]) => slot).find((slot) => wardrobe.fresh.some((key) => key.startsWith(slot))) || tab;
+    const slots = slotsOf(wardrobe.who).map(([slot]) => slot);
+    tab = slots.find((slot) => wardrobe.fresh.some((key) => key.startsWith(slot))) || (slots.includes(tab) ? tab : slots[0]);
     render();
     drawWardrobe();
     markSeen();
@@ -423,6 +424,17 @@ const ACTIONS = {
   },
   tab({ tab: next }) {
     tab = next;
+    drawWardrobe();
+    markSeen();
+    render();
+  },
+  who({ who }) {
+    if (wardrobe.who === who) return;
+    wardrobe.who = who;
+    if (tab === "moustache" || tab === "hair") tab = who === "kavbojka" ? "hair" : "moustache";
+    saveWardrobe(wardrobe);
+    stage.setOutfit(outfitOf(wardrobe));
+    stage.cheer();
     drawWardrobe();
     markSeen();
     render();

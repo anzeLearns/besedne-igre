@@ -32,8 +32,8 @@ export function renderRules(firstVisit) {
             "Besede so vse težje: iz kategorije v kategorijo in iz črke v črko."
           ])}
           ${card("cat-zival", "Napake", [
-            "Vsaka napačna črka postavi en del vislic ali kavboja.",
-            `Pri ${MAX_MISTAKES}. napaki kavboj obvisi in igre je konec.`,
+            "Vsaka napačna črka postavi en del vislic, nato pa še kavboja ali kavbojko.",
+            `Pri ${MAX_MISTAKES}. napaki junak obvisi in igre je konec.`,
             "Pri vsaki novi besedi začneš brez napak."
           ])}
           ${card("cat-drzava", "Točke", [
@@ -42,14 +42,14 @@ export function renderRules(firstVisit) {
             "Črka brez ene same napake: še +150 točk."
           ])}
           ${card("cat-groga", "Obračun in omara", [
-            "Po vsaki zaključeni črki te z eno besedo čaka lopov Groga, poglavar Nace ali roparica Zala. Kavboj stoji na kupu desk in vsaka napaka mu izmakne eno.",
+            "Po vsaki zaključeni črki te z eno besedo čaka lopov Groga, poglavar Nace ali roparica Zala. Tvoj junak stoji na kupu desk in vsaka napaka izmakne eno.",
             "Po prvi napaki pride zvijača: Groga ukrade črko, Nace skrije kategorijo, Zala zamrzne samoglasnike. Od tretje črke naprej lahko pride dvakrat.",
-            "Če zmagaš, dobiš +300 točk in skrinjo: pri Grogi so v njej brki, pri Nacetu klobuki, pri Zali rute. Če izgubiš, ti vzame samo klobuk in igra gre naprej.",
+            "Če zmagaš, dobiš +300 točk in skrinjo: pri Grogi so v njej brki in frizure, pri Nacetu klobuki, pri Zali rute. Če izgubiš, ti vzame samo klobuk in igra gre naprej.",
             "Ko premagaš vse tri, odpreš še skrinjo z orožjem. Orožje je samo za okras.",
-            "Vse, kar dobiš iz skrinj ali z dosežki, te čaka v omari."
+            "Vse, kar dobiš iz skrinj ali z dosežki, te čaka v omari. Tam izbereš tudi, ali igra kavboj ali kavbojka."
           ])}
           ${card("cat-izziv", "Dnevni izziv", [
-            "Gumb z lobanjo odpre 12 težkih besed. Vedno igraš vseh 12, šteje pa, koliko kavbojev rešiš. Na dan imaš en sam poskus."
+            "Gumb z lobanjo odpre 12 težkih besed. Vedno igraš vseh 12, šteje pa, koliko besed rešiš. Na dan imaš en sam poskus."
           ])}
         </div>
         <div class="sheet-actions">
@@ -72,7 +72,7 @@ export function renderChallengeIntro(day, unused) {
         <p class="threat" aria-hidden="true">${DAYS.map((_, i) => `<i${i <= day ? ' class="on"' : ""}></i>`).join("")}</p>
         <ul class="terms">
           <li><b>${WORDS_PER_DAY} težkih besed</b>, vsaka težja od prejšnje. Vsak dan so nove, od ponedeljka do nedelje vse težje.</li>
-          <li><b>${MAX_MISTAKES} napak na besedo.</b> Vedno igraš vseh ${WORDS_PER_DAY} besed, šteje pa, koliko kavbojev rešiš.</li>
+          <li><b>${MAX_MISTAKES} napak na besedo.</b> Vedno igraš vseh ${WORDS_PER_DAY} besed, šteje pa, koliko jih rešiš.</li>
           <li><b>En sam poskus na dan.</b> Če igro zapreš, danes nadaljuješ na istem mestu.</li>
         </ul>
         <div class="sheet-actions">

@@ -3,6 +3,7 @@ import { asset } from "../assets.js";
 import { getCurrentCategory, getSelectedCategories } from "../game/na-crko-engine.js";
 import { getLevelInfo } from "../game/na-crko-state.js";
 import { solvedCount, weekday } from "../game/challenge.js";
+import { outfitOf } from "../game/wardrobe.js";
 import { isLocked } from "../game/boss.js";
 import { renderChallengeIntro, renderRules } from "./rules.js";
 import { KNOCKS, hatPicture, renderChest, renderEarned, renderPrize, renderWardrobe, syncWardrobe } from "./wardrobe.js";
@@ -306,7 +307,7 @@ export class View {
         dust: `Para je zakrila kategorijo. Še ${boss.dust} ${plural(boss.dust, "prava črka", "pravi črki", "prave črke", "pravih črk")}!`,
         padlock: "Samoglasniki so zamrznjeni. Ugani soglasnik!"
       }[boss.trick];
-    } else if (untouched) text = "Vsaka napaka mu izmakne eno desko.";
+    } else if (untouched) text = "Vsaka napaka izmakne eno desko.";
     else if (effects.wrongLetter) { text = `Črke ${effects.wrongLetter} ni v besedi.`; tone = "bad"; }
     const node = this.$("status");
     setText(node, text);
@@ -323,7 +324,7 @@ export class View {
         `+${round.lastLetterBonus} točk`,
         round.lastPerfectBonus ? `+${round.lastPerfectBonus} brez napake` : ""
       ].filter(Boolean).join(" · ")],
-      "boss-won": () => ["good", "Kavboj je rešen!", `+${round.pointsAwardedLastStep} točk in ${round.boss.chests.length > 1 ? "dve skrinji" : `skrinja ${BOSSES[round.boss.id].of}`}`],
+      "boss-won": () => ["good", this.who === "kavbojka" ? "Kavbojka je rešena!" : "Kavboj je rešen!", `+${round.pointsAwardedLastStep} točk in ${round.boss.chests.length > 1 ? "dve skrinji" : `skrinja ${BOSSES[round.boss.id].of}`}`],
       "boss-lost": () => ["bad", `${BOSSES[round.boss.id].name} zmaga`, `Beseda je bila ${round.answer}. Klobuk dobiš nazaj, ko zmagaš.`]
     }[round.status]?.();
     tray.classList.toggle("show-result", Boolean(content));
@@ -353,10 +354,12 @@ export class View {
   // Shows the hat he wears, and a dot when something new waits in the wardrobe.
   setWardrobe(w) {
     const button = this.$("hat-button");
-    const id = w.hatGone ? "novice" : w.outfit.hat;
-    if (button.dataset.hat !== `${id}`) {
-      button.dataset.hat = `${id}`;
-      this.$("hat-picture").innerHTML = hatPicture(id);
+    const outfit = outfitOf(w);
+    const hat = `${outfit.who}_${outfit.hat || ""}`;
+    this.who = w.who;
+    if (button.dataset.hat !== hat) {
+      button.dataset.hat = hat;
+      this.$("hat-picture").innerHTML = hatPicture(outfit);
     }
     button.classList.toggle("fresh", w.fresh.length > 0);
   }
@@ -454,9 +457,9 @@ export class View {
         <section class="sheet small">
           <h2 id="over-title">${solved === words.length ? "Izziv premagan" : "Konec izziva"}</h2>
           <p class="sheet-lead">${lead}</p>
-          <ol class="outcome" aria-label="Rešeni kavboji: ${solved} od ${words.length}">${run.categoryResults.map((r) => `<li class="${r}"></li>`).join("")}</ol>
+          <ol class="outcome" aria-label="Rešene besede: ${solved} od ${words.length}">${run.categoryResults.map((r) => `<li class="${r}"></li>`).join("")}</ol>
           <dl class="summary">
-            <div><dt>Rešeni kavboji</dt><dd>${solved} / ${words.length}</dd></div>
+            <div><dt>Rešene besede</dt><dd>${solved} / ${words.length}</dd></div>
             <div><dt>Točke</dt><dd>${run.runPoints}</dd></div>
           </dl>
           <p class="next">Naslednji izziv čez <b data-next-challenge></b></p>
