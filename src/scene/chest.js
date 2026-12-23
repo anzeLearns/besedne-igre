@@ -199,6 +199,7 @@ export class Chest {
 
   stop() {
     this.run = null;
+    this.prize = null; // or the next resize asks for a panel that is gone
     this.tweens.clear("chest");
     for (const { node } of this.cards) {
       node.removeFromParent();
