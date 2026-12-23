@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { naCrkoCategories } from "../src/data/na-crko-data.js";
 import {
-  CHALLENGE_LIVES, CHALLENGE_MISTAKES, WEEKS, WORDS_PER_DAY, advanceChallenge, challengeStatus, dayNumber, guessChallenge,
+  WEEKS, WORDS_PER_DAY, advanceChallenge, challengeStatus, dayNumber, guessChallenge,
   msToNextDay, resumeChallenge, solvedCount, startChallenge, weekday, wordsForDay
 } from "../src/game/challenge.js";
+import { MAX_MISTAKES } from "../src/game/na-crko-state.js";
 
 const store = new Map();
 globalThis.localStorage = {
@@ -16,7 +17,7 @@ beforeEach(() => store.clear());
 const MONDAY = dayNumber(new Date(2026, 11, 21));
 const hard = new Map(naCrkoCategories.flatMap((c) => c.answers.filter((a) => a.difficulty === "hard").map((a) => [a.word, c.id])));
 const miss = (state) => guessChallenge(state, [..."XYWQĐABCČDEFGHIJKLMNOPRSŠTUVZŽ"].find((l) => !state.round.answer.includes(l) && !state.round.wrongLetters.has(l)));
-const fail = (state) => { for (let i = 0; i < CHALLENGE_MISTAKES; i += 1) miss(state); };
+const fail = (state) => { for (let i = 0; i < MAX_MISTAKES; i += 1) miss(state); };
 const solve = (state) => { for (const letter of new Set(state.round.answer.replaceAll(" ", ""))) guessChallenge(state, letter); };
 
 test("every day has its own hard words, the same for everybody", () => {
@@ -52,14 +53,14 @@ test("one attempt a day: closing the page never brings anything back", () => {
   miss(state);
   state = startChallenge(MONDAY);
   assert.equal(state.round.wrongGuessCount, 1);
-  for (let i = 0; i < CHALLENGE_MISTAKES - 1; i += 1) miss(state);
+  for (let i = 0; i < MAX_MISTAKES - 1; i += 1) miss(state);
   state = resumeChallenge();
   assert.equal(state.round.status, "word-failed");
   advanceChallenge(state);
   solve(state);
-  assert.equal(state.run.runPoints, 100 + CHALLENGE_MISTAKES * 10);
+  assert.equal(state.run.runPoints, 100 + MAX_MISTAKES * 10);
   advanceChallenge(state);
-  for (let i = 1; i < CHALLENGE_LIVES; i += 1) { fail(state); advanceChallenge(state); }
+  for (let i = 2; i < WORDS_PER_DAY; i += 1) { assert.equal(state.round.status, "playing"); fail(state); advanceChallenge(state); }
   assert.equal(state.round.status, "game-over");
   assert.equal(challengeStatus(MONDAY), "done");
   state = startChallenge(MONDAY);
@@ -74,7 +75,6 @@ test("solving all words finishes the challenge", () => {
   for (let i = 0; i < WORDS_PER_DAY; i += 1) { solve(state); advanceChallenge(state); }
   assert.equal(state.round.status, "game-over");
   assert.equal(solvedCount(state), WORDS_PER_DAY);
-  assert.equal(state.run.lives, CHALLENGE_LIVES);
 });
 
 test("the next challenge starts at local midnight", () => {
@@ -94,5 +94,4 @@ test("a new word list does not change an attempt that is under way", () => {
   const old = resumeChallenge();
   assert.equal(old.round.status, "playing");
   assert.equal(old.round.wrongGuessCount, 0);
-  assert.equal(old.run.lives, CHALLENGE_LIVES);
 });

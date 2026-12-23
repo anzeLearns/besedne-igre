@@ -1,4 +1,4 @@
-import { Group, MathUtils, Matrix4, Vector3 } from "../../vendor/three.js";
+import { Box3, Group, MathUtils, Matrix4, Vector3 } from "../../vendor/three.js";
 import { Boards } from "./boards.js";
 import { addInk, prepareMaterials } from "./look.js";
 import { Outline, Rope } from "./rope.js";
@@ -25,8 +25,6 @@ const KNOT = new Vector3(0, 0.111, -0.493); // where the rope goes into the knot
 const LOOP = 0.92; // from the end of the rope to the middle of the waiting noose
 const FREE = new Vector3(-0.3, 0, 1.42); // where he lands when he is free: on the ground in front
 const FACE = ["hat", "eyeL", "eyeR", "pupilL", "pupilR", "lidL", "lidR", "browL", "browR", "moustache", "mouth", "smile", "koL", "koR"];
-// Pupils and lids are modelled on a unit ball and take the shape of the eye here.
-const EYE = { L: new Vector3(0.1738, 0.209, 0.115), R: new Vector3(0.1533, 0.1843, 0.115) };
 // Held in the hand: how he raises his upper and lower arm to show it (in radians).
 const HELD = { fraca: [0.35, 0.79], zlica: [0.35, 0.79], kij: [0.35, 0.79], banana: [0.44, 0.96], zlati: [0.44, 0.96], laso: [0.44, 0] };
 const AIMED = ["zlati", "banana"]; // never pointed at anybody, so they are put away for a fight
@@ -38,6 +36,20 @@ const LOOKS = {
   panic: { lid: -86, brow: 0.07, tilt: 0.2, mouth: 1.4 },
   ko: { lid: -30, brow: -0.045, tilt: -0.05, mouth: 0.8 }
 };
+
+// The box around the solid parts of a node, seen from the node itself.
+function extent(node, box = new Box3(), at = new Matrix4()) {
+  const p = new Vector3();
+  if (node.isMesh && node.name !== "ink") {
+    const { position } = node.geometry.attributes;
+    for (let i = 0; i < position.count; i += 1) box.expandByPoint(p.fromBufferAttribute(position, i).applyMatrix4(at));
+  }
+  for (const child of node.children) {
+    child.updateMatrix();
+    extent(child, box, at.clone().multiply(child.matrix));
+  }
+  return box;
+}
 
 export class Hangman {
   constructor(gltfScene, { lite, tweens, fx, calm }) {
@@ -98,7 +110,6 @@ export class Hangman {
     for (const side of ["L", "R"]) {
       const frame = new Group();
       frame.position.copy(n[`pupil${side}`].position);
-      frame.scale.copy(EYE[side]);
       const slant = new Group();
       slant.rotation.z = side === "L" ? -0.26 : 0.26;
       n.head.add(frame.add(slant));
@@ -117,21 +128,6 @@ export class Hangman {
     hang(n.torso, n.scarf, torsoAt);
     hang(this.neck, n.torso, neckOrigin);
 
-    // How tall he is from the soles to the neck, taken from the model.
-    this.root.updateMatrixWorld(true);
-    const p = new Vector3();
-    let sole = Infinity;
-    n.torso.traverse((mesh) => {
-      if (!mesh.isMesh || mesh.name === "ink") return;
-      const { position } = mesh.geometry.attributes;
-      for (let i = 0; i < position.count; i += 1) sole = Math.min(sole, p.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).y);
-    });
-    sole -= p.setFromMatrixPosition(this.neck.matrixWorld).y;
-    this.tall = -sole;
-    this.hip = -n.legUpL.position.y;
-    this.hangs = DECK + AIR + this.tall; // his neck while he hangs
-    this.open = HOOK.y - this.hangs - LOOP; // the rope of the waiting noose
-
     // Rope and boards look like the ones in the model and use the same materials.
     const solid = (node) => node.isMesh ? node : node.children.map((child) => (child.name === "ink" ? null : solid(child))).find(Boolean);
     const ink = n.nooseOpen.getObjectByName("ink").material;
@@ -139,25 +135,18 @@ export class Hangman {
     this.boards = new Boards(solid(n.trapL).material, ink, this.ink);
     this.root.add(this.rope.group, this.boards.group);
     this.boards.group.position.set(HOOK.x, DECK, FRONT);
-    // With no board left he still has some rope to spare.
-    this.slack = HOOK.y - (DECK + this.tall + KNOT.y) + 0.42;
 
-    // The rope keeps clear of his head, his hat and his back.
-    const skip = new Set(Object.values(n));
-    const own = (child) => !skip.has(child);
-    const upright = new Matrix4();
+    // The rope keeps clear of his head, his hat, his moustache (or her hair) and his back.
     this.outlines = new Map();
     this.places = Object.fromEntries(["head", "torso"].map((name) => [name, { to: new Matrix4(), back: new Matrix4() }]));
-    this.rope.things = [
-      { outline: new Outline(-0.3).add(n.head, upright, own).finish(), ...this.places.head },
-      { outline: null, ...this.places.head },
-      { outline: new Outline(-1.4).add(n.torso, upright, own).add(n.scarf, upright.clone().setPosition(n.scarf.position)).finish(), ...this.places.torso }
-    ];
+    this.rope.things = ["head", "head", "head", "torso"].map((name) => ({ outline: null, ...this.places[name] }));
     this.from = new Vector3();
     this.to = new Vector3();
 
     this.home = {};
     for (const [name, node] of Object.entries(n)) this.home[name] = node.position.clone();
+    this.outfit = {};
+    this.measure();
     this.offset = { base: 0, pole: 0, head: 0, hat: 0 };
     this.grow = { beam: 1, support: 1, rope: 1, torso: 1, arms: 1, legs: 1 };
     this.beamTilt = 0;
@@ -186,6 +175,48 @@ export class Hangman {
     this.applyVisibility();
   }
 
+  // Everything that depends on the shape of the one who hangs here. Call it again after
+  // other meshes were put under the same nodes; the pose of the moment does not matter.
+  measure() {
+    const n = this.nodes;
+    const { home } = this;
+    let sole = 0;
+    for (const side of ["L", "R"]) {
+      const leg = new Vector3().add(home.torso).add(home[`legUp${side}`]).add(home[`legLo${side}`]);
+      sole = Math.min(sole, leg.y + extent(n[`legLo${side}`]).min.y);
+      // Pupils and lids are modelled on a unit ball and take the shape of the eye here.
+      extent(n[`eye${side}`]).getSize(n[`pupil${side}`].parent.scale).multiplyScalar(0.503);
+    }
+    this.tall = -sole; // from the soles to the neck
+    this.hip = -home.legUpL.y;
+    this.hangs = DECK + AIR + this.tall; // his neck while he hangs
+    this.open = HOOK.y - this.hangs - LOOP; // the rope of the waiting noose
+    this.slack = HOOK.y - (DECK + this.tall + KNOT.y) + 0.42; // with no board left he still has some rope to spare
+
+    const skip = new Set(Object.values(n));
+    const own = (child) => !skip.has(child);
+    const upright = new Matrix4();
+    const [head, , , torso] = this.rope.things;
+    head.outline = new Outline(-0.3).add(n.head, upright, own).finish();
+    torso.outline = new Outline(-1.4).add(n.torso, upright, own).add(n.scarf, new Matrix4().setPosition(home.scarf), this.came()).finish();
+    this.outlines.clear();
+    this.wrap();
+    this.lay = true;
+  }
+
+  // Tells what somebody came with from what is put on from the wardrobe.
+  came() {
+    const worn = new Set(Object.values(this.items || {}));
+    return (child) => !worn.has(child);
+  }
+
+  // The rope goes around what is worn on the head now.
+  wrap() {
+    const [, hat, moustache] = this.rope.things;
+    hat.outline = this.outline("hat", this.items?.[`hat_${this.outfit.hat}`]);
+    moustache.outline = this.outline("moustache", this.items?.[`moustache_${this.outfit.moustache}`]);
+  }
+
   // `items` are the nodes of wardrobe.glb, `look` is { hat, moustache, scarf, weapon };
   // whatever is missing shows what he came with.
   addWardrobe(scene) {
@@ -210,7 +241,7 @@ export class Hangman {
       }
       if (item) holder.add(item);
     }
-    this.rope.things[1].outline = this.hatOutline(this.items?.[`hat_${look.hat}`]);
+    this.wrap();
     // A weapon in the hand needs a closed fist; the others hang on his belt.
     const { armLoL, torso } = this.nodes;
     const weapon = this.facing && AIMED.includes(look.weapon) ? null : this.items?.[`weapon_${look.weapon}`];
@@ -221,15 +252,14 @@ export class Hangman {
     if (weapon) (this.held ? armLoL : torso).add(weapon);
   }
 
-  // Measured once for each hat, in a free moment before it is worn.
-  hatOutline(item) {
-    const hat = item || this.nodes.hat;
-    if (!this.outlines.has(hat)) {
-      const at = new Matrix4().setPosition(this.home.hat);
-      const worn = new Set(Object.values(this.items || {}));
-      this.outlines.set(hat, new Outline(-0.3).add(hat, at, (child) => !worn.has(child)).finish());
+  // Measured once for each hat or moustache, in a free moment before it is worn.
+  outline(slot, item) {
+    const node = item || this.nodes[slot];
+    if (!this.outlines.has(node)) {
+      const at = new Matrix4().setPosition(this.home[slot]);
+      this.outlines.set(node, new Outline(-0.3).add(node, at, this.came()).finish());
     }
-    return this.outlines.get(hat);
+    return this.outlines.get(node);
   }
 
   // Somebody stands in front of him, or not any more.

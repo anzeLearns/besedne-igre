@@ -1,12 +1,11 @@
 import { naCrkoCategories } from "../data/na-crko-data.js";
 import { hardness, lettersOf } from "./word-level.js";
-import { UNUSED_MISTAKE_POINTS, WORD_BASE_POINTS, createEmptyEffects, createGameState, normalizeInput } from "./na-crko-state.js";
+import { MAX_MISTAKES, UNUSED_MISTAKE_POINTS, WORD_BASE_POINTS, createEmptyEffects, createGameState, normalizeInput } from "./na-crko-state.js";
 
 // The daily challenge: the same twelve hard words for everybody, one attempt a
-// day. Words get harder within a day and from Monday to Sunday.
+// day. All twelve are played, and what counts is how many cowboys were saved.
+// Words get harder within a day and from Monday to Sunday.
 export const WORDS_PER_DAY = 12;
-export const CHALLENGE_LIVES = 3;
-export const CHALLENGE_MISTAKES = 4;
 export const WEEKS = 9; // all 756 words are used once before they are shuffled again
 const STORAGE_KEY = "vislice-izziv-v1";
 
@@ -84,7 +83,6 @@ function save(state) {
     day: run.day,
     words: state.words,
     index: run.currentCategoryIndex,
-    lives: run.lives,
     points: run.runPoints,
     results: run.categoryResults,
     right: [...round.revealedLetters],
@@ -116,7 +114,7 @@ function setWord(state, index) {
     revealedLetters: new Set([word[0]]),
     wrongLetters: new Set(),
     wrongGuessCount: 0,
-    maxWrongGuesses: CHALLENGE_MISTAKES,
+    maxWrongGuesses: MAX_MISTAKES,
     status: "playing",
     pointsAwardedLastStep: 0
   });
@@ -129,8 +127,6 @@ function emptyState(day, words = wordsForDay(day)) {
   state.words = words;
   Object.assign(state.run, {
     day,
-    lives: CHALLENGE_LIVES,
-    maxLives: CHALLENGE_LIVES,
     selectedCategoryIds: state.words.map(({ categoryId }) => categoryId),
     categoryResults: state.words.map(() => "pending")
   });
@@ -159,7 +155,7 @@ export function resumeChallenge() {
   // Attempts from before they were saved go on with a new word.
   const state = emptyState(record.day, record.words);
   setWord(state, record.index);
-  Object.assign(state.run, { lives: record.lives, runPoints: record.points, categoryResults: record.results });
+  Object.assign(state.run, { runPoints: record.points, categoryResults: record.results });
   Object.assign(state.round, {
     revealedLetters: new Set(record.right),
     wrongLetters: new Set(record.wrong),
@@ -200,10 +196,8 @@ export function guessChallenge(state, rawLetter) {
     round.wrongGuessCount += 1;
     Object.assign(state.effects, { wrongLetter: letter, pulseMistakes: true });
     if (round.wrongGuessCount >= round.maxWrongGuesses) {
-      run.lives -= 1;
       run.categoryResults[run.currentCategoryIndex] = "failed";
-      state.effects.pulseLife = true;
-      round.status = run.lives <= 0 || last ? "game-over" : "word-failed";
+      round.status = last ? "game-over" : "word-failed";
     }
   }
   save(state);

@@ -163,9 +163,10 @@ export class Stage {
     this.hangman.outfit = this.outfit;
     this.hangman.addWardrobe(scene);
     for (const [name, item] of Object.entries(this.hangman.items)) {
-      if (!name.startsWith("hat")) continue;
+      const slot = name.split("_")[0];
+      if (slot !== "hat" && slot !== "moustache") continue;
       await this.pause();
-      this.hangman.hatOutline(item);
+      this.hangman.outline(slot, item);
     }
     if (this.posing) this.pose(true);
   }

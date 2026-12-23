@@ -2,7 +2,7 @@ import { naCrkoCategories } from "../data/na-crko-data.js";
 import { guessBoss, startBoss } from "./boss.js";
 import {
   LETTER_COMPLETE_BONUS,
-  MAX_LIVES,
+  MAX_MISTAKES,
   PERFECT_LETTER_BONUS,
   STAGE_CONFIGS,
   UNUSED_MISTAKE_POINTS,
@@ -11,7 +11,6 @@ import {
   getCategoryCountForCompletedLetters,
   getCategoryPoolForCompletedLetters,
   getMaxAnswerLettersForCompletedLetters,
-  getMaxWrongGuessesForCompletedLetters,
   getTargetLevel,
   normalizeInput
 } from "./na-crko-state.js";
@@ -96,21 +95,17 @@ function buildNewWordRound(state) {
   const options = getOptions(state, categoryId, state.run.currentLetter, state.run.currentCategoryIndex);
   const limit = Math.max(tolerance(state), nearest(options) + 0.08);
   const selectedEntry = randomItem(options.filter((option) => option.distance <= limit));
-  const maxWrongGuesses = getMaxWrongGuessesForCompletedLetters(state.run.completedLettersCount);
-  const startingWrongGuessCount = Math.min(state.run.carriedWrongGuessCount, maxWrongGuesses);
 
   state.round.answer = selectedEntry.word;
   state.round.categoryId = categoryId;
   state.round.revealedLetters = new Set([state.run.currentLetter]);
   state.round.wrongLetters = new Set();
-  state.round.startingWrongGuessCount = startingWrongGuessCount;
-  state.round.wrongGuessCount = startingWrongGuessCount;
-  state.round.maxWrongGuesses = maxWrongGuesses;
+  state.round.wrongGuessCount = 0;
+  state.round.maxWrongGuesses = MAX_MISTAKES;
   state.round.status = "playing";
   state.round.pointsAwardedLastStep = 0;
   state.round.lastLetterBonus = 0;
   state.round.lastPerfectBonus = 0;
-  state.round.lastLifeGained = false;
   state.round.finalSummary = null;
   state.round.boss = null;
   state.effects = createEmptyEffects();
@@ -129,8 +124,7 @@ function setupNextLetter(state) {
   state.run.selectedCategoryIds = selectedCategories;
   state.run.categoryResults = selectedCategories.map(() => "pending");
   state.run.currentCategoryIndex = 0;
-  state.run.carriedWrongGuessCount = 0;
-  state.run.failedWordThisLetter = false;
+  state.run.mistakesThisLetter = 0;
   buildNewWordRound(state);
 }
 
@@ -173,12 +167,10 @@ export function prepareGame(state, alphabet) {
 }
 
 export function startNewRun(state) {
-  state.run.lives = MAX_LIVES;
   state.run.runPoints = 0;
   state.run.completedLettersCount = 0;
   state.run.usedAnswers = new Set();
   state.run.recentLetters = [];
-  state.run.carriedWrongGuessCount = 0;
   state.effects = createEmptyEffects();
   setupNextLetter(state);
 }
@@ -215,31 +207,20 @@ export function guessLetter(state, rawLetter) {
       state.run.usedAnswers.add(state.round.answer);
       state.run.categoryResults[state.run.currentCategoryIndex] = "solved";
       state.round.status = "word-solved";
-      state.effects.pulseBanner = true;
     }
 
     return;
   }
 
   state.round.wrongLetters.add(letter);
-  state.round.wrongGuessCount = state.round.startingWrongGuessCount + state.round.wrongLetters.size;
+  state.round.wrongGuessCount += 1;
+  state.run.mistakesThisLetter += 1;
   state.effects.wrongLetter = letter;
   state.effects.pulseMistakes = true;
-  state.effects.bumpStage = true;
 
   if (state.round.wrongGuessCount >= state.round.maxWrongGuesses) {
-    state.round.status = "word-failed";
-    state.round.pointsAwardedLastStep = 0;
-    state.run.lives = Math.max(0, state.run.lives - 1);
-    state.run.carriedWrongGuessCount = 0;
-    state.run.failedWordThisLetter = true;
-    state.run.usedAnswers.add(state.round.answer);
     state.run.categoryResults[state.run.currentCategoryIndex] = "failed";
-    state.effects.pulseLife = true;
-
-    if (state.run.lives <= 0) {
-      commitGameOver(state);
-    }
+    commitGameOver(state); // he hangs
   }
 }
 
@@ -249,33 +230,22 @@ export function advanceState(state) {
     return;
   }
 
-  if (state.round.status === "word-solved" || state.round.status === "word-failed") {
+  if (state.round.status === "word-solved") {
     const isLastCategory = state.run.currentCategoryIndex >= state.run.selectedCategoryIds.length - 1;
 
     if (!isLastCategory) {
-      if (state.round.status === "word-solved") {
-        state.run.carriedWrongGuessCount = Math.max(0, state.round.wrongGuessCount - 2);
-      } else {
-        state.run.carriedWrongGuessCount = 0;
-      }
-
       state.run.currentCategoryIndex += 1;
       buildNewWordRound(state);
       return;
     }
 
-    const perfectBonus = state.run.failedWordThisLetter ? 0 : PERFECT_LETTER_BONUS;
-    const bonusLifeBefore = state.run.lives;
+    const perfectBonus = state.run.mistakesThisLetter ? 0 : PERFECT_LETTER_BONUS;
 
     state.run.runPoints += LETTER_COMPLETE_BONUS + perfectBonus;
     state.run.completedLettersCount += 1;
-    state.run.lives = Math.min(MAX_LIVES, state.run.lives + 1);
     state.round.lastLetterBonus = LETTER_COMPLETE_BONUS;
     state.round.lastPerfectBonus = perfectBonus;
-    state.round.lastLifeGained = state.run.lives > bonusLifeBefore;
     state.round.status = "letter-complete";
-    state.effects.pulseBanner = true;
-    state.effects.pulseLife = state.run.lives > bonusLifeBefore;
     return;
   }
 

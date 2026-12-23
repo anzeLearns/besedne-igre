@@ -71,6 +71,9 @@ function plank(grow = 0) {
   return geometry;
 }
 
+// A copy of a material together with its changes to the shader, which `clone` leaves out.
+const own = (material) => Object.assign(material.clone(), { onBeforeCompile: material.onBeforeCompile, customProgramCacheKey: material.customProgramCacheKey });
+
 // The boards he stands on in a fight. Every mistake costs one: the lowest is yanked
 // out, tumbles off the platform, and everything above it falls by one board.
 export class Boards {
@@ -82,10 +85,10 @@ export class Boards {
     this.gap = 0; // how far the pile still has to fall
     // Materials of their own: one that is shared by a pile and by single things makes
     // three.js look for its shader anew every time it goes from one to the other.
-    this.wood = new InstancedMesh(plank(), material.clone(), MOST);
+    this.wood = new InstancedMesh(plank(), own(material), MOST);
     this.wood.customDepthMaterial = new MeshDepthMaterial();
     this.wood.castShadow = this.wood.receiveShadow = true;
-    this.ink = new InstancedMesh(plank(width * 0.8), ink.clone(), MOST);
+    this.ink = new InstancedMesh(plank(width * 0.8), own(ink), MOST);
     this.ink.name = "ink";
     this.list = [];
     const color = new Color();

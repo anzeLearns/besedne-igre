@@ -1,17 +1,17 @@
 // Takes the pictures of the wardrobe and the portraits of the thieves from the 3D
 // models: assets/icons/items.webp, worn.webp and cat-<thief>.webp.
 // With a directory it also writes head.png and full.png there for tools/icons.mjs.
-// Needs `npm start` running and Playwright with Chromium.
+// Needs `npm start` running (another port: PORT=…) and Playwright with Chromium.
 import { createRequire } from "node:module";
 import sharp from "sharp";
 import { BOSSES } from "../src/data/bosses.js";
 import { CELL, ORDER } from "../src/ui/wardrobe.js";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const page = await browser.newPage({ viewport: { width: 780, height: 780 } });
 await page.route("**/blank.html", (route) => route.fulfill({ contentType: "text/html", body: "<body style='margin:0'><canvas style='display:block'></canvas>" }));
-await page.goto("http://127.0.0.1:4173/blank.html");
+await page.goto(`http://127.0.0.1:${process.env.PORT || 4173}/blank.html`);
 await page.evaluate(async () => {
   const { Stage } = await import("./src/scene/stage.js");
   const { Box3, Color, Group, PerspectiveCamera, Vector3 } = await import("./vendor/three.js");
@@ -72,7 +72,7 @@ await page.evaluate(async () => {
     h.blink = 9;
     for (let i = 0; i < 60; i += 1) h.update(1 / 60, 1);
     const head = h.nodes.head.getWorldPosition(new Vector3());
-    return shoot(560, 560, head.add(new Vector3(0, slot === "hat" ? 0.75 : slot === "scarf" ? 0.05 : slot === "weapon" ? -0.35 : 0.35, 0)), slot === "hat" ? 2.9 : slot === "weapon" ? 3.4 : 2.3, 0.12, 0.02);
+    return shoot(560, 560, head.add(new Vector3(0, slot === "hat" ? 0.75 : slot === "scarf" ? -0.2 : slot === "weapon" ? -0.3 : 0.35, 0)), slot === "hat" ? 2.9 : slot === "weapon" ? 3.6 : 2.3, 0.12, 0.02);
   };
   window.hero = (bust) => {
     window.worn("hat_");
