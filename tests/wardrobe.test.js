@@ -37,7 +37,7 @@ test("a streak grows daily and forgives one missed day a week", () => {
 });
 
 test("medals and a perfect day", () => {
-  assert.deepEqual([4, 5, 8, 11, 12].map(medalFor), ["", "bronze", "silver", "gold", "gold"]);
+  assert.deepEqual([5, 6, 9, 11, 12].map(medalFor), ["", "bronze", "silver", "gold", "gold"]);
   const w = readWardrobe();
   assert.ok(keys(finishDay(w, 100, 12)).includes("hat_krona"));
   for (let i = 1; i < 10; i += 1) finishDay(w, 100 + i * 5, 11);
@@ -85,8 +85,14 @@ test("a chest keeps to its kind and its odds and never repeats an item", () => {
 
     const w = readWardrobe();
     const all = ITEMS.filter((entry) => entry.slot === slot);
-    const found = all.map(() => openChest(w, slot).item?.key);
-    assert.deepEqual(new Set(found), new Set(keys(all)));
+    const found = [];
+    for (let i = 0; i < 2000; i += 1) {
+      const { item, rarity } = openChest(w, slot);
+      if (!item) continue;
+      assert.equal(item.rarity, rarity);
+      found.push(item.key);
+    }
+    assert.deepEqual(found.toSorted(), keys(all).toSorted());
     const extra = openChest(w, slot);
     assert.ok(extra.points > 0 && !extra.item);
     for (const prize of [extra, { rarity: all[0].rarity, item: all[0] }]) {
@@ -94,6 +100,7 @@ test("a chest keeps to its kind and its odds and never repeats an item", () => {
       assert.equal(cards.length, 10);
       assert.equal(cards[win], prize);
       assert.ok(cards.every(({ item, points }) => (item ? item.slot === slot : points > 0)));
+      assert.deepEqual(["common", "rare", "legendary"].map((id) => cards.filter(({ rarity }) => rarity === id).length), [7, 2, 1]);
     }
   }
   assert.ok(Math.abs(Object.values(RARITIES).reduce((sum, { odds }) => sum + odds, 0) - 1) < 1e-9);

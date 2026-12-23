@@ -5,7 +5,7 @@ import { advanceState, clearEffects, guessLetter, prepareGame } from "./game/na-
 import {
   advanceChallenge, challengeStatus, guessChallenge, msToNextDay, previewChallenge, resumeChallenge, solvedCount, startChallenge
 } from "./game/challenge.js";
-import { strands } from "./game/boss.js";
+import { solvedShare } from "./game/boss.js";
 import {
   SLOTS, dealWheel, finishBoss, finishDay, finishLetter, loadWardrobe, openChest as drawPrize, outfitOf, saveWardrobe, shuffleOutfit, wear
 } from "./game/wardrobe.js";
@@ -77,14 +77,15 @@ function render() {
   view.setWardrobe(wardrobe);
 }
 
-const ropeCut = () => {
-  const { cut, total } = strands(state);
-  return cut / total;
-};
+// In a fight he stands on as many boards as there are mistakes left.
+const boards = ({ wrongGuessCount, maxWrongGuesses }) => ({ left: maxWrongGuesses - wrongGuessCount, total: maxWrongGuesses });
 
 function syncStage() {
-  if (state.round.boss) stage.setStrain(ropeCut());
-  else stage.setProgress(state.round.wrongGuessCount, state.round.maxWrongGuesses);
+  const { round } = state;
+  if (round.boss) {
+    const { left, total } = boards(round);
+    stage.setBoards(left, total, solvedShare(state));
+  } else stage.setProgress(round.wrongGuessCount, round.maxWrongGuesses);
 }
 
 function renderWithEffects() {
@@ -169,7 +170,7 @@ function enterRound() {
   const { boss, status } = state.round;
   const world = boss ? BOSSES[boss.id].world : state === normal ? state.round.categoryId : "izziv";
   if (boss) {
-    const fight = { strain: ropeCut(), hatGone: wardrobe.hatGone, ownHat: wardrobe.outfit.hat, won: status === "boss-won", instant: screen !== "boss-intro" };
+    const fight = { boards: boards(state.round), hatGone: wardrobe.hatGone, ownHat: wardrobe.outfit.hat, won: status === "boss-won", lost: status === "boss-lost", instant: screen !== "boss-intro" };
     Promise.resolve(stage.startFight(boss.id, fight)).catch(() => {});
   } else stage.endFight();
   stage.setWorld(world, state.round.answer).catch(() => {});
@@ -466,8 +467,29 @@ root.addEventListener("click", (event) => {
   if (key) return guess(key);
   const button = event.target.closest("[data-action]");
   if (button) return ACTIONS[button.dataset.action](button.dataset);
-  if (event.target.closest("[data-stage], [data-pose], .chest")) stage.tap(event.clientX, event.clientY);
+  if (turned) turned = false;
+  else if (event.target.closest("[data-stage], [data-pose], .chest")) stage.tap(event.clientX, event.clientY);
 });
+
+// Dragging beside him or on him in the wardrobe turns him around.
+let drag = null;
+let turned = false;
+root.addEventListener("pointerdown", (event) => {
+  turned = false;
+  drag = event.target.closest("[data-pose]") ? { id: event.pointerId, x: event.clientX, way: 0 } : null;
+  if (drag) event.target.closest("[data-pose]").setPointerCapture(event.pointerId);
+});
+root.addEventListener("pointermove", (event) => {
+  if (drag?.id !== event.pointerId) return;
+  const dx = event.clientX - drag.x;
+  drag.x = event.clientX;
+  drag.way += Math.abs(dx);
+  if (drag.way < 6) return;
+  turned = true;
+  view.hideTurnHint();
+  stage.turn(dx);
+});
+for (const type of ["pointerup", "pointercancel"]) root.addEventListener(type, () => (drag = null));
 
 window.addEventListener("keydown", (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -478,6 +500,7 @@ window.addEventListener("keydown", (event) => {
   if (screen) {
     if (screen === "boss-intro") ACTIONS["skip-intro"]();
     else if (event.key === "Escape") goBack();
+    else if (screen === "wardrobe" && /^Arrow(Left|Right)$/.test(event.key) && !event.target.closest(".wardrobe-sheet")) stage.turn(event.key === "ArrowLeft" ? -40 : 40);
     return;
   }
   const letter = normalizeInput(event.key);
@@ -511,6 +534,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 window.setInterval(() => view.setNextChallenge(msToNextDay()), 20000);
+window.setInterval(() => view.shine(), 9000);
 
 // ---------------------------------------------------------------- start
 function createStage() {
@@ -553,6 +577,17 @@ async function keepForOffline() {
   }
 }
 
+// The bar runs on from wherever it is to its end and then the curtain goes up.
+function finishBoot() {
+  const boot = document.querySelector("#boot");
+  const bar = boot.querySelector(".boot-bar i");
+  bar.style.transform = getComputedStyle(bar).transform;
+  bar.style.animation = "none";
+  void bar.offsetWidth;
+  bar.style.transform = "scaleX(1)";
+  boot.classList.add("done");
+}
+
 async function start() {
   prepareGame(state, ALPHABET);
   view.update(state);
@@ -582,8 +617,8 @@ async function start() {
   window.addEventListener("resize", queueLayout);
 
   render();
-  document.querySelector("#boot").classList.add("done");
-  window.setTimeout(() => document.querySelector("#boot")?.remove(), 700);
+  finishBoot();
+  window.setTimeout(() => document.querySelector("#boot")?.remove(), 1000);
   native.ready();
   stage.preload([...state.run.selectedCategoryIds, "izziv"]);
   loadFight();

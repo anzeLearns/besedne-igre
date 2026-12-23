@@ -25,7 +25,8 @@ export class StillStage {
   cheer() {}
   startFight() {}
   endFight() {}
-  setStrain() {}
+  setBoards() {}
+  turn() {}
   steal() {}
   giveBack() {}
   winFight() {}

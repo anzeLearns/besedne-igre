@@ -8,11 +8,11 @@ const STORAGE_KEY = "vislice-omara-v1";
 
 export const SLOTS = [["hat", "Klobuki"], ["moustache", "Brki"], ["scarf", "Rute"], ["weapon", "Orožje"]];
 export const RARITIES = {
-  common: { label: "Navadno", color: "#2f9c63", ray: "#2fe08a", odds: 0.6, points: 100 },
-  rare: { label: "Redko", color: "#3478d4", ray: "#2f8dff", odds: 0.3, points: 200 },
-  legendary: { label: "Legendarno", color: "#d98200", ray: "#ffb000", odds: 0.1, points: 500 }
+  common: { label: "Navadno", color: "#2f9c63", ray: "#2fe08a", odds: 0.7, points: 100 },
+  rare: { label: "Redko", color: "#3478d4", ray: "#2f8dff", odds: 0.25, points: 200 },
+  legendary: { label: "Legendarno", color: "#d98200", ray: "#ffb000", odds: 0.05, points: 500 }
 };
-const MEDALS = [["gold", 11], ["silver", 8], ["bronze", 5]]; // solved words of a daily challenge
+const MEDALS = [["gold", 11], ["silver", 9], ["bronze", 6]]; // solved words of a daily challenge
 
 const item = (slot, id, name, rarity, how, counter, need, unit) => ({ key: `${slot}_${id}`, slot, id, name, rarity, how, counter, need, unit });
 export const ITEMS = [
@@ -174,13 +174,18 @@ export function finishLetter(w, letters) {
 }
 
 // ---------------------------------------------------------------- the chest
-// First the rarity is drawn, then a missing item of it. Nothing comes twice:
-// a complete rarity makes room for the others, and a complete chest gives points.
-export function openChest(w, slot, random = Math.random) {
+// First the rarity is drawn, then a missing item of it. Nothing comes twice: when
+// all common things are there, rare ones take their place and the other way round,
+// and then come points. Legendary things only ever come with their own odds.
+const drawRarity = (random) => {
   let roll = random();
-  const drawn = Object.keys(RARITIES).find((id) => (roll -= RARITIES[id].odds) < 0) || "common";
+  return Object.keys(RARITIES).find((id) => (roll -= RARITIES[id].odds) < 0) || "common";
+};
+
+export function openChest(w, slot, random = Math.random) {
+  const drawn = drawRarity(random);
   const missingOf = (id) => ITEMS.filter((entry) => entry.slot === slot && entry.rarity === id && !w.owned.includes(entry.key));
-  const rarity = [drawn, ...Object.keys(RARITIES)].find((id) => missingOf(id).length);
+  const rarity = [drawn, "common", "rare"].find((id) => missingOf(id).length);
   if (!rarity) return { rarity: drawn, points: RARITIES[drawn].points };
   const missing = missingOf(rarity);
   const prize = missing[Math.floor(random() * missing.length)];
@@ -206,13 +211,15 @@ export function shuffleOutfit(w, random = Math.random) {
 // What he really has on: a newspaper hat for as long as a thief keeps his own.
 export const outfitOf = (w) => (w.hatGone ? { ...w.outfit, hat: "novice" } : { ...w.outfit });
 
-// Ten cards for the wheel: the prize, other things of the same kind and some points.
+// Ten cards for the wheel: the prize, and others in proportion to the odds.
+const CARDS = { common: 7, rare: 2, legendary: 1 };
 export function dealWheel(prize, slot, random = Math.random) {
   const shuffled = (list) => list.map((value) => [random(), value]).sort((a, b) => a[0] - b[0]).map(([, value]) => value);
-  const others = shuffled(ITEMS.filter((entry) => entry.slot === slot && entry !== prize.item)).map((entry) => ({ rarity: entry.rarity, item: entry }));
-  const points = ["common", "rare", "legendary"].map((rarity) => ({ rarity, points: RARITIES[rarity].points }));
-  const rest = [...others.slice(0, 9)];
-  for (let i = 0; rest.length < 9; i += 1) rest.push(points[i % points.length]);
+  const rest = Object.entries(CARDS).flatMap(([rarity, count]) => {
+    const kinds = shuffled(ITEMS.filter((entry) => entry.slot === slot && entry.rarity === rarity && entry !== prize.item)).map((item) => ({ rarity, item }));
+    kinds.push({ rarity, points: RARITIES[rarity].points });
+    return Array.from({ length: count - (prize.rarity === rarity ? 1 : 0) }, (_, i) => ({ ...kinds[i % kinds.length] }));
+  });
   const cards = shuffled([prize, ...rest]);
   return { cards, win: cards.indexOf(prize) };
 }

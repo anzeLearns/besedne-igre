@@ -1,11 +1,11 @@
 import { BOSSES } from "../data/bosses.js";
 import { asset } from "../assets.js";
 import { getCurrentCategory, getSelectedCategories } from "../game/na-crko-engine.js";
-import { MAX_LIVES, getLevelInfo } from "../game/na-crko-state.js";
+import { getLevelInfo } from "../game/na-crko-state.js";
 import { solvedCount, weekday } from "../game/challenge.js";
-import { isLocked, strands } from "../game/boss.js";
+import { isLocked } from "../game/boss.js";
 import { renderChallengeIntro, renderRules } from "./rules.js";
-import { KNOCKS, hatPicture, renderChest, renderEarned, renderPrize, renderWardrobe } from "./wardrobe.js";
+import { KNOCKS, hatPicture, renderChest, renderEarned, renderPrize, renderWardrobe, syncWardrobe } from "./wardrobe.js";
 
 const KEYBOARD_ROWS = [
   ["Q", "W", "E", "R", "T", "Z", "U", "I", "O", "P", "Š", "Ž"],
@@ -13,14 +13,12 @@ const KEYBOARD_ROWS = [
   ["Y", "X", "C", "V", "B", "N", "M"]
 ];
 
-const HEART = '<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 21 2.6 11.6A6 6 0 0 1 11 3l1 1 1-1a6 6 0 0 1 8.4 8.6Z"/></svg>';
 const icon = (id) => asset(`icons/cat-${id}.webp`);
 
 const TEMPLATE = `
   <main class="game">
     <header class="hud">
       <p class="brand">Vislice <span>Na črko</span></p>
-      <div class="hearts" role="img" data-hearts></div>
       <dl class="stat points"><dt data-points-label>Točke</dt><dd data-points>0</dd></dl>
       <div class="level">
         <p><span>Stopnja <b data-level>1</b></span><span data-level-meta></span></p>
@@ -32,7 +30,11 @@ const TEMPLATE = `
       <button class="mode-button" type="button" data-action="toggle-mode" data-mode-button>
         <img alt="" width="34" height="34" data-mode-icon /><span data-mode-label></span>
       </button>
-      <button class="round-button hat-button" type="button" data-action="open-wardrobe" aria-label="Odpri omaro" title="Omara" data-hat-button></button>
+      <button class="wardrobe-button" type="button" data-action="open-wardrobe" aria-label="Odpri omaro" title="Omara" data-hat-button>
+        <span class="seal"><i data-hat-picture></i></span><em aria-hidden="true">Omara</em>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c1 8 4 11 12 12-8 1-11 4-12 12-1-8-4-11-12-12 8-1 11-4 12-12Z"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c1 8 4 11 12 12-8 1-11 4-12 12-1-8-4-11-12-12 8-1 11-4 12-12Z"/></svg>
+      </button>
       <button class="round-button" type="button" data-action="open-intro" aria-label="Odpri pravila igre" title="Pravila">?</button>
     </header>
 
@@ -49,10 +51,6 @@ const TEMPLATE = `
       <div class="mistakes" data-mistakes>
         <span>Napake <b data-mistake-text></b></span>
         <span class="pips" aria-hidden="true" data-pips></span>
-      </div>
-      <div class="rope" data-rope hidden>
-        <span>Vrv popušča</span>
-        <span class="strands" aria-hidden="true" data-strands></span>
       </div>
       <p class="shout" aria-hidden="true" data-shout hidden></p>
     </section>
@@ -123,18 +121,9 @@ export class View {
     this.updateResult(state);
   }
 
-  updateHud({ run, round, profile, effects }) {
-    const hearts = this.$("hearts");
-    const maxLives = run.maxLives || MAX_LIVES;
-    if (hearts.childElementCount !== maxLives) hearts.innerHTML = `<span class="heart">${HEART}</span>`.repeat(maxLives);
-    [...hearts.children].forEach((heart, i) => {
-      const full = i < run.lives;
-      heart.className = `heart${full ? "" : " empty"}${effects.pulseLife && !full && i === run.lives ? " lost" : ""}${effects.pulseLife && full && i === run.lives - 1 && round.status === "letter-complete" ? " gained" : ""}`;
-    });
-    hearts.setAttribute("aria-label", `Življenja: ${run.lives} od ${maxLives}`);
-
+  updateHud({ mode, run, round, profile }) {
     // After game over the run is already part of the profile total.
-    const total = profile.totalPoints + (round.status === "game-over" && !run.maxLives ? 0 : run.runPoints);
+    const total = profile.totalPoints + (round.status === "game-over" && mode !== "challenge" ? 0 : run.runPoints);
     const level = getLevelInfo(total);
     setText(this.$("points"), total);
     setText(this.$("level"), level.currentLevel);
@@ -188,17 +177,7 @@ export class View {
     }
   }
 
-  updateMistakes(state) {
-    const { round, effects } = state;
-    this.$("rope").hidden = !round.boss;
-    if (round.boss) {
-      const { cut, total } = strands(state);
-      const left = Array.from({ length: total }, (_, i) => `<i${i < cut ? ' class="cut"' : ""}></i>`).join("");
-      if (this.strandsMarkup !== left) {
-        this.strandsMarkup = left;
-        this.$("strands").innerHTML = left;
-      }
-    }
+  updateMistakes({ round, effects }) {
     setText(this.$("mistake-text"), `${round.wrongGuessCount} / ${round.maxWrongGuesses}`);
     const pips = this.$("pips");
     const markup = Array.from({ length: round.maxWrongGuesses }, (_, i) => `<i${i < round.wrongGuessCount ? ' class="on"' : ""}></i>`).join("");
@@ -219,7 +198,8 @@ export class View {
         `<span class="word-part">${[...word].map(() => `<span class="tile" style="--i:${order++}"><b></b></span>`).join("")}</span>`
       ).join("");
       this.fitWord();
-    }
+      box.classList.add("enter");
+    } else if (effects.correctLetter || effects.wrongLetter) box.classList.remove("enter"); // or the tiles would come in again
 
     const revealAll = !["playing", "word-solved", "boss-won"].includes(round.status);
     const letters = [...round.answer].filter((c) => c !== " ");
@@ -322,11 +302,11 @@ export class View {
     else if (boss?.active) {
       tone = "trap";
       text = {
-        thief: `Jaka je ukradel črko ${boss.stolen}. Ugani jo še enkrat!`,
+        thief: `Groga je ukradel črko ${boss.stolen}. Ugani jo še enkrat!`,
         dust: `Para je zakrila kategorijo. Še ${boss.dust} ${plural(boss.dust, "prava črka", "pravi črki", "prave črke", "pravih črk")}!`,
         padlock: "Samoglasniki so zamrznjeni. Ugani soglasnik!"
       }[boss.trick];
-    } else if (untouched) text = "Vsaka prava črka prereže eno nit vrvi.";
+    } else if (untouched) text = "Vsaka napaka mu izmakne eno desko.";
     else if (effects.wrongLetter) { text = `Črke ${effects.wrongLetter} ni v besedi.`; tone = "bad"; }
     const node = this.$("status");
     setText(node, text);
@@ -341,11 +321,10 @@ export class View {
       "word-failed": () => ["bad", "Ni uspelo", `Beseda je bila ${round.answer}.`],
       "letter-complete": () => ["reward", `Črka ${run.currentLetter} je zaključena`, [
         `+${round.lastLetterBonus} točk`,
-        round.lastPerfectBonus ? `+${round.lastPerfectBonus} bonus` : "",
-        round.lastLifeGained ? "+1 življenje" : ""
+        round.lastPerfectBonus ? `+${round.lastPerfectBonus} brez napake` : ""
       ].filter(Boolean).join(" · ")],
       "boss-won": () => ["good", "Kavboj je rešen!", `+${round.pointsAwardedLastStep} točk in ${round.boss.chests.length > 1 ? "dve skrinji" : `skrinja ${BOSSES[round.boss.id].of}`}`],
-      "boss-lost": () => ["bad", `${BOSSES[round.boss.id].name} zmaga`, `Beseda je bila ${round.answer}. Življenja ne izgubiš, le klobuk.`]
+      "boss-lost": () => ["bad", `${BOSSES[round.boss.id].name} zmaga`, `Beseda je bila ${round.answer}. Klobuk dobiš nazaj, ko zmagaš.`]
     }[round.status]?.();
     tray.classList.toggle("show-result", Boolean(content));
     this.$("keyboard").inert = Boolean(content);
@@ -377,20 +356,30 @@ export class View {
     const id = w.hatGone ? "novice" : w.outfit.hat;
     if (button.dataset.hat !== `${id}`) {
       button.dataset.hat = `${id}`;
-      button.innerHTML = hatPicture(id);
+      this.$("hat-picture").innerHTML = hatPicture(id);
     }
     button.classList.toggle("fresh", w.fresh.length > 0);
   }
 
+  // Drawn once; a new page or new clothes only change what is different.
   drawWardrobe(w, tab) {
-    const box = this.overlay.querySelector("[data-items]");
-    const { scrollTop } = box || {};
-    const focus = box && document.activeElement?.closest("[data-action]")?.dataset;
-    this.overlay.innerHTML = renderWardrobe(w, tab);
-    if (!box) return this.overlay.querySelector("[data-autofocus]").focus({ preventScroll: true });
-    this.overlay.querySelector("[data-items]").scrollTop = scrollTop;
-    const same = [...this.overlay.querySelectorAll("[data-action]")].find((node) => focus && ["action", "item", "tab"].every((k) => node.dataset[k] === focus[k]));
-    same?.focus({ preventScroll: true });
+    if (!this.overlay.querySelector(".wardrobe")) {
+      this.overlay.innerHTML = renderWardrobe(w);
+      this.overlay.querySelector("[data-autofocus]").focus({ preventScroll: true });
+    }
+    syncWardrobe(this.overlay, w, tab);
+  }
+
+  // A glint on the way to the wardrobe. Not a loop: that would keep the browser busy all the time.
+  shine() {
+    const button = this.$("hat-button");
+    if (this.overlayKind || document.hidden) return;
+    button.classList.add("shine");
+    window.setTimeout(() => button.classList.remove("shine"), 1900);
+  }
+
+  hideTurnHint() {
+    this.overlay.querySelector("[data-turn-hint]")?.classList.add("seen");
   }
 
   // k knocks so far; -1 while the wheel turns.
@@ -459,15 +448,15 @@ export class View {
   renderChallengeOver(state) {
     const { run, round, words } = state;
     const solved = solvedCount(state);
-    const lead = run.lives > 0 ? "Danes ni več besed. Kavboj je preživel." : state.unknownWord ? "Jutri te čakajo nove besede." : `Zadnja beseda je bila <b>${escapeHtml(round.answer)}</b>.`;
+    const lead = state.unknownWord || solved === words.length ? "Jutri te čakajo nove besede." : `Zadnja beseda je bila <b>${escapeHtml(round.answer)}</b>.`;
     return `
       <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="over-title">
         <section class="sheet small">
           <h2 id="over-title">${solved === words.length ? "Izziv premagan" : "Konec izziva"}</h2>
           <p class="sheet-lead">${lead}</p>
-          <ol class="outcome" aria-label="Rešene besede: ${solved} od ${words.length}">${run.categoryResults.map((r) => `<li class="${r}"></li>`).join("")}</ol>
+          <ol class="outcome" aria-label="Rešeni kavboji: ${solved} od ${words.length}">${run.categoryResults.map((r) => `<li class="${r}"></li>`).join("")}</ol>
           <dl class="summary">
-            <div><dt>Rešene besede</dt><dd>${solved} / ${words.length}</dd></div>
+            <div><dt>Rešeni kavboji</dt><dd>${solved} / ${words.length}</dd></div>
             <div><dt>Točke</dt><dd>${run.runPoints}</dd></div>
           </dl>
           <p class="next">Naslednji izziv čez <b data-next-challenge></b></p>

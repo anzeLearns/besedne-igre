@@ -41,7 +41,8 @@ export const LEVEL_THRESHOLDS = [
   { level: 10, minPoints: 5000 }
 ];
 
-export const MAX_LIVES = 5;
+// The one rule for every word, in every mode: the eighth mistake is the last one.
+export const MAX_MISTAKES = 8;
 export const WORD_BASE_POINTS = 100;
 export const UNUSED_MISTAKE_POINTS = 10;
 export const LETTER_COMPLETE_BONUS = 250;
@@ -55,9 +56,6 @@ export const STAGE_CONFIGS = [
   { categoryPool: ALL_CATEGORIES.slice(0, 5) },
   { categoryPool: ALL_CATEGORIES }
 ];
-
-// Mistakes allowed per word at each letter. The words get harder, so there are more.
-export const MISTAKES = [6, 6, 7, 7, 8];
 
 export function getStageConfig(completedLettersCount) {
   return STAGE_CONFIGS[Math.min(completedLettersCount, STAGE_CONFIGS.length - 1)];
@@ -79,17 +77,15 @@ export function createGameState(profile) {
   return {
     profile,
     run: {
-      lives: MAX_LIVES,
       runPoints: 0,
       completedLettersCount: 0,
       usedAnswers: new Set(),
-      carriedWrongGuessCount: 0,
       currentLetter: "",
       categoryCountForLetter: 3,
       selectedCategoryIds: [],
       categoryResults: [],
       currentCategoryIndex: 0,
-      failedWordThisLetter: false,
+      mistakesThisLetter: 0,
       recentLetters: [],
       nextBoss: pickBoss() // known early, so that the game can fetch what it needs
     },
@@ -98,14 +94,12 @@ export function createGameState(profile) {
       categoryId: "",
       revealedLetters: new Set(),
       wrongLetters: new Set(),
-      startingWrongGuessCount: 0,
       wrongGuessCount: 0,
-      maxWrongGuesses: 6,
+      maxWrongGuesses: MAX_MISTAKES,
       status: "playing",
       pointsAwardedLastStep: 0,
       lastLetterBonus: 0,
       lastPerfectBonus: 0,
-      lastLifeGained: false,
       finalSummary: null,
       boss: null
     },
@@ -119,19 +113,12 @@ export function createEmptyEffects() {
     wrongLetter: "",
     lockedLetter: "",
     trick: "",
-    pulseMistakes: false,
-    bumpStage: false,
-    pulseBanner: false,
-    pulseLife: false
+    pulseMistakes: false
   };
 }
 
 export function getCategoryCountForCompletedLetters(completedLettersCount) {
   return getStageConfig(completedLettersCount).categoryPool.length;
-}
-
-export function getMaxWrongGuessesForCompletedLetters(completedLettersCount) {
-  return MISTAKES[Math.min(completedLettersCount, MISTAKES.length - 1)];
 }
 
 export function getMaxAnswerLettersForCompletedLetters(completedLettersCount) {

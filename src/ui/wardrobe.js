@@ -18,11 +18,11 @@ const NEW = { hat: "Nov klobuk!", moustache: "Novi brki!", scarf: "Nova ruta!", 
 const TICK = '<b class="tick" aria-hidden="true">✓</b>';
 const tag = (rarity) => `<span class="tag" style="--r:${RARITIES[rarity].color}">${RARITIES[rarity].label}</span>`;
 
-export function renderWardrobe(w, tab) {
-  const worn = w.outfit[tab] || "";
+// One page of the wardrobe: what he came with, what he has and what he can still earn.
+function renderPage(w, tab) {
   const card = (id, name) => `
-    <button class="item${worn === id ? " worn" : ""}" type="button" data-action="wear" data-item="${id}" aria-pressed="${worn === id}">
-      ${picture(`${tab}_${id}`)}<span>${name}</span>${worn === id ? TICK : ""}${w.fresh.includes(`${tab}_${id}`) ? '<b class="new">novo</b>' : ""}
+    <button class="item" type="button" data-action="wear" data-item="${id}">
+      ${picture(`${tab}_${id}`)}<span>${name}</span>${TICK}${w.fresh.includes(`${tab}_${id}`) ? '<b class="new">novo</b>' : ""}
     </button>`;
   const locked = (entry) => {
     const have = progressOf(w, entry);
@@ -37,23 +37,49 @@ export function renderWardrobe(w, tab) {
   const owned = list.filter(({ key }) => w.owned.includes(key));
   const missing = list.filter(({ key }) => !w.owned.includes(key));
   return `
+        <div class="items" role="tabpanel" data-items="${tab}">
+          ${card("", STARTERS[tab])}${owned.map(({ id, name }) => card(id, name)).join("")}${missing.map(locked).join("")}
+        </div>`;
+}
+
+const TURN = '<svg viewBox="0 0 64 26" aria-hidden="true"><path d="M12 6C4 9 3 14 11 18c10 5 32 5 42 0 8-4 7-9-1-12M12 6l-7-1M12 6l-1 7M52 6l7-1M52 6l1 7"/></svg>';
+
+// All pages are there from the start, so that changing between them loads nothing.
+export function renderWardrobe(w) {
+  return `
     <div class="wardrobe" role="dialog" aria-modal="true" aria-labelledby="wardrobe-title">
       <h2 id="wardrobe-title">Omara</h2>
       <button class="round-button wardrobe-close" type="button" data-action="close-wardrobe" aria-label="Zapri omaro" data-autofocus>×</button>
-      <div class="wardrobe-view" data-free data-pose></div>
+      <div class="wardrobe-view" data-free data-pose><span class="turn-hint" data-turn-hint>${TURN}Povleci in ga obrni</span></div>
       <button class="round-button wardrobe-mix" type="button" data-action="mix" aria-label="Naključna oprava" title="Naključna oprava">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l9 10h5M3 17h4l3-3.300M13.500 9.700 16 7h5M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>
       </button>
       <section class="wardrobe-sheet">
         <div class="tabs" role="tablist">${SLOTS.map(([slot, name]) => `
-          <button type="button" role="tab" aria-selected="${slot === tab}" data-action="tab" data-tab="${slot}">${name}${w.fresh.some((key) => key.startsWith(slot)) && slot !== tab ? '<b class="dot"></b>' : ""}</button>`).join("")}
+          <button type="button" role="tab" data-action="tab" data-tab="${slot}">${name}<b class="dot" hidden></b></button>`).join("")}
         </div>
-        ${tab === "hat" && w.hatGone ? '<p class="wardrobe-note">Klobuk so ti vzeli v obračunu. Zmagaj v naslednjem in spet bo tvoj.</p>' : ""}
-        <div class="items" data-items>
-          ${card("", STARTERS[tab])}${owned.map(({ id, name }) => card(id, name)).join("")}${missing.map(locked).join("")}
-        </div>
+        <p class="wardrobe-note" data-hat-note hidden>Klobuk so ti vzeli v obračunu. Zmagaj v naslednjem in spet bo tvoj.</p>
+        ${SLOTS.map(([slot]) => renderPage(w, slot)).join("")}
       </section>
     </div>`;
+}
+
+export function syncWardrobe(root, w, tab) {
+  for (const button of root.querySelectorAll("[data-tab]")) {
+    const { tab: slot } = button.dataset;
+    button.setAttribute("aria-selected", slot === tab);
+    button.querySelector(".dot").hidden = slot === tab || !w.fresh.some((key) => key.startsWith(slot));
+  }
+  root.querySelector("[data-hat-note]").hidden = tab !== "hat" || !w.hatGone;
+  for (const page of root.querySelectorAll("[data-items]")) {
+    const { items: slot } = page.dataset;
+    page.hidden = slot !== tab;
+    for (const button of page.querySelectorAll("[data-item]")) {
+      const worn = (w.outfit[slot] || "") === button.dataset.item;
+      button.classList.toggle("worn", worn);
+      button.setAttribute("aria-pressed", worn);
+    }
+  }
 }
 
 export function renderEarned(key) {
@@ -81,6 +107,7 @@ export function renderChest(slot, id) {
   return `
     <div class="chest" data-slot="${slot}" role="dialog" aria-modal="true" aria-labelledby="chest-title">
       <h2 id="chest-title">${slot === "weapon" ? "Skrinja z orožjem" : `Skrinja ${BOSSES[id].of}`}</h2>
+      <ul class="odds" aria-label="Možnosti">${Object.values(RARITIES).map(({ label, color, odds }) => `<li style="--r:${color}">${label} <b>${Math.round(odds * 100)} %</b></li>`).join("")}</ul>
       <div class="chest-foot" data-chest-foot>
         <button class="primary" type="button" data-action="knock" data-knock data-autofocus>${KNOCKS[0]}</button>
       </div>

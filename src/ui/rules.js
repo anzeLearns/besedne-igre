@@ -1,5 +1,6 @@
 import { asset } from "../assets.js";
-import { CHALLENGE_LIVES, CHALLENGE_MISTAKES, WORDS_PER_DAY } from "../game/challenge.js";
+import { WORDS_PER_DAY } from "../game/challenge.js";
+import { MAX_MISTAKES } from "../game/na-crko-state.js";
 
 const card = (image, title, items) => `
   <article class="rule">
@@ -30,25 +31,25 @@ export function renderRules(firstVisit) {
             "Vsaka nova črka je težja: prva ima 3 kategorije, druga 4, tretja 5, od četrte naprej pa 6.",
             "Besede so vse težje: iz kategorije v kategorijo in iz črke v črko."
           ])}
-          ${card("cat-zival", "Življenja in napake", [
-            "Začneš s 5 življenji. Pri vsaki besedi smeš narediti 6 napak, pri tretji in četrti črki 7, od pete naprej pa 8.",
-            "Če besede ne rešiš, izgubiš 1 življenje.",
-            "Ko zaključiš celo črko, dobiš +1 življenje, največ do 5."
+          ${card("cat-zival", "Napake", [
+            "Vsaka napačna črka postavi en del vislic ali kavboja.",
+            `Pri ${MAX_MISTAKES}. napaki kavboj obvisi in igre je konec.`,
+            "Pri vsaki novi besedi začneš brez napak."
           ])}
           ${card("cat-drzava", "Točke", [
             "Rešena beseda: +100 točk, manj napak pomeni več bonus točk.",
             "Zaključena črka: +250 točk.",
-            "Popolna črka prinese dodaten bonus."
+            "Črka brez ene same napake: še +150 točk."
           ])}
           ${card("cat-groga", "Obračun in omara", [
-            "Po vsaki zaključeni črki te z eno besedo čaka lopov Groga, poglavar Nace ali roparica Zala. Dovoljena je ena napaka manj kot pri besedah te črke.",
-            "Vsaka prava črka prereže nit vrvi. Po prvi napaki pride zvijača: Groga ukrade črko, Nace skrije kategorijo, Zala zamrzne samoglasnike. Od tretje črke naprej lahko pride dvakrat.",
-            "Če zmagaš, dobiš +300 točk in skrinjo: pri Grogi so v njej brki, pri Nacetu klobuki, pri Zali rute. Če izgubiš, ostaneš brez klobuka, življenja pa ne izgubiš.",
+            "Po vsaki zaključeni črki te z eno besedo čaka lopov Groga, poglavar Nace ali roparica Zala. Kavboj stoji na kupu desk in vsaka napaka mu izmakne eno.",
+            "Po prvi napaki pride zvijača: Groga ukrade črko, Nace skrije kategorijo, Zala zamrzne samoglasnike. Od tretje črke naprej lahko pride dvakrat.",
+            "Če zmagaš, dobiš +300 točk in skrinjo: pri Grogi so v njej brki, pri Nacetu klobuki, pri Zali rute. Če izgubiš, ti vzame samo klobuk in igra gre naprej.",
             "Ko premagaš vse tri, odpreš še skrinjo z orožjem. Orožje je samo za okras.",
             "Vse, kar dobiš iz skrinj ali z dosežki, te čaka v omari."
           ])}
           ${card("cat-izziv", "Dnevni izziv", [
-            "Gumb z lobanjo odpre 12 težkih besed. Na dan imaš samo en poskus."
+            "Gumb z lobanjo odpre 12 težkih besed. Vedno igraš vseh 12, šteje pa, koliko kavbojev rešiš. Na dan imaš en sam poskus."
           ])}
         </div>
         <div class="sheet-actions">
@@ -71,7 +72,7 @@ export function renderChallengeIntro(day, unused) {
         <p class="threat" aria-hidden="true">${DAYS.map((_, i) => `<i${i <= day ? ' class="on"' : ""}></i>`).join("")}</p>
         <ul class="terms">
           <li><b>${WORDS_PER_DAY} težkih besed</b>, vsaka težja od prejšnje. Vsak dan so nove, od ponedeljka do nedelje vse težje.</li>
-          <li><b>${CHALLENGE_LIVES} življenja</b>, ${CHALLENGE_MISTAKES} napake na besedo.</li>
+          <li><b>${MAX_MISTAKES} napak na besedo.</b> Vedno igraš vseh ${WORDS_PER_DAY} besed, šteje pa, koliko kavbojev rešiš.</li>
           <li><b>En sam poskus na dan.</b> Če igro zapreš, danes nadaljuješ na istem mestu.</li>
         </ul>
         <div class="sheet-actions">
