@@ -14,9 +14,7 @@ await page.route("**/blank.html", (route) => route.fulfill({ contentType: "text/
 await page.goto(`http://127.0.0.1:${process.env.PORT || 4173}/blank.html`);
 await page.evaluate(async () => {
   const { Stage } = await import("./src/scene/stage.js");
-  const { Hangman } = await import("./src/scene/hangman.js");
-  const { prepareMaterials } = await import("./src/scene/look.js");
-  const { Box3, Color, GLTFLoader, Group, MeshoptDecoder, PerspectiveCamera, Vector3 } = await import("./vendor/three.js");
+  const { Box3, Color, Group, PerspectiveCamera, Vector3 } = await import("./vendor/three.js");
   const stage = new Stage(document.querySelector("canvas"), { calm: true, full: true });
   await stage.load();
   await stage.clothes;
@@ -28,33 +26,11 @@ await page.evaluate(async () => {
   stage.group.scale.setScalar(1);
   stage.group.position.setScalar(0);
   stage.placeLights();
-  // Kavbojka: her parts in the places of his, with the things that only she can find.
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const load = async (name) => {
-    const { scene } = await loader.loadAsync(`./assets/models/${name}.glb?pictures`);
-    prepareMaterials(scene, false);
-    return scene;
-  };
-  const [body, hers, clothes, fresh] = await Promise.all(["hangman", "heroine", "wardrobe", "wardrobe-new"].map(load));
-  const swap = (scene, node) => {
-    const old = scene.children.find((child) => child.name === node.name);
-    if (old) scene.remove(old);
-    scene.add(node);
-  };
-  for (const node of [...hers.children]) swap(node.name === "fist" ? clothes : body, node);
-  for (const node of [...fresh.children]) swap(clothes, node);
-  const he = stage.hangman;
-  const she = new Hangman(body, { tweens: stage.tweens, fx: stage.fx, calm: true });
-  stage.group.add(she.root);
-  she.addWardrobe(clothes);
-  let h = he;
+  await Promise.all([stage.moreClothes, stage.loadHeroine()]);
+  const h = stage.hangman;
   const { ORDER } = await import("./src/ui/wardrobe.js");
   // The first 38 pictures show him, those after them her.
-  const choose = (key) => {
-    h = stage.hangman = ORDER.indexOf(key) < 38 ? he : she;
-    he.root.visible = h === he;
-    she.root.visible = h === she;
-  };
+  const whose = (key) => (ORDER.indexOf(key) < 38 ? "kavboj" : "kavbojka");
   const place = (slot) => (slot === "hair" ? "moustache" : slot);
   const camera = new PerspectiveCamera(12, 1, 1, 80);
   const shoot = (width, height, centre, high, az = 0, el = 0) => {
@@ -74,8 +50,8 @@ await page.evaluate(async () => {
   const own = (slot) => h.nodes[slot === "weapon" ? "armLoR" : place(slot)].children.filter((child) => !Object.values(h.items).includes(child));
   const turned = { fraca: 1.1, zlica: 0.9, banana: 1.1, zlati: 1.1, kij: 1.1, ponev: 1.1, marela: 1.1 };
   window.alone = (key) => {
-    choose(key);
     const [slot, id] = key.split("_");
+    h.dress({ who: whose(key) });
     h.root.visible = false;
     const holder = new Group();
     const nodes = h.items[key] ? [h.items[key]] : own(slot);
@@ -91,27 +67,16 @@ await page.evaluate(async () => {
     return pictures;
   };
   window.worn = (key) => {
-    choose(key);
     const [slot, id] = key.split("_");
+    h.root.visible = true;
     stage.pose(true);
     stage.group.scale.setScalar(1);
     stage.group.position.setScalar(0);
-    h.dress(id ? { [slot]: id } : {});
-    // Her hair, and things for the hand that the game does not know yet.
-    if (slot === "hair" && id) {
-      own(slot).forEach((child) => (child.visible = false));
-      h.nodes.moustache.add(h.items[key]);
-    }
-    if (["ponev", "marela"].includes(id) && !h.held) {
-      h.nodes.armLoL.children.forEach((child) => (child.visible = false));
-      h.nodes.armLoL.add(h.items.fist, h.items[key]);
-      h.held = [0.35, 0.79];
-    }
+    h.dress({ who: whose(key), ...(h.items[key] && { [slot]: id }) });
     h.look.x = 0;
     h.look.y = 0;
     h.blink = 9;
     for (let i = 0; i < 60; i += 1) h.update(1 / 60, 1);
-    if (h === she) h.nodes.moustache.rotation.z = 0;
     const head = h.nodes.head.getWorldPosition(new Vector3());
     return shoot(560, 560, head.add(new Vector3(0, slot === "hat" ? 0.75 : slot === "scarf" ? -0.2 : slot === "weapon" ? -0.3 : slot === "hair" ? 0.22 : 0.35, 0)), slot === "hat" ? 2.9 : slot === "weapon" ? 3.6 : slot === "hair" ? 2.7 : 2.3, 0.12, 0.02);
   };
@@ -125,7 +90,7 @@ await page.evaluate(async () => {
     return shoot(560, 560, h.nodes.head.getWorldPosition(new Vector3()).add(new Vector3(0, 0.52, 0)), 2.15, 0.12, 0.02);
   };
   window.portrait = (id) => {
-    he.root.visible = she.root.visible = false;
+    h.root.visible = false;
     stage.fighting = true;
     const boss = stage.bosses[id];
     boss.enter({ instant: true });

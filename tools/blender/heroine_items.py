@@ -45,8 +45,8 @@ def figa():                                                  # bun at the side w
 def kodri():                                                 # wild ringlets all round
     hair_base(); r = random.Random(5)
     def curl(top, l, R, w, turns, ph, sg, c):                # a thick strand wound into a corkscrew
-        m = int(turns * 9) + 4; T = [i / (m - 1) for i in range(m)]; q = lambda t: R * (.35 + .65 * min(1, t * 4)) * (1 - .45 * smooth(.75, 1, t))
-        chunk(*limb([A(top) + A((math.cos(ph + sg * TAU * turns * t) * q(t), math.sin(ph + sg * TAU * turns * t) * q(t), -l * t)) for t in T], [w * min(1, .5 + t * 4) * (1 - .92 * smooth(.80, 1, t)) for t in T], 8), c, "matte", .008, .5, .25, 30, levels=0)
+        m = int(turns * 7) + 4; T = [i / (m - 1) for i in range(m)]; q = lambda t: R * (.35 + .65 * min(1, t * 4)) * (1 - .45 * smooth(.75, 1, t))
+        chunk(*limb([A(top) + A((math.cos(ph + sg * TAU * turns * t) * q(t), math.sin(ph + sg * TAU * turns * t) * q(t), -l * t)) for t in T], [w * min(1, .5 + t * 4) * (1 - .92 * smooth(.80, 1, t)) for t in T], 6), c, "matte", .008, .5, .25, 60, levels=0)
     for s in (-1, 1):
         for x, y, z0, l, R, w in ((.490, -.19, .24, .54, .040, .062), (.565, -.03, .30, .70, .050, .072), (.570, .17, .24, .74, .054, .076), (.430, .345, .16, .62, .054, .076), (.260, .415, .04, .44, .046, .068), (.650, .07, -.02, .40, .044, .062)):
             l *= r.uniform(.94, 1.06); curl((s * x, y, HZ + z0), l, R, w, l * 3.9, r.uniform(0, TAU), s, HAIR if r.random() < .55 else mix(rgb(HAIR), rgb(HAIR2), .4) if r.random() < .6 else mix(rgb(HAIR), rgb(HAIR3), .6))
@@ -144,8 +144,8 @@ def ovratnik():                                             # wide bobbin lace c
     finally: W.badge = old
     for o in ALL[-2:]: bpy.data.objects.remove(o)
     del ALL[-2:]
-    for o in ALL[n:]:                                        # room for that star
-        c = coords(o); c[:, 1] -= .105 * blob(c * A((1, 0, 1)), (.325, 0, .69), (.19, 1, .19)); set_coords(o, c)
+    for o in ALL[n:]:                                        # room for that star and for her shoulder blades
+        c = coords(o); c[:, 1] += .095 * blob(np.abs(c), (.38, .34, .76), (.24, .24, .18)) * smooth(.02, .16, c[:, 1]); c[:, 1] -= .105 * blob(c * A((1, 0, 1)), (.325, 0, .69), (.19, 1, .19)); set_coords(o, c)
     bow((0, -.500, 1.030 + U), .92, "#2f73c8")
     k = len(ALL); chunk(*loft([[(x, y, z) for x, z in W.gon(q, 10, .5, 1)] for q, y in ((.044, .0), (.040, -.03), (.018, -.046))]), "#fff8ec", "eye", .004, .6, .1); [xf(o, (0, -.548, 1.030 + U)) for o in ALL[k:]]
 

@@ -115,9 +115,10 @@ for (const name of ["hangman", "heroine", "wardrobe", "wardrobe-new", "groga", "
     await run(src, `${dst}.glb`, [0.004]);
     continue;
   }
-  const [most, mostLow] = { hangman: [3000, 1000], heroine: [3000, 1300], wardrobe: [3900, 1700], "wardrobe-new": [6000, 2600] }[name] || [6000, Infinity];
+  const [most, mostLow] = { hangman: [3000, 1000], heroine: [2800, 1300], wardrobe: [3900, 1700], "wardrobe-new": [5800, 2600] }[name] || [6000, Infinity];
   const more = name === "heroine" ? { moustache: 2.4 } : {}; // her hair
-  await run(src, `${dst}.glb`, [0.004, 0.005, 0.006, 0.008, 0.01, 0.012], most, true, more);
+  const rougher = /^(heroine|wardrobe-new)$/.test(name) ? [0.01, 0.012, 0.015, 0.018] : [];
+  await run(src, `${dst}.glb`, [0.004, 0.005, 0.006, 0.008, ...rougher], most, true, more);
   // For browsers that draw without a graphics card.
   await run(src, `${dst}-low.glb`, [0.01, 0.013, 0.016, 0.02], mostLow, false, more);
 }
