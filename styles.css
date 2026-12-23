@@ -136,8 +136,8 @@ button:disabled { cursor: default; }
 .wardrobe-button.shine { animation: nudge 1.2s ease-in-out; }
 
 /* pictures of hats, moustaches and scarves: cells of 6 x 3 */
-.pic { display: block; aspect-ratio: 13 / 10; background: url("./assets/icons/items.webp?abcaab5a") 0 0 / 700% 800%; }
-.pic.worn { aspect-ratio: 1; background-image: url("./assets/icons/worn.webp?9096f50e"); }
+.pic { display: block; aspect-ratio: 13 / 10; background: url("./assets/icons/items.webp?51fc430a") 0 0 / 700% 800%; }
+.pic.worn { aspect-ratio: 1; background-image: url("./assets/icons/worn.webp?dd24ecc8"); }
 
 /* ------------------------------------------------------------- category */
 .category { container-type: inline-size; position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 54px; padding: 8px 12px 8px 8px; border-radius: 16px; background: var(--panel); }
