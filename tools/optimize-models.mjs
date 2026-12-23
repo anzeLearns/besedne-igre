@@ -43,10 +43,24 @@ function fewerMaterials(doc) {
   }
 }
 
+// Stitches and other marks of one or two triangles: 1 for each of their points, which then stay where they are.
+function marks(index, count) {
+  const parent = new Uint32Array(count).map((_, i) => i);
+  const root = (i) => {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i]];
+    return i;
+  };
+  for (let i = 0; i < index.length; i += 3) for (const k of [1, 2]) parent[root(index[i + k])] = root(index[i]);
+  const size = new Uint32Array(count);
+  for (let i = 0; i < index.length; i += 3) size[root(index[i])] += 1;
+  return new Uint8Array(count).map((_, i) => (size[root(i)] <= 2 ? 1 : 0));
+}
+
 // Collapses what nobody can see; unlike simplify() it also protects shading (normals) and painted colours.
-// `error` is a share of the size of a part.
-function collapse(doc, error) {
+// `errors` are shares of the size of a part: the first one that leaves at most `most` triangles in a mesh is used.
+function collapse(doc, errors, most = Infinity, keep = false, more = {}) {
   for (const mesh of doc.getRoot().listMeshes()) {
+    const limit = most * (/^(head|torso)$/.test(mesh.getName()) ? 1.6 : (more[mesh.getName()] ?? 1));
     const parts = mesh.listPrimitives().map((prim) => {
       const [pos, nor, col] = ["POSITION", "NORMAL", "COLOR_0"].map((k) => prim.getAttribute(k));
       const n = pos.getCount();
@@ -57,14 +71,19 @@ function collapse(doc, error) {
         a.set(nor.getElement(i, []), i * 6);
         a.set(col.getElement(i, []).slice(0, 3), i * 6 + 3);
       }
-      return { prim, p, a, index: new Uint32Array(prim.getIndices().getArray()) };
+      const index = new Uint32Array(prim.getIndices().getArray());
+      return { prim, p, a, index, lock: keep ? marks(index, n) : null };
     });
-    const left = parts.map(({ p, a, index }) => MeshoptSimplifier.simplifyWithAttributes(index, p, 3, a, 6, [0.5, 0.5, 0.5, 1, 1, 1], null, 3, error, [])[0]);
+    let left;
+    for (const error of errors) {
+      left = parts.map(({ p, a, index, lock }) => MeshoptSimplifier.simplifyWithAttributes(index, p, 3, a, 6, [0.5, 0.5, 0.5, 1, 1, 1], lock, 3, error, [])[0]);
+      if (left.reduce((sum, index) => sum + index.length / 3, 0) <= limit) break;
+    }
     parts.forEach(({ prim }, i) => prim.setIndices(doc.createAccessor().setType("SCALAR").setArray(new Uint32Array(left[i])).setBuffer(doc.getRoot().listBuffers()[0])));
   }
 }
 
-async function run(src, dst, error) {
+async function run(src, dst, errors, most, keep, more) {
   const doc = await io.read(src);
   // Quantisation moves node origins; keep the animation pivots on a wrapper node.
   const scene = doc.getRoot().getDefaultScene() || doc.getRoot().listScenes()[0];
@@ -78,7 +97,7 @@ async function run(src, dst, error) {
     dedup(),
     prune(),
     weld(),
-    (d) => collapse(d, error),
+    (d) => collapse(d, errors, most, keep, more),
     weld(),
     prune(),
     meshopt({ encoder: MeshoptEncoder, level: "high", quantizePosition: 14, quantizeNormal: 10, quantizeColor: 10 })
@@ -88,10 +107,18 @@ async function run(src, dst, error) {
   console.log(dst, Math.round(statSync(dst).size / 1024) + " KB", tris + " tris");
 }
 
-// Flat areas need few triangles, curves many.
-for (const name of ["hangman", "wardrobe", "groga", "nace", "zala", "chest-moustache", "chest-hat", "chest-scarf", "chest-weapon"]) {
+// Flat areas need few triangles, curves many. A single part of a character or a thing to wear stays below a limit.
+for (const name of ["hangman", "heroine", "wardrobe", "wardrobe-new", "groga", "nace", "zala", "chest-moustache", "chest-hat", "chest-scarf", "chest-weapon"]) {
   if (!existsSync(`${models}/${name}.glb`)) continue;
-  await run(`${models}/${name}.glb`, `assets/models/${name}.glb`, name.startsWith("chest") ? 0.004 : 0.006);
+  const [src, dst] = [`${models}/${name}.glb`, `assets/models/${name}`];
+  if (name.startsWith("chest")) {
+    await run(src, `${dst}.glb`, [0.004]);
+    continue;
+  }
+  const [most, mostLow] = { hangman: [3000, 1000], heroine: [2800, 1300], wardrobe: [3900, 1700], "wardrobe-new": [5800, 2600] }[name] || [6000, Infinity];
+  const more = name === "heroine" ? { moustache: 2.4 } : {}; // her hair
+  const rougher = /^(heroine|wardrobe-new)$/.test(name) ? [0.01, 0.012, 0.015, 0.018] : [];
+  await run(src, `${dst}.glb`, [0.004, 0.005, 0.006, 0.008, ...rougher], most, true, more);
   // For browsers that draw without a graphics card.
-  if (!name.startsWith("chest")) await run(`${models}/${name}.glb`, `assets/models/${name}-low.glb`, 0.01);
+  await run(src, `${dst}-low.glb`, [0.01, 0.013, 0.016, 0.02], mostLow, false, more);
 }

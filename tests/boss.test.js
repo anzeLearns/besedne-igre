@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BOSS_POINTS, bossMistakes, isLocked, startBoss, strands } from "../src/game/boss.js";
+import { BOSS_POINTS, isLocked, solvedShare, startBoss } from "../src/game/boss.js";
 import { advanceState, guessLetter, prepareGame } from "../src/game/na-crko-engine.js";
 import { BOSSES } from "../src/data/bosses.js";
-import { ALPHABET, createGameState } from "../src/game/na-crko-state.js";
+import { ALPHABET, MAX_MISTAKES, createGameState } from "../src/game/na-crko-state.js";
 import { createDefaultProfile } from "../src/game/na-crko-storage.js";
 import { lettersOf, wordLevel } from "../src/game/word-level.js";
 import { naCrkoCategories } from "../src/data/na-crko-data.js";
@@ -31,10 +31,10 @@ test("a thief comes after every letter with a word on the same letter", () => {
     const state = reachBoss(letters);
     assert.ok(state.round.boss);
     assert.equal(state.round.answer[0], state.run.currentLetter);
-    assert.equal(state.round.maxWrongGuesses, [5, 5, 6, 6, 7, 7][letters - 1]);
+    assert.equal(state.round.maxWrongGuesses, MAX_MISTAKES);
     assert.ok(!state.run.usedAnswers.has(state.round.answer));
-    assert.equal(strands(state).cut, 0);
-    assert.ok(strands(state).total >= 4, state.round.answer);
+    assert.equal(solvedShare(state), 0);
+    assert.ok(lettersOf(state.round.answer).size > 4, state.round.answer);
   }
 });
 
@@ -69,27 +69,24 @@ test("his words suit the letter just finished", () => {
   assert.ok(level(1) < 2 && level(1) < level(6));
 });
 
-test("a win pays, cuts the whole rope and goes on to the next letter", () => {
+test("a win pays and goes on to the next letter", () => {
   const state = reachBoss();
-  const { runPoints, lives, completedLettersCount } = state.run;
+  const { runPoints, completedLettersCount } = state.run;
   solve(state);
   assert.equal(state.round.status, "boss-won");
   assert.equal(state.round.boss.flawless, true);
   assert.equal(state.run.runPoints, runPoints + BOSS_POINTS);
-  const { cut, total } = strands(state);
-  assert.equal(cut, total);
+  assert.equal(solvedShare(state), 1);
   advanceState(state);
   assert.equal(state.round.boss, null);
   assert.equal(state.round.status, "playing");
-  assert.deepEqual([state.run.lives, state.run.completedLettersCount], [lives, completedLettersCount]);
+  assert.equal(state.run.completedLettersCount, completedLettersCount);
 });
 
-test("a defeat costs no life", () => {
+test("a defeat does not end the game", () => {
   const state = reachBoss();
-  const { lives } = state.run;
-  for (let i = 0; i < bossMistakes(1); i += 1) guessLetter(state, wrong(state));
+  for (let i = 0; i < MAX_MISTAKES; i += 1) guessLetter(state, wrong(state));
   assert.equal(state.round.status, "boss-lost");
-  assert.equal(state.run.lives, lives);
   advanceState(state);
   assert.equal(state.round.status, "playing");
   assert.equal(state.round.boss, null);

@@ -93,16 +93,10 @@ button:disabled { cursor: default; }
 .hud { display: flex; align-items: center; gap: 14px; min-height: 40px; }
 .brand { display: none; font: 400 22px/1 var(--display); text-shadow: 0 2px 0 var(--ink); white-space: nowrap; }
 .brand span, .boot-title span, .sheet-head h2 span { color: var(--gold); }
-.hearts { display: flex; gap: 4px; }
-.heart { width: 25px; }
-.heart svg { display: block; width: 100%; fill: #ff5468; overflow: visible; }
-.heart.empty svg { fill: none; stroke: rgb(255 255 255 / .6); stroke-width: 2; }
-.heart.lost { animation: heart-lost .7s ease; }
-.heart.gained { animation: pop .6s ease; }
 .stat { line-height: 1; text-shadow: 0 1px 2px var(--ink); }
 .stat dt { font-size: 12px; font-weight: 800; opacity: .9; }
 .stat dd { font: 900 20px/1.1 var(--body); font-variant-numeric: tabular-nums; }
-.stat.points { margin-left: auto; text-align: right; }
+.stat.points ~ .mode-button { margin-left: auto; }
 .stat.extra, .level { display: none; }
 .level { width: 170px; font-size: 13px; line-height: 1; text-shadow: 0 1px 2px var(--ink); }
 .level p { display: flex; justify-content: space-between; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
@@ -119,15 +113,31 @@ button:disabled { cursor: default; }
 }
 .mode-button img { width: 34px; height: 34px; object-fit: contain;  border-radius: 50%; }
 .mode-button span { display: none; padding-right: 12px; }
-.mode-button.fresh::after, .hat-button.fresh::after { content: ""; position: absolute; right: -2px; top: -2px; width: 13px; height: 13px; border-radius: 50%; background: var(--bad); border: 2px solid #fff; }
+.mode-button.fresh::after, .wardrobe-button.fresh em::after { content: ""; position: absolute; right: -2px; top: -2px; width: 13px; height: 13px; border-radius: 50%; background: var(--bad); border: 2px solid #fff; }
 .mode-button:active, .round-button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--tile-edge); }
 
-.hat-button { position: relative; display: grid; place-items: center; }
-.hat-button .pic { width: 86%; }
+/* the way to the wardrobe: a violet seal with his hat, a ribbon and a glint now and then */
+.wardrobe-button { --size: 50px; position: relative; flex: none; width: var(--size); height: var(--size); margin: -4px 2px -4px; isolation: isolate; }
+.wardrobe-button::before, .wardrobe-button::after, .seal { position: absolute; clip-path: polygon(50.0% 0.0%, 53.9% 0.4%, 57.7% 1.6%, 61.1% 4.0%, 63.5% 8.3%, 68.1% 6.3%, 72.2% 6.4%, 76.0% 7.6%, 79.4% 9.5%, 82.3% 12.2%, 84.6% 15.4%, 86.0% 19.3%, 85.4% 24.3%, 90.4% 25.3%, 93.6% 27.8%, 96.0% 31.0%, 97.6% 34.5%, 98.4% 38.4%, 98.4% 42.3%, 97.2% 46.3%, 93.8% 50.0%, 97.2% 53.7%, 98.4% 57.7%, 98.4% 61.6%, 97.6% 65.5%, 96.0% 69.0%, 93.6% 72.2%, 90.4% 74.7%, 85.4% 75.7%, 86.0% 80.7%, 84.6% 84.6%, 82.3% 87.8%, 79.4% 90.5%, 76.0% 92.4%, 72.2% 93.6%, 68.1% 93.7%, 63.5% 91.7%, 61.1% 96.0%, 57.7% 98.4%, 53.9% 99.6%, 50.0% 100.0%, 46.1% 99.6%, 42.3% 98.4%, 38.9% 96.0%, 36.5% 91.7%, 31.9% 93.7%, 27.8% 93.6%, 24.0% 92.4%, 20.6% 90.5%, 17.7% 87.8%, 15.4% 84.6%, 14.0% 80.7%, 14.6% 75.7%, 9.6% 74.7%, 6.4% 72.2%, 4.0% 69.0%, 2.4% 65.5%, 1.6% 61.6%, 1.6% 57.7%, 2.8% 53.7%, 6.2% 50.0%, 2.8% 46.3%, 1.6% 42.3%, 1.6% 38.4%, 2.4% 34.5%, 4.0% 31.0%, 6.4% 27.8%, 9.6% 25.3%, 14.6% 24.3%, 14.0% 19.3%, 15.4% 15.4%, 17.7% 12.2%, 20.6% 9.5%, 24.0% 7.6%, 27.8% 6.4%, 31.9% 6.3%, 36.5% 8.3%, 38.9% 4.0%, 42.3% 1.6%, 46.1% 0.4%); }
+.wardrobe-button::after { content: ""; inset: 0; z-index: -1; translate: 0 3px; background: #3c1f86; }
+.wardrobe-button::before { content: ""; inset: 0; background: linear-gradient(#fff3b8, #ffc21f 45%, #e08a00); }
+.seal { inset: 6%; display: grid; place-items: center; overflow: hidden; background: radial-gradient(circle at 50% 30%, #b18cff, #7440e6 62%, #5a2cc4); }
+.seal i { display: block; width: 100%; }
+.seal .pic { width: 104%; margin: -22% 0 0 -2%; }
+.seal::after { content: ""; position: absolute; inset: -20% 0; background: linear-gradient(105deg, transparent 34%, rgb(255 255 255 / .85) 50%, transparent 66%); transform: translateX(-110%); }
+.shine .seal::after { animation: glint .9s ease-in-out; }
+.wardrobe-button em { position: absolute; left: 50%; bottom: -3px; translate: -50% 0; padding: 2px 6px 3px; border-radius: 5px; font: 400 11.5px/1 var(--display); color: #4a2a00; background: #ffd34d; box-shadow: 0 2px 0 #c98209; }
+.wardrobe-button svg { position: absolute; width: 34%; fill: #fff; transform: scale(0); }
+.shine svg { animation: twinkle .9s ease-in-out .55s; }
+.wardrobe-button svg:nth-of-type(1) { right: -9%; top: -6%; }
+.wardrobe-button svg:nth-of-type(2) { left: -7%; top: 34%; width: 24%; animation-delay: .85s; }
+.wardrobe-button:active { transform: translateY(2px) scale(.96); }
+.wardrobe-button.fresh em::after { top: calc(var(--size) * -.76); }
+.wardrobe-button.shine { animation: nudge 1.2s ease-in-out; }
 
 /* pictures of hats, moustaches and scarves: cells of 6 x 3 */
-.pic { display: block; aspect-ratio: 13 / 10; background: url("./assets/icons/items.webp?abcaab5a") 0 0 / 700% 600%; }
-.pic.worn { aspect-ratio: 1; background-image: url("./assets/icons/worn.webp?9096f50e"); }
+.pic { display: block; aspect-ratio: 13 / 10; background: url("./assets/icons/items.webp?51fc430a") 0 0 / 700% 800%; }
+.pic.worn { aspect-ratio: 1; background-image: url("./assets/icons/worn.webp?dd24ecc8"); }
 
 /* ------------------------------------------------------------- category */
 .category { container-type: inline-size; position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 54px; padding: 8px 12px 8px 8px; border-radius: 16px; background: var(--panel); }
@@ -158,10 +168,6 @@ button:disabled { cursor: default; }
 
 /* ------------------------------------------------------------- the fight */
 .fight .steps { display: none; }
-.rope { position: absolute; right: 0; top: 0; padding: 6px 11px 9px; border-radius: 12px; background: var(--panel); font-size: 15px; line-height: 1.2; text-align: right; }
-.strands { display: flex; justify-content: flex-end; gap: 4px; margin-top: 5px; }
-.strands i { width: clamp(9px, 2.6vw, 17px); height: 11px; border-radius: 4px; border: 0 dashed rgb(255 230 180 / .6); background: repeating-linear-gradient(115deg, #ffd98a 0 4px, #c98f3f 4px 7px); }
-.strands i.cut { background: none; border-width: 2px; }
 .shout {
   position: absolute; left: 50%; top: 10%; translate: -50% 0; width: max-content; max-width: 100%; pointer-events: none; text-align: center;
   font: 400 clamp(28px, 7vmin, 60px)/1 var(--display); color: #fff; -webkit-text-stroke: .22em var(--ink); paint-order: stroke fill; rotate: -5deg;
@@ -191,6 +197,9 @@ button:disabled { cursor: default; }
 .no-game .game { opacity: 0; }
 .chest { position: fixed; inset: 0; z-index: 10; cursor: pointer; }
 .chest h2 { position: absolute; left: 0; right: 0; top: calc(14px + var(--safe-t)); padding: 0 16px; text-align: center; font: 400 clamp(24px, 6.4vw, 44px)/1.05 var(--display); text-shadow: 0 3px 0 #3a0b2a; }
+.odds { position: absolute; left: 0; right: 0; top: calc(20px + var(--safe-t) + clamp(26px, 7vw, 48px)); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 0 12px; pointer-events: none; }
+.odds li { padding: 3px 11px; border-radius: 99px; background: var(--r); font-size: 13px; font-weight: 800; }
+.chest:has(.prize) .odds { display: none; }
 .chest-foot { position: absolute; left: 0; right: 0; bottom: 0; display: grid; justify-items: center; padding: 16px 16px calc(22px + var(--safe-b)); }
 .chest-foot > .primary { min-height: 56px; padding: 0 30px; border-radius: 28px; font-size: 22px; }
 .prize {
@@ -218,10 +227,16 @@ button:disabled { cursor: default; }
 }
 .wardrobe h2 { position: absolute; left: calc(16px + var(--safe-l)); top: calc(14px + var(--safe-t)); font: 400 32px/1 var(--display); text-shadow: 0 3px 0 var(--ink); }
 .wardrobe-close { position: absolute; right: calc(14px + var(--safe-r)); top: calc(12px + var(--safe-t)); z-index: 1; }
-.wardrobe-view { grid-area: view; margin-top: calc(12px + var(--safe-t)); }
+.wardrobe-view { position: relative; grid-area: view; cursor: grab; touch-action: none; margin-top: calc(12px + var(--safe-t)); }
 .wardrobe-mix { grid-area: view; align-self: end; justify-self: end; margin: 0 calc(14px + var(--safe-r)) 14px 0; display: grid; place-items: center; }
 .wardrobe-mix svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .wardrobe-sheet { grid-area: sheet; display: flex; flex-direction: column; min-height: 0; padding: 14px 14px 0; border-radius: 24px 24px 0 0; color: #3a0b2a; background: var(--tile-face); box-shadow: 0 -6px 24px rgb(0 0 0 / .3); }
+.who { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; padding: 4px; border-radius: 16px; background: #dccbb4; }
+.who button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; border-radius: 12px; font: 400 17px/1 var(--display); }
+.who [aria-pressed="true"] { background: #fff; box-shadow: 0 2px 0 #b9a58a; }
+.for { display: flex; align-items: center; gap: 5px; font-weight: 800; }
+.for img + img { margin-left: -12px; }
+.earned .for { justify-content: center; margin-bottom: 12px; }
 .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .tabs button { position: relative; min-height: 44px; border-radius: 14px; font: 400 clamp(14px, 4.3vw, 17px)/1 var(--display); background: #ecdfce; }
 .tabs [aria-selected="true"] { color: #fff; background: var(--good); box-shadow: 0 3px 0 var(--good-edge); }
@@ -231,6 +246,10 @@ button:disabled { cursor: default; }
 .item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 8px 6px 10px; border-radius: 16px; text-align: center; font-size: 13px; line-height: 1.15; font-weight: 900; background: #fff; box-shadow: 0 3px 0 var(--tile-edge); }
 .item .pic { width: min(100%, 118px); }
 .item.worn { box-shadow: 0 0 0 3px var(--good), 0 6px 0 var(--good-edge); }
+.turn-hint { position: absolute; left: 50%; bottom: 12px; translate: -50% 0; display: flex; align-items: center; gap: 8px; padding: 6px 13px; border-radius: 99px; font-size: 14px; font-weight: 800; white-space: nowrap; background: var(--panel); transition: opacity .4s ease; pointer-events: none; }
+.turn-hint svg { width: 34px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.turn-hint.seen { opacity: 0; }
+.item:not(.worn) .tick { display: none; }
 .tick { position: absolute; right: 6px; top: 6px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; font-size: 13px; color: #fff; background: var(--good); }
 .new { position: absolute; left: 6px; top: 6px; padding: 1px 8px; border-radius: 99px; font-size: 12px; color: #fff; background: var(--bad); }
 .item.locked { background: #ece2d4; box-shadow: none; font-size: 12px; font-weight: 800; }
@@ -248,13 +267,14 @@ button:disabled { cursor: default; }
   border: max(1.5px, calc(var(--tile) * .05)) solid rgb(255 255 255 / .72);
   display: grid; place-items: center;
   font: 400 calc(var(--tile) * .74)/1 var(--display); color: var(--ink);
-  animation: tile-in .45s cubic-bezier(.2, 1.4, .4, 1) calc(var(--i) * 28ms) backwards;
+  transition: background-color .3s ease, color .3s ease;
 }
+.word.enter .tile { animation: tile-in .45s cubic-bezier(.2, 1.4, .4, 1) calc(var(--i) * 28ms) backwards; }
 .tile.open { background: var(--tile-face); border-color: transparent; box-shadow: 0 calc(var(--tile) * .08) 0 var(--tile-edge), 0 calc(var(--tile) * .16) calc(var(--tile) * .3) color-mix(in srgb, var(--ink) 45%, transparent); }
 .tile.clue { background: var(--gold); box-shadow: 0 calc(var(--tile) * .08) 0 var(--gold-edge); }
 .tile.missed { background: #ffdcd6; color: var(--bad-edge); box-shadow: 0 calc(var(--tile) * .08) 0 #d99a92; }
 .tile.hit { animation: flip .5s ease var(--d, 0ms) backwards; }
-.word.solved .tile { background: #d8f7dd; color: #125c37; box-shadow: 0 calc(var(--tile) * .08) 0 #8cc79b; animation: hop .55s ease calc(var(--i) * 45ms); }
+.word.solved .tile { background: #d8f7dd; color: #125c37; box-shadow: 0 calc(var(--tile) * .08) 0 #8cc79b; }
 
 /* ------------------------------------------------------------- status */
 .assist { display: flex; align-items: center; justify-content: center; min-height: 40px; }
@@ -356,12 +376,13 @@ button:disabled { cursor: default; }
 .next b { color: #ffb38f; font-variant-numeric: tabular-nums; }
 
 /* ------------------------------------------------------------- loading */
-.boot { position: fixed; inset: 0; z-index: 20; display: grid; place-content: center; justify-items: center; gap: 14px; background: #2a1430; transition: opacity .6s ease; }
+.boot { position: fixed; inset: 0; z-index: 20; display: grid; place-content: center; justify-items: center; gap: 14px; background: #2a1430; transition: opacity .55s ease .25s; }
 .boot.done { opacity: 0; pointer-events: none; }
 .boot img { width: min(46vw, 220px); height: auto; }
 .boot-title { font: 400 38px/1 var(--display); }
 .boot-bar { width: 170px; height: 9px; border-radius: 9px; background: rgb(255 255 255 / .2); overflow: hidden; }
-.boot-bar i { display: block; width: 40%; height: 100%; border-radius: inherit; background: var(--gold); animation: load 1.1s ease-in-out infinite alternate; }
+/* Only ever forward: fast at first, then slower, and main.js runs it to the end. */
+.boot-bar i { display: block; height: 100%; background: var(--gold); transform-origin: left; will-change: transform; transition: transform .3s ease-out; animation: load 14s cubic-bezier(.08, .7, .3, 1) both; }
 
 /* ------------------------------------------------------------- still images when WebGL is missing */
 .still-world { position: fixed; inset: 0; z-index: -2; background: center / cover; transition: background-image 1.2s ease; }
@@ -370,11 +391,10 @@ button:disabled { cursor: default; }
 /* ------------------------------------------------------------- larger portrait screens */
 @media (min-width: 600px) {
   .game { --gap: 14px; --key-gap: 7px; --tile-max: 68px; --word-height: clamp(70px, 13dvh, 170px); padding-inline: calc(22px + var(--safe-l)) calc(22px + var(--safe-r)); }
-  .heart { width: 30px; }
   .hud { gap: 20px; }
-  .stat.points { margin-left: 0; text-align: left; }
-  .stat.points ~ .mode-button { margin-left: auto; }
   .mode-button span { display: inline; }
+  .wardrobe-button { --size: 58px; }
+  .wardrobe-button em { font-size: 13px; }
   .level { display: block; }
   .category-icon { width: 74px; height: 74px; }
   .steps li { width: 42px; height: 42px; }
@@ -433,12 +453,11 @@ button:disabled { cursor: default; }
   .game { --gap: 5px; --key-gap: 4px; --key-h: clamp(30px, 11dvh, 44px); padding-top: calc(5px + var(--safe-t)); padding-bottom: calc(7px + var(--safe-b)); }
   .hud, .assist { min-height: 34px; }
   .round-button { width: 35px; height: 35px; font-size: 18px; }
-  .heart { width: 22px; }
+  .wardrobe-button { --size: 42px; }
+  .wardrobe-button em { font-size: 10.5px; }
   .stat { display: flex; align-items: baseline; gap: 6px; }
   .level { display: none; }
   .category-copy p { font-size: 13px; margin-top: 1px; }
-  .stat.points { margin-left: 0; text-align: left; }
-  .stat.points ~ .mode-button { margin-left: auto; }
   .mode-button { height: 35px; min-width: 35px; padding: 0 3px; }
   .mode-button img { width: 29px; height: 29px; }
   .mode-button span { display: none; }
@@ -449,9 +468,6 @@ button:disabled { cursor: default; }
   /* the gallows need the whole height, so the counter moves up into the bar */
   .mistakes { top: -36px; left: 262px; display: flex; align-items: center; gap: 9px; padding: 5px 10px; }
   .pips { margin: 0; }
-  .rope > :first-child { display: none; }
-  .rope { padding: 5px 9px; }
-  .strands { margin: 0; }
   .status[data-tone="trap"] { padding: 5px 11px; font-size: 13px; }
   .result { padding: 9px 14px 11px; }
   .result-title { font-size: 20px; }
@@ -467,7 +483,6 @@ button:disabled { cursor: default; }
   .brand { font-size: 30px; }
   .stat dt, .level { font-size: 15px; }
   .stat dd { font-size: 27px; }
-  .heart { width: 36px; }
   .status, .category-copy p { font-size: 20px; }
   .mistakes { font-size: 18px; }
   .pips i { width: 14px; height: 14px; }
@@ -476,13 +491,14 @@ button:disabled { cursor: default; }
   .game { --gap: 26px; --key-gap: 12px; }
   .brand { font-size: 48px; }
   .hud { gap: 40px; }
-  .heart { width: 54px; }
   .stat dt, .level, .mistakes { font-size: 24px; }
   .stat dd { font-size: 42px; }
   .level { width: 320px; }
   .level-bar { height: 16px; }
   .pips i { width: 20px; height: 20px; }
   .round-button { width: 74px; height: 74px; font-size: 38px; }
+  .wardrobe-button { --size: 104px; }
+  .wardrobe-button em { font-size: 24px; padding: 4px 11px 6px; }
   .mode-button { height: 74px; padding: 0 7px; font-size: 30px; }
   .mode-button img { width: 60px; height: 60px; }
   .steps.dots li { width: 24px; height: 24px; }
@@ -501,13 +517,11 @@ button:disabled { cursor: default; }
 }
 @media (max-width: 720px) and (max-aspect-ratio: 86/100) { .mode-button span { display: none; } }
 @media (max-height: 350px) { .sheet-badge { display: none; } }
-@media (max-width: 420px) { .hud { gap: 9px; } .heart { width: 22px; } }
+@media (max-width: 420px) { .hud { gap: 9px; } }
 @media (max-width: 359px) {
   .hud { gap: 7px; }
-  .rope { padding: 5px 8px 7px; font-size: 13px; }
   .items { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
   .game { --key-gap: 3px; padding-inline: 6px; }
-  .heart { width: 18px; }
   .hud .round-button { width: 37px; height: 37px; }
   .mode-button { height: 37px; min-width: 37px; padding: 0 2px; }
   .mode-button img { width: 32px; height: 32px; }
@@ -519,7 +533,6 @@ button:disabled { cursor: default; }
 }
 @media (max-width: 299px) {
   .hud { gap: 5px; }
-  .heart { width: 14px; }
   .round-button, .hud .round-button { width: 34px; height: 34px; }
   .mode-button { height: 36px; min-width: 36px; padding: 0 3px; }
   .mode-button img { width: 30px; height: 30px; }
@@ -531,20 +544,21 @@ button:disabled { cursor: default; }
 
 /* ------------------------------------------------------------- motion */
 @keyframes pop { 40% { scale: 1.25; } }
-@keyframes heart-lost { 0% { scale: 1.5; rotate: -14deg; } 45% { scale: .7; rotate: 12deg; } }
 @keyframes shake { 20% { translate: -5px; } 45% { translate: 5px; } 70% { translate: -3px; } }
 @keyframes flip { 0% { transform: rotateX(90deg) scale(.9); } 60% { transform: rotateX(0) scale(1.16); } }
 @keyframes shout { from { opacity: 0; scale: .3; } }
 @keyframes bar-top { from { transform: translateY(-100%); } }
 @keyframes bar-bottom { from { transform: translateY(100%); } }
-@keyframes hop { 40% { transform: translateY(-24%) rotate(-3deg); } }
 @keyframes tile-in { from { opacity: 0; transform: translateY(-40%) scale(.7); } }
 @keyframes title-in { from { opacity: 0; transform: translateX(-24px); } }
 @keyframes icon-in { from { transform: scale(0) rotate(-60deg); } }
 @keyframes rise { from { opacity: 0; transform: translateY(30px); } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes drain { from { transform: scaleX(0); } }
-@keyframes load { from { transform: translateX(-40%); } to { transform: translateX(190%); } }
+@keyframes load { from { transform: scaleX(.03); } to { transform: scaleX(.94); } }
+@keyframes glint { to { transform: translateX(110%); } }
+@keyframes twinkle { from { transform: scale(0) rotate(-30deg); } 50% { transform: scale(1) rotate(12deg); } }
+@keyframes nudge { 20% { rotate: -7deg; } 42% { rotate: 6deg; } 64% { rotate: -4deg; } 84% { rotate: 2deg; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
   .primary.counting::before { animation-duration: var(--time) !important; }

@@ -1,5 +1,6 @@
 import { Vector3 } from "../../vendor/three.js";
 import { Boss } from "./boss.js";
+import { LIFT } from "./hangman.js";
 import { ease } from "./tween.js";
 
 // The sack of loot falls flat.
@@ -13,7 +14,7 @@ class Groga extends Boss {
   static traits = {
     tree: { head: ["hat", "eyesMad", "eyesWide", "grin", "gasp", "browL", "browR", "mustL", "mustR"], pet: ["petHead", "petWingL", "petWingR", "petLegs"], petHead: ["petTile"] },
     hidden: ["gasp"],
-    perch: new Vector3(0.98, 4.44, 0.02),
+    perch: new Vector3(0.98, 4.44 + LIFT, 0.02),
     petFrom: new Vector3(5, 3, 0),
     petSize: 0.78,
     petTurn: 0.62,
@@ -78,7 +79,7 @@ class Nace extends Boss {
       sack: ["boxLid"], pet: ["petHead"], petHead: ["petTile", "petHat"]
     },
     hidden: ["gasp"],
-    perch: new Vector3(0.5, 0, 1.7),
+    perch: new Vector3(1.02, 0, 1.7),
     petFrom: new Vector3(4.6, 0, 0.4),
     petSize: 0.92,
     petTurn: 0.25,
@@ -146,7 +147,7 @@ class Zala extends Boss {
       pet: ["petHead", "petTail"], petHead: ["petTile"]
     },
     hidden: ["cocoon", "shame"],
-    perch: new Vector3(0.98, 4.44, 0.02),
+    perch: new Vector3(0.98, 4.44 + LIFT, 0.02),
     petFrom: new Vector3(1.6, 0.4, 0.4),
     petSize: 0.85,
     petTurn: 0.5,
@@ -181,7 +182,7 @@ class Zala extends Boss {
   }
 
   animate({ now, n, a, calm, gloat, slow, laugh, shiver, f }) {
-    this.root.rotation.y = this.whirl;
+    this.root.rotation.y = this.whirl + this.away;
     if (n.cocoon.visible) {
       const hop = Math.abs(Math.sin(now * 4.2)) * 0.05 * calm;
       const sway = Math.sin(now * 2.1) * 0.035 * calm;

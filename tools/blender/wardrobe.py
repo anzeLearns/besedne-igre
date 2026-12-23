@@ -6,6 +6,15 @@ import hangman as H
 import carved as K
 
 
+U = RR - 1.10                                               # heights on the chest are written for a scarf at 1.10
+
+
+def letter(*a, **k):
+    old = K.LEVEL; K.LEVEL = 0                              # letters stay crisp
+    try: return K.letter(*a, **k)
+    finally: K.LEVEL = old
+
+
 def chunk(V, F, col, m="matte", bev=.014, hi=.32, grad=.42, ang=38, shade=False, levels=None, edge=0, fold=28, soft=None):
     """like carved.chunk, with two differences. Painted areas belong to the carved faces, so their borders run along
     edge loops. `soft` as in hangman.carve. With `edge` the planes stay flat and get a small rounded bevel instead: paper, plates, tiles, stars."""
@@ -93,7 +102,7 @@ def roomy(n, out, top=.42):
 # -------------------------------------------------------------------- hats
 def slamnik():
     n = len(ALL); c = "#e3ad3f"; r = random.Random(4)
-    chunk(*loft([crown(.500, -.04), crown(.505, .10), crown(.470, .33, .05), crown(.430, .40, .05), crown(.28, .43, .05)]), c, "matte", .016, .45, .30, 30)
+    chunk(*loft([crown(.500, .002), crown(.505, .10), crown(.470, .33, .05), crown(.430, .40, .05), crown(.28, .43, .05)]), H.hollow(c), "matte", .016, .45, .30, 30)
     cut = [r.uniform(.955, 1.05) for _ in RING]
     def b(k, dz): return [(x * (1 + (u - 1) * k), y * (1 + (u - 1) * k), z) for (x, y, z), u in zip(brim(k, dz, .70, (.10, .15), .05), cut)]
     chunk(*loft([b(0, .03), b(.55, .034), b(1.0, .030), b(1.0, -.030), b(.55, -.030), b(0, -.03)], closed=True), c, "matte", .012, .5, .30, 32)
@@ -120,7 +129,7 @@ def bee():
 
 
 def cebelar():
-    n = len(ALL); H.felt_hat("#ecdcb6", "#e8a21c"); bpy.data.objects.remove(ALL.pop())   # no inner band: it cut through his hair
+    n = len(ALL); H.felt_hat("#ecdcb6", "#e8a21c")
     hit = onto(ALL[n])
     for u, z in ((-.62, .22), (-.42, .27), (-.22, .22), (-.02, .27), (.18, .22), (.38, .27), (.58, .22), (-.52, .33), (.28, .33), (-.32, .325)):
         p, q = hit((u * .62, -2, z), (0, 1, 0))
@@ -137,11 +146,11 @@ def polhovka():
 
 def brk():
     n = len(ALL); c = "#33203f"
-    chunk(*loft([crown(.480, -.04), crown(.475, .14), crown(.440, .42, .08), crown(.415, .66, .20, .09), crown(.32, .70, .24, .09), crown(.16, .60, .2, .05)]), c, "leather", .016, .55, .30, 32)
+    chunk(*loft([crown(.480, .002), crown(.475, .14), crown(.440, .42, .08), crown(.415, .66, .20, .09), crown(.32, .70, .24, .09), crown(.16, .60, .2, .05)]), H.hollow(c), "leather", .016, .55, .30, 32)
     chunk(*loft([brim(0, .03, .66, (.34, .42), .12), brim(.55, .028, .66, (.34, .42), .12), brim(1, .022, .66, (.34, .42), .12), brim(1, -.026, .66, (.34, .42), .12), brim(.55, -.03, .66, (.34, .42), .12), brim(0, -.03, .66, (.34, .42), .12)], closed=True), c, "leather", .014, .7, .30, 35)
     chunk(*loft([band(.45, .035), band(.508, .035), band(.496, .170), band(.45, .170)], closed=True), "#a3224c", "matte", .012, .45, .3, 40)
     for o in tile("G", .21, .04): xf(o, rot=(0, 12, 22)); xf(o, (.19, -.475, .15))
-    chunk(*loft([band(.48, -.10), band(.48, .0)]), c, "matte", 0, 0, 0, levels=1); wear(n)
+    wear(n)
 
 
 def krona():
@@ -159,8 +168,8 @@ def krona():
 def kurent():
     n = len(ALL); fur([(.535, -.04), (.55, .14), (.52, .30), (.43, .46), (.29, .58)], "#f3ecdc", "#b9ab94", tips=.12, n=15, seed=8); roomy(n, .11)
     for s in (-1, 1):
-        P = [(s * .42, .02, .32), (s * .60, .02, .40), (s * .70, .01, .54), (s * .69, -.01, .68), (s * .60, -.03, .80)]
-        chunk(*limb(P, [.105, .098, .082, .058, .012], 7), lambda c, nn: rgb("#d9c08c") if c[2] < .55 else rgb("#a9875a"), "leather", .010, .45, .2, 22)
+        P = [(s * .42, .02, .25), (s * .61, .02, .30), (s * .735, .01, .41), (s * .750, -.01, .51), (s * .68, -.03, .605)]
+        chunk(*limb(P, [.105, .098, .082, .058, .012], 7), lambda c, nn: rgb("#d9c08c") if c[2] < .42 else rgb("#a9875a"), "leather", .010, .45, .2, 22)
         for i, (c, dx, dz) in enumerate((("#e23b3b", .0, -.40), ("#ffc93c", .05, -.46), ("#2f9c63", .10, -.38), ("#3478d4", .14, -.44))):
             w = .034; x = s * (.45 + dx); y = -.20 + .06 * i; z0 = .06; mid = (z0 + dz) / 2
             V = [(x - w, y, z0), (x + w, y, z0), (x + w + s * .03, y - .05, mid), (x - w + s * .03, y - .05, mid), (x + w + s * .05, y - .01, dz), (x + s * .05, y - .01, dz + .055), (x - w + s * .05, y - .01, dz)]; chunk(*_thick(V, [(0, 1, 2, 3), (3, 2, 4, 5, 6)], .012), c, "matte", hi=.2, grad=.15, edge=.003)
@@ -179,14 +188,16 @@ def novice():
     # folded boat: two walls that meet in the ridge, a cuff around the edge
     for s in (-1, 1): chunk([(-.78, 0, .04), (.78, 0, .04), (.42, s * .42, .03), (-.42, s * .42, .03), (0, s * .02, .74), (-.60, 0, .20), (.60, 0, .20)], [(3, 2, 4), (2, 1, 6, 4), (0, 3, 4, 5), (0, 1, 2, 3), (5, 4, 6, 1, 0)], lambda c, nn: A(rgb(P)) * (.86 if c[0] > .15 else 1), "matte", hi=.4, grad=.16, edge=.009, fold=15)
     for s in (-1, 1): chunk(*_thick([(-.84, s * .0, .02), (-.43, s * .436, -.03), (.43, s * .436, -.03), (.84, 0, .02), (.76, 0, .20), (.40, s * .386, .17), (-.40, s * .386, .17), (-.76, 0, .20)], [(0, 1, 6, 7), (1, 2, 5, 6), (2, 3, 4, 5)], .032 * s), "#fbf6ea", "matte", hi=.4, grad=.14, edge=.007, fold=15)
-    x = -.285
-    for ch, w in zip("NOVICE", (.105, .11, .10, .055, .10, .10)): o = printed(ch, .135); xf(o, rot=(-14, 0, 0)); xf(o, (x + w / 2, -.452, .070)); x += w + .008
+    W = (("Č", .112), ("A", .128), ("S", .103), ("N", .126), ("I", .058), ("K", .124)); x = -sum(w + .008 for _, w in W) / 2      # title of the paper, on the front of the cuff
+    for ch, w in W:
+        o = printed(ch, .155); low = min(v.co.z for v in o.data.vertices); xf(o, (0, 0, -.054 - low)); xf(o, rot=(-14, 0, 0)); xf(o, (x + w / 2, -.452, .066)); x += w + .008
     f = onto(ALL[n])
     for x0, x1, zs in ((-.17, -.03, (.27, .315, .36, .405)), (.03, .17, (.27, .315, .36, .405))):
         for z in zs:
             a, b, c, d = (f((u, -2, v), (0, 1, 0))[0] for u, v in ((x0, z), (x1, z), (x1, z + .016), (x0, z + .016)))
             if a and b and c and d: chunk([tuple(q + Vector((0, -.004, .001))) for q in (a, b, c, d)], [(0, 1, 2, 3)], "#8a8496", "matte", 0, 0, 0, levels=0)
-    wear(n, (-10, -4, 2))
+    wear(n, (-10, -4, 2)); [xf(o, (0, 0, -.018)) for o in ALL[n:]]
+
 
 def cuts(V, F, planes):
     """the same surface divided along (point, normal) planes, so that a pattern can follow the faces"""
@@ -235,7 +246,7 @@ def edelweiss(R=.13):
 def planinski():
     n = len(ALL); c = "#6f8a3c"; m = 14
     def cr(q, z, dx=0, lean=0): return [(x + dx, y, zz + lean * x) for x, y, zz in crown(q, z)]
-    chunk(*loft([cr(.485, -.04), cr(.480, .15), cr(.445, .38, -.02, -.10), cr(.365, .57, -.05, -.26), cr(.215, .68, -.12, -.22), cr(.06, .665, -.12)]), c, "matte", .016, .42, .38, 30)
+    chunk(*loft([cr(.485, .002), cr(.480, .15), cr(.445, .38, -.02, -.10), cr(.365, .57, -.05, -.26), cr(.215, .68, -.12, -.22), cr(.06, .665, -.12)]), H.hollow(c), "matte", .016, .42, .38, 30)
     e = (.50, (.17, .28), .15); b = lambda k, dz: brim(k, dz, *e)
     chunk(*loft([b(0, .03), b(.55, .028), b(1, .022), b(1, -.026), b(.55, -.03), b(0, -.03)], closed=True), c, "matte", .014, .55, .3, 32)
     chunk(*loft([band(.45 + .02, .035), band(.512, .035), band(.498, .150), band(.45 + .02, .150)], caps=False), "#7a2f2a", "matte", .010, .45, .3, 40)
@@ -256,7 +267,7 @@ def planinski():
 
 def cilinder():
     n = len(ALL); c = "#1f7f55"
-    chunk(*loft([band(.435, -.04), band(.440, .10), band(.455, .50), band(.500, .86), band(.455, .865), band(.415, .80), band(.05, .78)]), lambda cc, nn: rgb("#15573c") if nn[2] > .3 and cc[2] < .84 else rgb(c), "leather", .016, .55, .34, 30)
+    chunk(*loft([band(.435, .002), band(.440, .10), band(.455, .50), band(.500, .80), band(.455, .805), band(.415, .74), band(.05, .72)]), lambda cc, nn: rgb("#15573c") if nn[2] > .3 and cc[2] < .78 else H.hollow(c)(cc, nn), "leather", .016, .55, .34, 30)
     b = lambda k, dz: brim(k, dz, .56, (.27, .33), .15)
     chunk(*loft([b(0, .03), b(.55, .028), b(1, .024), b(1, -.030), b(.55, -.032), b(0, -.03)], closed=True), c, "leather", .014, .65, .30, 32)
     chunk(*loft([band(.40 + .02, .035), band(.462, .035), band(.468, .200), band(.40 + .02, .200)], caps=False), "#4f2d6b", "silk", .010, .45, .3, 40)
@@ -268,16 +279,17 @@ def cilinder():
         chunk([(-.062, -.058, .010), (-.030, -.058, .052), (.0, -.058, .058), (-.045, -.058, -.012)], [(0, 1, 2, 3)], "#ffffff", "glow", 0, 0, 0, levels=0)
         for i in range(0, 8, 2): x, z = gon(.131, 8, 0)[i]; chunk([(x + a, -.064, z + b) for a, b in gon(.013, 10)], [tuple(range(10))], "#4a2a16", "matte", 0, 0, 0, levels=0)
         for o in ALL[k:]: xf(o, rot=(0, 0, s * 19)); xf(o, (s * .178, -.475, .27))
-    chunk(*loft([band(.43, -.10), band(.43, .0)]), c, "matte", 0, 0, 0, levels=1); wear(n, (-10, -4, 3))
+    wear(n, (-10, -4, 3))
 
 
 # -------------------------------------------------------------- moustaches
-def curled(s, B, col, m="matte", hi=.42, sub=2):
+def curled(s, B, col, m="matte", hi=.42, sub=2, hair=True):
     """like half_moustache, but the sections stay square to the path so that the ends can curl in"""
     B = catmull(B, sub); R = []; P = [A((x, z)) for x, z, _, _ in B]
     for i, (x, z, h, d) in enumerate(B):
         t = P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]; t = t / np.linalg.norm(t); nx, nz = (-t[1], t[0]) if i else (0, 1); y = -.455 + .24 * max(0, x - .30) ** 1.2
-        R.append([(s * (x + nx * h * k), y - d * e, MZ + z + nz * h * k) for k, e in ((1, -.35), (.72, .60), (.05, 1), (-.80, .62), (-1, -.35))])
+        R.append([(s * (x + nx * h * k), y - d * e, MZ + z + nz * h * k) for k, e in (H.HAIRS if hair else ((1, -.35), (.72, .60), (.05, 1), (-.80, .62), (-1, -.35)))])
+    if hair: return chunk(*loft(R), col, m, .010, hi, .25, 22, levels=1)
     return chunk(*loft(R), col, m, .010, hi, .25, 22, soft=(18, 55))
 
 
@@ -312,13 +324,13 @@ def svincnik():
 def podkev():                                                # one thick block with square ends
     for s in (-1, 1):
         B = [(.0, .045, .095, .16), (.17, .035, .130, .21), (.345, -.075, .135, .20), (.415, -.235, .125, .19), (.425, -.42, .125, .17)]
-        curled(s, B, lambda c, nn: rgb("#a34a28") if nn[2] > .25 or abs(c[0]) > .40 else rgb("#7c2a18"), "matte", .5, 1)
+        curled(s, B, lambda c, nn: rgb("#a34a28") if nn[2] > .25 or abs(c[0]) > .40 else rgb("#7c2a18"), "matte", .5, 2)
         for x, w in ((.375, .012), (.455, .014)): chunk(*limb([(s * (x - .02), -.655, MZ - .14), (s * x, -.640, MZ - .30), (s * x, -.615, MZ - .405)], [w * .4, w, w * .8], 4), "#5a1c10", "matte", 0, 0, 0)
 
 
 def modrec():                                                # a soft bow that parts into thin strands down to the chest
     for s in (-1, 1):
-        curled(s, [(.0, .05, .070, .15), (.13, .055, .092, .19), (.27, -.02, .092, .18), (.350, -.15, .082, .16), (.375, -.29, .074, .13), (.380, -.39, .035, .06)], lambda c, nn: rgb("#d3d8e6") if nn[2] > -.2 and abs(c[0]) < .38 else rgb("#aab0c6"), "matte", .5, 1)
+        curled(s, [(.0, .05, .070, .15), (.13, .055, .092, .19), (.27, -.02, .092, .18), (.350, -.15, .082, .16), (.375, -.29, .074, .13), (.380, -.39, .035, .06)], lambda c, nn: rgb("#d3d8e6") if nn[2] > -.2 and abs(c[0]) < .38 else rgb("#aab0c6"), "matte", .5, 2)
         for x0, x1, z1, y1, w, c in ((.315, .295, .70, -.690, .040, "#aeb2c4"), (.365, .372, .52, -.705, .048, "#e3e7f1"), (.425, .465, .62, -.670, .044, "#b4bad0")):
             P = [(s * (x0 * .97), -.530, MZ - .12), (s * (x0 + .006), -.600, 1.12), (s * (x0 + .012), -.665, 1.00), (s * (x1 + .018), y1, .82), (s * x1, y1, z1)]
             chunk(*limb(P, [w * .5, w * .95, w * 1.12, w * .92, .004], 7, .8), c, "matte", .006 * (w > .045), .5, .22, 25, levels=1)
@@ -327,7 +339,7 @@ def modrec():                                                # a soft bow that p
 def ledeni():
     r = random.Random(9); T = ["#8fd8f7", "#b8eafc", "#58b7ea", "#dff7ff"]
     for s in (-1, 1):
-        curled(s, [(.0, .045, .075, .15), (.15, .025, .110, .20), (.33, -.045, .125, .19), (.50, .010, .115, .15), (.62, .155, .075, .11), (.70, .36, .004, .04)], lambda c, nn: A(rgb("#f0fcff")) if nn[2] > .30 else A(rgb(T[0 if nn[1] < -.35 else 2])), "silk", .8, 1)
+        curled(s, [(.0, .045, .075, .15), (.15, .025, .110, .20), (.33, -.045, .125, .19), (.50, .010, .115, .15), (.62, .155, .075, .11), (.70, .36, .004, .04)], lambda c, nn: A(rgb("#f0fcff")) if nn[2] > .30 else A(rgb(T[0 if nn[1] < -.35 else 2])), "silk", .8, 1, False)
         chunk(*limb([(s * .53, -.49, MZ + .08), (s * .665, -.45, MZ + .13), (s * .745, -.41, MZ + .20)], [.065, .042, .003], 4), "#58b7ea", "silk", .006, .7, .1, 25)
         for i, (x, L) in enumerate(((.075, .17), (.165, .27), (.255, .22), (.345, .36), (.435, .24), (.525, .29))):
             y = -.60 + .10 * (x > .3) + .05 * (x > .42); z = MZ - .02 - .16 * min(x, .34) + max(0, x - .36) * .45
@@ -347,8 +359,8 @@ def dotted(o, pts, make_dot):
 
 def pikasta():
     n = len(ALL); k = neckerchief("#2f63b8"); d = lambda: chunk(*limb([(0, .008, 0), (0, -.007, 0)], [.022, .019], 14, up=(0, 0, 1)), "#fffaf0", "matte", 0, 0, 0, levels=0)
-    dotted(k, [(-.16, 1.03), (-.08, .96), (.02, 1.01), (.10, .95), (.17, 1.03), (-.05, .875), (.06, .87), (.02, .805), (-.12, .985), (.0, .93)], d)
-    dotted(ALL[n], [(x, 1.10 + .02 * (i % 2)) for i, x in enumerate((-.26, -.17, -.08, .02, .11, .20, .28))], d)
+    dotted(k, [(x, z + U) for x, z in ((-.16, 1.03), (-.08, .96), (.02, 1.01), (.10, .95), (.17, 1.03), (-.05, .875), (.06, .87), (.02, .805), (-.12, .985), (.0, .93))], d)
+    dotted(ALL[n], [(x, RR - .02 + .02 * (i % 2)) for i, x in enumerate((-.26, -.17, -.08, .02, .11, .20, .28))], d)
 
 
 def lipa():
@@ -357,13 +369,14 @@ def lipa():
         h = curve([(0, -.115), (.055, -.065), (.105, -.01), (.10, .055), (.055, .085), (.012, .060), (0, .040)], 3); P = h[:-1] + [(-x, z) for x, z in h[::-1][:-1]]
         chunk(*slab(P, .040, -.004), "#b9dc4a", "matte", hi=.5, grad=.2, edge=.008, fold=50); q = lambda a, b, w: chunk(*limb([(a[0], -.026, a[1]), (b[0], -.026, b[1])], [w, w * .5], 4), "#5f8f2a", "matte", 0, 0, 0, levels=0)
         q((0, .11), (0, -.09), .008); [q((0, z), (s * .065, z + .045), .006) for s in (-1, 1) for z in (.01, -.035)]
-    dotted(k, [(.01, .925)], leaf)
+    dotted(k, [(.01, .925 + U)], leaf)
 
 
 def metulj():
     neck_ring("#6d2fa8", "silk"); y = -.45
     for s in (-1, 1): chunk(*loft([[(s * x, y - d, RR - .085 + z) for z, d in ((-h, .0), (-h * .55, .05 * k), (0, .075 * k), (h * .55, .05 * k), (h, .0))] + [(s * x, y + .07, RR - .085 + z) for z in (h, -h)] for x, h, k in ((.035, .060, .6), (.15, .105, 1), (.285, .150, .9))]), "#8a3fce", "silk", .010, .5, .3, 25)
     chunk(*loft([cham(.062, .055, .05, RR - .085 + z, .02) for z in (-.066, .066)]), "#a862e4", "silk", hi=.5, grad=.3, edge=.012); xf(ALL[-1], (0, y - .055, 0))
+    chunk(*slab(gon(.052, 8, .5, 1.1), .035, .338, RR - .010), "#ffc22e", "metal", hi=.6, grad=.2, edge=.008); chunk(*slab(gon(.026, 8, .5, 1.1), .02, .350, RR - .010), "#6d2fa8", "silk", 0, 0, 0, levels=0)      # clasp at the back
 
 
 def zlata():
@@ -371,72 +384,71 @@ def zlata():
     def star(R):
         def f(): r = lambda i: R if i % 2 == 0 else R * .45; chunk(*slab([(r(i) * math.sin(TAU * i / 10), r(i) * math.cos(TAU * i / 10)) for i in range(10)], .016), "#fff3c0", "matte", 0, 0, 0, levels=0)
         return f
-    dotted(k, [(.02, .925)], star(.058)); dotted(k, [(-.13, 1.0), (.14, 1.005), (.025, .815)], star(.030))
+    dotted(k, [(.02, .925 + U)], star(.058)); dotted(k, [(-.13, 1.0 + U), (.14, 1.005 + U), (.025, .815 + U)], star(.030))
 
-def knit(o, pts, w=.030, col=None):
-    """small painted V stitches"""
+def knit(o, pts, w=.030, col=None, side=-1):
+    """small painted V stitches, in front (side -1) or at the back"""
     hit = onto(o)
     for x, z in pts:
-        q = [hit((x + a * w, -3, z + b * w), (0, 1, 0))[0] for a, b in ((-1, .45), (-1, .95), (0, -.05), (0, -.55), (1, .45), (1, .95))]
-        if all(q): chunk([tuple(p + Vector((0, -.004, .001))) for p in q], [(0, 3, 2, 1), (3, 4, 5, 2)], col, "matte", 0, 0, 0, levels=0)
+        q = [hit((x + a * w, 3 * side, z + b * w), (0, -side, 0))[0] for a, b in ((-1, .45), (-1, .95), (0, -.05), (0, -.55), (1, .45), (1, .95))]
+        if all(q): chunk([tuple(p + Vector((0, .006 * side, .001))) for p in q], [(0, 3, 2, 1), (3, 4, 5, 2)] if side < 0 else [(1, 2, 3, 0), (2, 5, 4, 3)], col, "matte", 0, 0, 0, levels=0)
 
 
 def zimski():
-    m = 20; C3 = ("#1f8f96", "#fbeed2", "#f0862e", "#fbeed2"); r = lambda r, z: [(math.cos(a) * r, math.sin(a) * r * .92 - .03, z + .02 * math.sin(a)) for a in (TAU * (i + .5) / m for i in range(m))]
-    k = len(ALL); chunk(*loft([r(.24, RR - .13), r(.395, RR - .125), r(.430, RR - .03), r(.375, RR + .055), r(.24, RR + .08)], caps=False), lambda c, n: rgb(C3[round((math.atan2(c[1], c[0]) + TAU / 4) / TAU * m) % 4]), "matte", .010, .4, .35, 50)
-    zs = [1.04, .99, .94, .89, .84, .79, .74, .69, .64, .60]; R = []       # the end that hangs down
-    for z in zs: y = -float(np.interp(z, (.60, .75, .92, 1.04), (.650, .655, .600, .500))); w = .110; x = -.155 - .03 * (1.04 - z); R.append([(x - w, y, z), (x - w * .8, y - .028, z), (x + w * .8, y - .028, z), (x + w, y, z), (x + w, y + .035, z), (x - w, y + .035, z)])
-    chunk(*loft(R), lambda c, n: rgb(C3[int((1.04 - c[2]) / .05) % 4]), "matte", .009, .4, .25, 40)
-    for i in range(5): x = -.252 + .043 * i; chunk(*slab([(x - .017, .605), (x + .017, .605), (x + .019, .525 + .012 * (i % 2)), (x - .015, .52 + .012 * (i % 2))], .030, -.648), "#fbeed2" if i % 2 else "#1f8f96", "matte", hi=.4, grad=.3, edge=.006)
-    bpy.context.view_layer.update()
-    for j, z in enumerate(zs[1:-1]): knit(ALL[k + 1], [(-.155 - .03 * (1.04 - z) + d, z - .024) for d in (-.062, 0, .062)], .024, "#176e78" if C3[(j + 1) % 4] == "#1f8f96" else "#c9661c" if C3[(j + 1) % 4] == "#f0862e" else "#d9c39a")
-    for i in range(-4, 5):
-        a = TAU * i / m; c = C3[i % 4]
-        for q, dz in ((.41, -.085), (.40, .0)): knit(ALL[k], [(math.sin(a) * q, RR + dz - .02)], .028, "#176e78" if c == "#1f8f96" else "#c9661c" if c == "#f0862e" else "#d9c39a")
+    m = 20; C3 = ("#1f8f96", "#fbeed2", "#f0862e", "#fbeed2"); seam = {"#1f8f96": "#176e78", "#f0862e": "#c9661c"}; r = lambda r, z: [(math.cos(a) * r, math.sin(a) * r * .92 - .012, RR + z + .014 * math.sin(a)) for a in (TAU * (i + .5) / m for i in range(m))]
+    k = len(ALL); chunk(*loft([r(.225, -.105), r(.365, -.115), r(.410, -.045), r(.365, .035), r(.225, .045)], closed=True), lambda c, n: rgb(C3[round((math.atan2(c[1], c[0]) + TAU / 4) / TAU * m) % 4]), "matte", .010, .4, .35, 50)
+    for sg, x0, lean, Z, Y, n in ((-1, -.155, -.03, (.42, .58, .74, .87), (.605, .655, .570, .400), 9), (1, .120, .04, (.42, .60, .78, .87), (.445, .470, .445, .370), 7)):      # one end hangs down in front, the other one over the back
+        w = .110; zs = [.870 - .05 * i for i in range(n)]; at = lambda z: x0 + lean * (.870 - z); R = []; o = len(ALL)
+        for z in zs: y = float(np.interp(z, Z, Y)); x = at(z); R.append([(x - w, sg * y, z), (x - w * .8, sg * (y + .028), z), (x + w * .8, sg * (y + .028), z), (x + w, sg * y, z), (x + w, sg * (y - .035), z), (x - w, sg * (y - .035), z)][::sg * -1])
+        chunk(*loft(R), lambda c, n: rgb(C3[int((.870 - c[2]) / .05) % 4]), "matte", .009, .4, .25, 40); e = zs[-1]; bpy.context.view_layer.update()
+        for i in range(5): x = at(e) - .088 + .043 * i; chunk(*slab([(x - .017, e + .005), (x + .017, e + .005), (x + .019, e - .075 + .012 * (i % 2)), (x - .015, e - .08 + .012 * (i % 2))], .030, sg * (float(np.interp(e, Z, Y)) - .002)), "#fbeed2" if i % 2 else "#1f8f96", "matte", hi=.4, grad=.3, edge=.006)
+        for j, z in enumerate(zs[1:-1]): knit(ALL[o], [(at(z) + d, z - .024) for d in (-.062, 0, .062)], .024, seam.get(C3[(j + 1) % 4], "#d9c39a"), sg)
+    for i in range(m):
+        a = TAU * i / m; c = C3[i % 4]; sg = -1 if math.cos(a) > 0 else 1
+        if abs(math.cos(a)) > .3:
+            for q, dz in ((.40, -.085), (.39, -.015)): knit(ALL[k], [(math.sin(a) * q, RR + dz - .01)], .028, seam.get(c, "#d9c39a"), sg)
 
 
 def karirasta():
-    s = .064; g = [((s * i + .01, 0, 0), (1, 0, 0)) for i in range(-6, 7)] + [((0, 0, .72 + s * i), (0, 0, 1)) for i in range(8)]
+    s = .064; g = [((s * i + .01, 0, 0), (1, 0, 0)) for i in range(-6, 7)] + [((0, 0, .72 + U + s * i), (0, 0, 1)) for i in range(-1, 8)]
     def col(c, n):
-        a, b = math.floor((c[0] - .01) / s) % 2, math.floor((c[2] - .72) / s) % 2
+        a, b = math.floor((c[0] - .01) / s) % 2, math.floor((c[2] - .72 - U) / s) % 2
         return rgb(("#fff4e0", "#ee8377", "#d4281f")[a + b])
-    r = lambda r, z: [(math.cos(a) * r, math.sin(a) * r * .92 - .03, z + .02 * math.sin(a)) for a in (TAU * (i + .5) / 10 for i in range(10))]
-    chunk(*cuts(*flowed(*loft([r(.27, RR - .062), r(.345, RR - .055), r(.325, RR + .045), r(.24, RR + .075)], caps=False)), g), col, "matte", .010, .3, .35, levels=0)
-    y = -.40; V = [(-.27, -.33, RR), (0, y - .05, RR + .01), (.27, -.33, RR), (-.17, y - .055, .94), (.02, y - .135, .93), (.185, y - .05, .95), (.035, y - .150, .735)]
-    chunk(*cuts(*flowed(*_thick(V, [(0, 3, 4, 1), (1, 4, 5, 2), (3, 6, 4), (4, 6, 5)], .04)), g), col, "matte", 0, .35, .35, levels=0)
+    chunk(*cuts(*flowed(*scarf_ring(), 1), g), col, "matte", .010, .3, .35, levels=0)
+    V, F = triangle(); chunk(*cuts(*flowed(*_thick(V, F, .04)), g), col, "matte", 0, .35, .35, levels=0); knot("#d4281f")
 
 
 def badge():
     """his star again, now pinned on top of the lace"""
     st = star5(.142, .45); k = len(ALL)
     chunk([(x, .05, z) for x, z in st] + [(x, -.012, z) for x, z in st] + [(0, -.056, 0)], [tuple(range(10))] + [(i, (i + 1) % 10, 10 + (i + 1) % 10, 10 + i) for i in range(10)] + [(10 + i, 10 + (i + 1) % 10, 20) for i in range(10)], "#ffcb45", "metal", hi=.25, grad=.1, edge=.004)
-    for o in ALL[k:]: xf(o, rot=(-14, 10, 28)); xf(o, (.326, -.552, .841))
+    for o in ALL[k:]: xf(o, rot=(-10, 10, 28)); xf(o, (.318, -.612, .690))
 
 
 def cipka():
-    W, L = "#fffdf6", "#8d83bd"
-    def at(s, t, v, off=0):                                  # surface of the collar: t from the front to the side, v from the neck to the edge
-        def p(t, v): a = math.radians(3 + 122 * t); k = math.sin(a) ** 2 if t < .72 else 1; q = .325 + .265 * v + .035 * math.sin(math.pi * min(v, 1)); return Vector((s * math.sin(a) * q, -math.cos(a) * q * 1.0 - .02, RR + .035 - v * (.285 - .150 * k)))
-        a = p(t, v); n = (p(t + .01, v) - a).cross(p(t, v + .01) - a).normalized(); n = n if n.z > 0 or n.y < 0 and abs(n.z) < .1 else -n
+    W, L = "#fffdf6", "#8d83bd"; N = 11; END = 177
+    def at(s, g, v, off=0):                                  # surface of the collar: g degrees from the front to the back, v from the neck to the edge
+        def p(g, v): a = math.radians(g); k = math.sin(a) ** 2 if g < 90 else max(.30, math.sin(a) ** 2); q = .325 + .265 * v * (1 if g < 90 else 1 - .14 * math.cos(a) ** 2) + .055 * math.sin(math.pi * min(v, 1)); return Vector((s * math.sin(a) * q, -math.cos(a) * (q + .035 * v * (g < 90)) - .02, RR + .040 + .025 * math.sin(math.pi * min(v, 1)) - v * (.310 - .205 * k)))
+        a = p(g, v); n = (p(g + 1, v) - a).cross(p(g, v + .01) - a).normalized(); n = n if n.z > 0 or n.y < 0 and abs(n.z) < .1 else -n
         return tuple(a + n * off)
     for s in (-1, 1):
-        m = 8; q = 8 * m; T = [i / q for i in range(q + 1)]; edge = [1.0 + .17 * (1 - abs((i % 8) / 4 - 1)) ** .85 for i in range(q + 1)]; U = [0, .2, .4, .6, .8, 1]
-        V = [at(s, t, v * e if v > .5 else v) for v in U for t, e in zip(T, edge)]; c = q + 1
+        q = 8 * N; T = [3 + (END - 3) * i / q for i in range(q + 1)]; edge = [1.0 + .17 * (1 - abs((i % 8) / 4 - 1)) ** .85 for i in range(q + 1)]; H_ = [0, .2, .4, .6, .8, 1]
+        V = [at(s, t, v * e if v > .5 else v) for v in H_ for t, e in zip(T, edge)]; c = q + 1
         solid(V, [(j * c + i, j * c + i + 1, (j + 1) * c + i + 1, (j + 1) * c + i) for j in range(5) for i in range(q)], .022, W, "matte", 0, 0, .15, levels=0)
-        def patch(t, v, P, col=L, off=.004): chunk([at(s, t + x / .95, v + z / .33, off) for x, z in P], [tuple(range(len(P)))], col, "matte", 0, 0, 0, levels=0)
-        for t, v in ((.20, .56), (.555, .56)):               # flowers in round holes
-            patch(t, v, gon(.098, 20), L, .004)
+        def patch(g, v, P, col=L, off=.006): chunk([at(s, g + x * 128, v + z / .33, off) for x, z in P], [tuple(range(len(P)))], col, "matte", 0, 0, 0, levels=0)
+        for t in (27, 71, 115, 158):                         # flowers in round holes
+            patch(t, .56, gon(.098, 20), L, .006)
             for i in range(6):
-                a = TAU * i / 6; c_, s_ = math.cos(a), math.sin(a); patch(t, v, [(c_ * l - s_ * w, s_ * l + c_ * w) for l, w in ((.012, 0), (.050, .022), (.094, 0), (.050, -.022))], W, .009)
-            patch(t, v, gon(.022, 10), W, .011)
-        for t in (.045, .375, .73, .86, .97):                # net between them
+                a = TAU * i / 6; c_, s_ = math.cos(a), math.sin(a); patch(t, .56, [(c_ * l - s_ * w, s_ * l + c_ * w) for l, w in ((.012, 0), (.050, .022), (.094, 0), (.050, -.022))], W, .011)
+            patch(t, .56, gon(.022, 10), W, .013)
+        for t in (8, 49, 93, 137):                           # net between them
             for v in (.20, .42, .64, .86): patch(t, v, [(0, .030), (.022, 0), (0, -.030), (-.022, 0)])
-        for t in (.125, .285, .47, .64): patch(t, .16, [(0, .020), (.026, 0), (0, -.020), (-.026, 0)])
-        for i in range(m): patch((i + .5) / m, 1.0, [(0, .022), (.018, 0), (0, -.022), (-.018, 0)])
+        for t in (18, 38, 60, 82, 104, 126, 148, 170): patch(t, .16, [(0, .020), (.026, 0), (0, -.020), (-.026, 0)])
+        for i in range(N): patch(T[8 * i + 4], 1.0, [(0, .022), (.018, 0), (0, -.022), (-.018, 0)])
     neck_ring(W)
     badge()
     k = len(ALL); chunk(*slab(gon(.075, 24, .5, 1.2), .045), "#ffc22e", "metal", hi=.6, grad=.2, edge=.010); chunk(*loft([[(x, y, z) for x, z in gon(q, 8, .5, 1.25)] for q, y in ((.052, -.02), (.047, -.045), (.024, -.058))]), "#d4281f", "eye", hi=.8, grad=.2, edge=.005, fold=15)
-    for o in ALL[k:]: xf(o, (0, -.475, 1.025), (-20, 0, 0), 1.1)
+    for o in ALL[k:]: xf(o, (0, -.445, RR - .055), (-20, 0, 0), 1.1)
 
 
 def ribbon(P, W, col, d=.030, tail=.10, notch=.09, alt=.80):
@@ -452,13 +464,14 @@ def ribbon(P, W, col, d=.030, tail=.10, notch=.09, alt=.80):
 
 
 def burja():                                                 # the wind blows to the side of his empty hand
-    g = lambda r, z: [(math.cos(a) * r, math.sin(a) * r * .92 - .03, z + .02 * math.sin(a)) for a in (TAU * (i + .5) / 10 for i in range(10))]
-    chunk(*loft([g(.24, RR - .10), g(.385, RR - .10), g(.375, RR + .035), g(.24, RR + .07)], caps=False), "#c3173c", "silk", .012, .45, .35, 30); chunk(*loft([g(.36, RR - .052), g(.400, RR - .052), g(.399, RR - .022), g(.36, RR - .022)], caps=False), "#ffc83d", "matte", 0, 0, .1)
+    g = lambda r, z: [(math.cos(a) * r, math.sin(a) * r * .92 - .012, RR + z + .014 * math.sin(a)) for a in (TAU * (i + .5) / 14 for i in range(14))]
+    chunk(*loft([g(.222, -.085), g(.362, -.092), g(.374, -.030), g(.350, .034), g(.222, .045)], closed=True), "#c3173c", "silk", .012, .45, .35, 30); chunk(*loft([g(.345, -.058), g(.384, -.058), g(.384, -.028), g(.345, -.028)], closed=True), "#ffc83d", "matte", 0, 0, .1)
     lo = [(-.20, -.440, 1.045), (-.42, -.440, .955), (-.64, -.370, 1.030), (-.86, -.420, .935), (-1.00, -.350, .985)]; up = [(-.20, -.455, 1.065), (-.42, -.430, 1.085), (-.62, -.340, 1.255), (-.86, -.420, 1.255), (-1.00, -.340, 1.400)]
+    lo, up = ([(x, y, z + U) for x, y, z in q] for q in (lo, up))
     ribbon(lo, [.045, .078, .088, .088, .085], "#8f1238", tail=.10); ribbon(up, [.045, .078, .098, .098, .100], "#d42a4c", tail=.12)
     ribbon([(x, y - .009, z) for x, y, z in up], [.012] * 5, "#ffc83d", .008, 0, alt=.92)
     k = len(ALL); chunk(*loft([[(x * q, y, z * q) for x, z in ((-.075, -.05), (-.03, -.10), (.05, -.095), (.085, -.02), (.06, .075), (-.01, .10), (-.07, .06))] for q, y in ((.8, .05), (1, -.02), (.62, -.075))]), "#b01436", "silk", hi=.5, grad=.3, edge=.016, fold=20)
-    for o in ALL[k:]: xf(o, (-.185, -.435, 1.045), (0, 0, -22))
+    for o in ALL[k:]: xf(o, (-.185, -.435, 1.045 + U), (0, 0, -22))
 
 
 # ------------------------------------------------------------------ weapons
@@ -474,13 +487,14 @@ def held(n):
 
 
 def fist():                                                  # his lower arm again, with the hand closed
-    n = len(ALL); H.arm_lo("L")
-    for o in ALL[n + 2:]: bpy.data.objects.remove(o)
-    del ALL[n + 2:]; k = len(ALL)
+    H.arm_lo("L", False); k = len(ALL)
     sec = lambda a, n0, n1, g, c: [(a, y, z) for y, z in ((n0, -g + c), (n0 + c, -g), (n1 - c, -g), (n1, -g + c), (n1, g - c), (n1 - c, g), (n0 + c, g), (n0, g - c))]
     chunk(*loft([sec(-.03, -.055, .055, .070, .03), sec(.06, -.070, .040, .125, .03), sec(.15, -.078, .015, .138, .03), sec(.205, -.062, .0, .128, .025)]), SK, "skin", .012, .35, .15, 25)
-    for z, q in ((.090, .97), (.0, 1.03), (-.090, .95)): chunk(*limb([(.165, -.040, z), (.262 * q, -.018, z), (.282 * q, .060, z), (.222 * q, .124, z), (.135, .120, z)], [.043, .047, .047, .045, .033], 6, up=(0, 0, 1)), SK, "skin", .010, .35, .2, 30)
-    chunk(*limb([(.0, .02, .085), (.070, .100, .145), (.155, .160, .140), (.232, .165, .100)], [.050, .050, .044, .030], 6, up=(0, 0, 1)), SK, "skin", .010, .35, .2, 30)
+    for z, q in ((.090, .97), (.0, 1.03), (-.090, .95)):
+        o = chunk(*limb([(.165, -.040, z), (.225 * q, -.032, z), (.266 * q, -.012, z), (.280 * q, .026, z), (.280 * q, .062, z), (.258 * q, .100, z), (.215 * q, .124, z), (.135, .120, z)], [.043, .043, .049, .043, .047, .043, .043, .033], 8, up=(0, 0, 1)), SK, "skin", .010, .35, .2, 30, levels=1)
+        for x, y in ((.300, -.050), (.335, .062)): H.trace(o, [(x * q, y, z + e) for e in (-.028, 0, .028)], .007, H.CREASE, step=.02, taper=True)      # knuckles
+    t = chunk(*limb([(.0, .02, .085), (.040, .066, .124), (.080, .108, .147), (.120, .140, .146), (.160, .162, .139), (.200, .170, .120), (.236, .166, .098)], [.050, .047, .050, .043, .046, .040, .026], 8, up=(0, 0, 1)), SK, "skin", .010, .35, .2, 30, levels=1); f = H.near(t)
+    g = [f((.200 + a * .034, .262, .150 + b * .024)) for a, b in ((-.8, -.8), (.3, -1), (.9, -.4), (.9, .4), (.3, 1), (-.8, .8))]; chunk([tuple(a + n * .007) for a, n in g], [tuple(range(6))[::-1]], H.NAIL, "skin", 0, 0, 0, levels=0)
     M = Matrix((OUT, PALM, UP)).transposed().to_4x4(); M.translation = WRIST
     for o in ALL[k:]:
         o.data.transform(M)
@@ -547,7 +561,7 @@ def zlati():
     X = (.695, .80, .915, 1.03); Y = (0, -.022, .012, -.010); z = lambda i, t: (.215 if t else .015) + (.012, .024, .0, .016)[i]
     chunk(*_thick([(X[i], Y[i], z(i, t)) for t in (1, 0) for i in range(4)], [(i, 4 + i, 5 + i, 1 + i) for i in range(3)], .026), lambda c, nn: A(rgb("#fffaf0")) * (.86 if .80 < c[0] < .915 else 1), "matte", hi=.3, grad=.12, edge=.005, fold=40)
     x = .715
-    for ch, w in zip("BUM!", (.076, .080, .092, .040)): xf(printed(ch, .115, "#d4281f"), (x + w / 2, float(np.interp(x + w / 2, X, Y)) - .008, .128)); x += w
+    for ch, w in zip("BUM!", (.076, .080, .092, .040)): xf(printed(ch, .115, "#d4281f"), (x + w / 2, float(np.interp(x + w / 2, X, Y)) - .008, .128)); o = printed(ch, .115, "#d4281f"); xf(o, rot=(0, 0, 180)); xf(o, (2 * .8625 - x - w / 2, float(np.interp(2 * .8625 - x - w / 2, X, Y)) + .034, .128)); x += w      # to be read from both sides
     for o in ALL[k:]: xf(o, (.0, 0, .225), (0, -20, 0))
     held(n)
 
@@ -557,23 +571,26 @@ def kij():
     chunk(*limb([(0, 0, -.265), (0, 0, -.235), (0, 0, .10), (.005, 0, .24), (0, 0, .43), (-.01, 0, .61), (0, 0, .70)], [.036, .054, .056, .090, .140, .150, .100], 7, .9, .3), c, "wood", .014, .5, .32, 20)
     for z in (-.215, -.175): chunk(*limb([(0, 0, z - .017), (0, 0, z + .017)], [.066, .066], 7, 1, .3), "#c92a40", "matte", 0, 0, .3)
     for x, z in ((-.05, .30), (.055, .235)): chunk(*limb([(x * .8, -.088, z - .07), (x, -.118, z), (x * 1.1, -.128, z + .05)], [.002, .007, .002], 4), "#5a3018", "matte", 0, 0, 0)
-    for ch, x, y, z, a, yaw, q in (("Š", .0, -.150, .505, 6, 0, .170), ("Č", -.150, -.085, .585, -10, -38, .140), ("E", .035, -.075, .720, 14, 8, .140), ("Ž", .165, -.080, .600, 24, 38, .140), ("A", -.130, -.090, .405, -14, -34, .125), ("B", .128, -.092, .415, 20, 34, .125)):
+    for ch, x, y, z, a, yaw, q in (("Š", .0, -.150, .505, 6, 0, .170), ("Č", -.150, -.085, .585, -10, -38, .140), ("E", .035, -.075, .720, 14, 8, .140), ("Ž", .165, -.080, .600, 24, 38, .140), ("A", -.130, -.090, .405, -14, -34, .125), ("B", .128, -.092, .415, 20, 34, .125), ("O", .02, .128, .590, 8, 180, .165), ("L", -.085, .105, .435, 12, 207, .130), ("D", .098, .100, .400, -14, 152, .125)):
         h = q / 2; o = chunk(*slab([(-h * .86, -h), (h * .86, -h), (h * .86, h), (-h * .86, h)], .045), "#fff6dc", "matte", hi=.5, grad=.22, edge=q * .07); u = printed(ch, q * .92); xf(u, (0, -.0195, 0))
         for i in (o, u): xf(i, (x, y, z), (0, a, yaw))
     held(n)
 
 
 # on the belt: origin = torso
-def hip_belt(tilt=9):
+def hip_belt(tilt=7):
     """belt that hangs over the hips, lower on the side of the weapon; returns the place of the weapon"""
-    k = len(ALL); s = lambda e, z: cham(.505 + e, .475 + e, .350 + e, z, .145)
+    k = len(ALL); s = lambda e, z: cham(.478 + e, .478 + e, .338 + e, z, .155)
     chunk(*loft([s(.028, -.052), s(.034, .052), s(-.01, .052), s(-.01, -.052)], closed=True), "#5f3018", "leather", .012, .5, .25, 40)
     hit = onto(ALL[k]); q = lambda x, z: [(-x, -z), (x, -z), (x, z), (-x, z)]
     for x in (-.335, -.245, -.155, .155, .235):
         p, _ = hit((x, -3, 0), (0, 1, 0)); chunk(*loft([[(p.x + a * w, p.y + y, p.z + b * w) for a, b in ((1, 0), (0, 1.1), (-1, 0), (0, -1.1))] for w, y in ((.030, .004), (.012, -.014))]), "#ffc22e", "metal", 0, 0, .1, levels=0)
     chunk(*slab(q(.078, .074), .04, -.520), "#ffc22e", "metal", hi=.6, grad=.25, edge=.010); chunk(*slab(q(.042, .038), .02, -.538), "#5f3018", "leather", 0, 0, 0, levels=0)
-    for o in ALL[k:]: xf(o, (0, 0, .365), (0, tilt, 0))
-    return Vector((.455, -.455, .300))
+    for z in (-.036, .036): H.trace(ALL[k], [(x * .5, y * .5, z) for x, y in ((1, -.4), (1, .3), (.7, .7), (0, .7), (-.7, .7), (-1, .3), (-1, -.4))], .008, "#c98a4a", (.028, .022), H.inward)
+    for x in (-.225, -.135, -.045, .045, .135, .225):        # cartridges at the back
+        p, _ = hit((x, 3, 0), (0, -1, 0)); chunk(*limb([(x, p.y + .010, -.050), (x, p.y + .010, .034), (x, p.y + .010, .060)], [.022, .022, .012], 8), "#ffc22e", "metal", .004, .5, .2, levels=1); chunk(*limb([(x, p.y + .010, -.022), (x, p.y + .010, .016)], [.030, .030], 8), "#3f1f0f", "leather", 0, 0, .1, levels=0)
+    for o in ALL[k:]: xf(o, (0, 0, .334), (0, tilt, 0))
+    return Vector((.440, -.462, .272))
 
 
 def noz():

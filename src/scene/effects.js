@@ -6,6 +6,8 @@ import {
 
 const CONFETTI = ["#ff4d6d", "#ffd23f", "#3ddc97", "#4cc9f0", "#ff8a1f", "#b388ff", "#ffffff"];
 
+const DUST = new Color("#fff3df");
+
 // A soft round cloud with a few lumps, so that puffs do not look like balls.
 function cloud() {
   const canvas = document.createElement("canvas");
@@ -34,9 +36,10 @@ export class Effects {
       const off = new Matrix4().makeScale(0, 0, 0);
       for (let i = 0; i < count; i += 1) mesh.setMatrixAt(i, off);
       scene.add(mesh);
+      mesh.count = 0; // nothing to draw until something flies
       return { mesh, items: [], next: 0, count };
     };
-    this.dust = pool(new PlaneGeometry(0.62, 0.62), new MeshStandardMaterial({ map: cloud(), color: "#fff3df", roughness: 1, transparent: true, opacity: 0.7, depthWrite: false }), 90);
+    this.dust = pool(new PlaneGeometry(0.62, 0.62), new MeshBasicMaterial({ map: cloud(), transparent: true, opacity: 0.7, depthWrite: false }), 60);
     this.paper = pool(new PlaneGeometry(0.11, 0.17), new MeshStandardMaterial({ roughness: 0.6, side: DoubleSide }), calm ? 40 : 170);
     for (let i = 0; i < this.paper.count; i += 1) this.paper.mesh.setColorAt(i, new Color(CONFETTI[i % CONFETTI.length]));
 
@@ -56,6 +59,18 @@ export class Effects {
     this.haloTarget = null;
     this.haloScale = 0;
     this.scale = 1;
+    this.shade = new Color();
+    this.shift = new Vector3();
+    this.turn = new Quaternion();
+  }
+
+  // Dust takes the colour of the light once for each world: lit clouds, one above
+  // the other, cost a phone more than the whole cowboy.
+  light(sun, power, sky, strength) {
+    const { color } = this.dust.mesh.material;
+    color.copy(sun).multiplyScalar(power * 0.17).add(this.shade.copy(sky).multiplyScalar(0.25 + strength * 0.45)).multiply(DUST);
+    const most = Math.max(color.r, color.g, color.b);
+    if (most > 1) color.multiplyScalar(1 / most);
   }
 
   puff(at, size = 1, count = 8, ring = false) {
@@ -63,7 +78,7 @@ export class Effects {
       const a = Math.random() * Math.PI * 2;
       const v = (ring ? 2.2 : 1.1) * (0.5 + Math.random()) * size * this.scale;
       this.spawn(this.dust, {
-        p: at.clone(),
+        p: at.clone().add(this.shift.set(Math.cos(a), Math.random() - 0.5, Math.sin(a)).multiplyScalar(0.22 * size * this.scale)),
         v: new Vector3(Math.cos(a) * v, (0.4 + Math.random()) * (ring ? 0.7 : 1.1) * this.scale, Math.sin(a) * v * 0.6),
         life: 0, max: 0.55 + Math.random() * 0.45, turn: Math.random() * 6, size: size * (0.6 + Math.random() * 0.8) * this.scale
       });
@@ -88,8 +103,10 @@ export class Effects {
   spawn(pool, item) {
     item.slot = pool.next;
     pool.next = (pool.next + 1) % pool.count;
-    pool.items = pool.items.filter((other) => other.slot !== item.slot);
-    pool.items.push(item);
+    const old = pool.items.findIndex((other) => other.slot === item.slot);
+    if (old < 0) pool.items.push(item);
+    else pool.items[old] = item;
+    pool.mesh.count = pool.count;
   }
 
   stars(target) {
@@ -99,7 +116,7 @@ export class Effects {
 
   update(dt, now) {
     const d = this.dummy;
-    const q = new Quaternion();
+    const q = this.turn;
     for (const pool of [this.dust, this.paper]) {
       if (!pool.items.length) continue;
       pool.items = pool.items.filter((it) => {
@@ -124,6 +141,7 @@ export class Effects {
         return k < 1;
       });
       pool.mesh.instanceMatrix.needsUpdate = true;
+      if (!pool.items.length) pool.mesh.count = 0;
     }
 
     this.haloScale += ((this.haloTarget ? 1 : 0) - this.haloScale) * Math.min(1, dt * 7);

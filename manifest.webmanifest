@@ -12,8 +12,8 @@
   "theme_color": "#2a1430",
   "categories": ["games", "education"],
   "icons": [
-    { "src": "./assets/icons/icon-192.png?4114ee86", "sizes": "192x192", "type": "image/png" },
-    { "src": "./assets/icons/icon-512.png?07e46124", "sizes": "512x512", "type": "image/png" },
-    { "src": "./assets/icons/icon-maskable-512.png?d4090cb3", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "./assets/icons/icon-192.png?f7fb4253", "sizes": "192x192", "type": "image/png" },
+    { "src": "./assets/icons/icon-512.png?fa08c7b2", "sizes": "512x512", "type": "image/png" },
+    { "src": "./assets/icons/icon-maskable-512.png?5de4bf12", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

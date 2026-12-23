@@ -3,9 +3,8 @@ import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { BOSSES } from "../src/data/bosses.js";
 import { naCrkoCategories } from "../src/data/na-crko-data.js";
-import { CHALLENGE_MISTAKES } from "../src/game/challenge.js";
 import { advanceState, guessLetter, prepareGame } from "../src/game/na-crko-engine.js";
-import { ALPHABET, LETTER_LEVELS, MAX_LIVES, MISTAKES, STAGE_CONFIGS, createGameState, getTargetLevel } from "../src/game/na-crko-state.js";
+import { ALPHABET, LETTER_LEVELS, MAX_MISTAKES, STAGE_CONFIGS, createGameState, getTargetLevel } from "../src/game/na-crko-state.js";
 import { createDefaultProfile } from "../src/game/na-crko-storage.js";
 import { wordLevel } from "../src/game/word-level.js";
 import { SPOTS } from "../src/scene/spots.js";
@@ -62,15 +61,13 @@ test("every item has its place in both pictures of its world", () => {
 });
 
 test("there is a still picture for every step", () => {
-  for (const max of new Set([...MISTAKES, ...MISTAKES.map((n) => n - 1), CHALLENGE_MISTAKES])) {
-    for (let wrong = 1; wrong <= max; wrong += 1) assert.ok(existsSync(`assets/still/${max}-${wrong}.webp`));
-  }
+  for (let wrong = 1; wrong <= MAX_MISTAKES; wrong += 1) assert.ok(existsSync(`assets/still/${MAX_MISTAKES}-${wrong}.webp`));
 });
 
 test("a perfect player moves through the letters as before", () => {
   const state = newGame();
-  for (const [n, config] of [...STAGE_CONFIGS, STAGE_CONFIGS[3], STAGE_CONFIGS[3]].entries()) {
-    assert.equal(state.round.maxWrongGuesses, [6, 6, 7, 7, 8, 8][n]);
+  for (const config of [...STAGE_CONFIGS, STAGE_CONFIGS[3], STAGE_CONFIGS[3]]) {
+    assert.equal(state.round.maxWrongGuesses, MAX_MISTAKES);
     assert.equal(state.run.selectedCategoryIds.length, config.categoryPool.length);
     for (let i = 0; i < config.categoryPool.length; i += 1) {
       assert.ok(state.round.answer.startsWith(state.run.currentLetter));
@@ -87,20 +84,30 @@ test("a perfect player moves through the letters as before", () => {
   assert.equal(state.run.completedLettersCount, 6);
 });
 
-test("failed words cost lives until the game is over", () => {
+test("mistakes count for one word only, and the last one ends the game", () => {
   const state = newGame();
-  assert.equal(state.run.lives, MAX_LIVES);
-  for (let steps = 0; state.round.status !== "game-over" && steps < 200; steps += 1) {
-    if (state.round.status === "playing") {
-      const { lives } = state.run;
-      const price = state.round.boss ? 0 : 1; // a thief takes only the hat
-      fail(state);
-      assert.equal(state.run.lives, lives - price);
-    } else {
-      advanceState(state);
-    }
-  }
+  const miss = () => guessLetter(state, ALPHABET.find((letter) => !state.round.answer.includes(letter) && !state.round.wrongLetters.has(letter)));
+  for (let i = 1; i < MAX_MISTAKES; i += 1) miss();
+  assert.equal(state.round.status, "playing");
+  const mistakes = state.round.wrongGuessCount;
+  guessLetter(state, state.round.answer[1]);
+  assert.equal(state.round.wrongGuessCount, mistakes, "a right letter takes nothing away");
+  solve(state);
+  advanceState(state);
+  assert.equal(state.round.wrongGuessCount, 0, "every word starts without mistakes");
+  fail(state);
   assert.equal(state.round.status, "game-over");
+  advanceState(state);
+  assert.deepEqual([state.round.status, state.run.runPoints, state.run.completedLettersCount], ["playing", 0, 0]);
+});
+
+test("a letter without a single mistake brings a bonus", () => {
+  for (const mistakes of [0, 1]) {
+    const state = newGame();
+    if (mistakes) guessLetter(state, ALPHABET.find((letter) => !state.round.answer.includes(letter)));
+    while (state.round.status !== "letter-complete") { solve(state); advanceState(state); }
+    assert.equal(state.round.lastPerfectBonus > 0, !mistakes);
+  }
 });
 
 test("the word list is clean", () => {

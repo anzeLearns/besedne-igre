@@ -1,11 +1,11 @@
 // Offline support. Big, rarely changing art is served from the cache first;
 // everything else comes from the network with the cache as a fallback.
-const CACHE = "vislice-v11";
+const CACHE = "vislice-v12";
 const SHELL = [
   "./", "./index.html", "./styles.css", "./manifest.webmanifest", "./vendor/three.js",
   "./src/main.js", "./src/assets.js", "./src/native.js",
   "./src/data/na-crko-data.js", "./src/data/bosses.js", "./src/game/na-crko-engine.js", "./src/game/na-crko-state.js", "./src/game/na-crko-storage.js", "./src/game/challenge.js", "./src/game/word-level.js", "./src/game/boss.js", "./src/game/wardrobe.js",
-  "./src/scene/stage.js", "./src/scene/backdrop.js", "./src/scene/effects.js", "./src/scene/hangman.js", "./src/scene/boss.js", "./src/scene/thieves.js", "./src/scene/chest.js", "./src/scene/look.js", "./src/scene/tiles.js", "./src/scene/tween.js", "./src/scene/worlds.js", "./src/scene/props.js", "./src/scene/spots.js",
+  "./src/scene/stage.js", "./src/scene/backdrop.js", "./src/scene/effects.js", "./src/scene/hangman.js", "./src/scene/boss.js", "./src/scene/thieves.js", "./src/scene/chest.js", "./src/scene/look.js", "./src/scene/paint.js", "./src/scene/rope.js", "./src/scene/boards.js", "./src/scene/tiles.js", "./src/scene/tween.js", "./src/scene/worlds.js", "./src/scene/props.js", "./src/scene/spots.js",
   "./src/ui/view.js", "./src/ui/rules.js", "./src/ui/wardrobe.js", "./src/ui/fallback.js"
 ];
 
