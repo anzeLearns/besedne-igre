@@ -1,5 +1,6 @@
-// Turns the Blender artwork into category badges, PWA icons and the native
-// icon / splash sets.  node tools/icons.mjs <dir with head.png, full.png, cat-*.png>
+// Turns the artwork into category badges, PWA icons and the native icon / splash
+// sets.  node tools/icons.mjs <dir>  with head.png and full.png (tools/pictures.mjs)
+// and, if they changed, cat-*.png (tools/blender/icons.py)
 import sharp from "sharp";
 import { existsSync, mkdirSync, readdirSync, renameSync } from "node:fs";
 
@@ -7,7 +8,7 @@ const src = process.argv[2];
 mkdirSync("assets/icons", { recursive: true });
 
 for (const id of ["hrana", "zival", "predmet", "drzava", "poklic", "mesto", "izziv"]) {
-  await sharp(`${src}/cat-${id}.png`).resize(192, 192).webp({ quality: 88 }).toFile(`assets/icons/cat-${id}.webp`);
+  if (existsSync(`${src}/cat-${id}.png`)) await sharp(`${src}/cat-${id}.png`).resize(192, 192).webp({ quality: 88 }).toFile(`assets/icons/cat-${id}.webp`);
 }
 await sharp(`${src}/full.png`).resize({ width: 440 }).webp({ quality: 88 }).toFile("assets/icons/hero.webp");
 

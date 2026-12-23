@@ -1,0 +1,123 @@
+// Takes the pictures of the wardrobe and the portrait of Črni Brk from the 3D
+// models: assets/icons/items.webp, worn.webp and cat-obracun.webp.
+// With a directory it also writes head.png and full.png there for tools/icons.mjs.
+// Needs `npm start` running and Playwright with Chromium.
+import { createRequire } from "node:module";
+import sharp from "sharp";
+import { ITEMS } from "../src/game/wardrobe.js";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const KEYS = [...ITEMS.map(({ key }) => key), "hat_", "moustache_", "scarf_", "hat_novice"]; // the order of src/ui/wardrobe.js
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 780, height: 780 } });
+await page.route("**/blank.html", (route) => route.fulfill({ contentType: "text/html", body: "<body style='margin:0'><canvas style='display:block'></canvas>" }));
+await page.goto("http://127.0.0.1:4173/blank.html");
+await page.evaluate(async () => {
+  const { Stage } = await import("./src/scene/stage.js");
+  const { Box3, Color, Group, PerspectiveCamera, Vector3 } = await import("./vendor/three.js");
+  const stage = new Stage(document.querySelector("canvas"), { calm: true });
+  await stage.load();
+  await stage.loadBoss();
+  stage.resize(780, 780, { x: 0, y: 0, width: 780, height: 780 });
+  stage.world = "hrana";
+  stage.light("hrana", 0);
+  for (const node of [stage.backdrop.mesh, stage.motes.points, stage.floor]) node.visible = false;
+  stage.group.scale.setScalar(1);
+  stage.group.position.setScalar(0);
+  stage.placeLights();
+  const h = stage.hangman;
+  const camera = new PerspectiveCamera(12, 1, 1, 80);
+  const shoot = (width, height, centre, high, az = 0, el = 0) => {
+    stage.renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    const distance = high / 2 / Math.tan((camera.fov * Math.PI) / 360);
+    camera.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(distance).add(centre);
+    camera.lookAt(centre);
+    camera.updateProjectionMatrix();
+    return ["#000", "#fff"].map((c) => {
+      stage.scene.background = new Color(c);
+      stage.renderer.shadowMap.needsUpdate = true;
+      stage.renderer.render(stage.scene, camera);
+      return stage.canvas.toDataURL("image/png");
+    });
+  };
+  const own = (slot) => h.nodes[slot].children.filter((child) => !Object.values(h.items).includes(child));
+  window.alone = (key) => {
+    const [slot, id] = key.split("_");
+    h.root.visible = false;
+    const holder = new Group();
+    const nodes = id ? [h.items[key]] : own(slot);
+    nodes.forEach((node) => holder.add(node.clone()));
+    holder.traverse((node) => (node.visible = true));
+    stage.group.add(holder);
+    const box = new Box3().setFromObject(holder);
+    const size = box.getSize(new Vector3());
+    const pictures = shoot(780, 600, box.getCenter(new Vector3()), Math.max(size.y + size.z * 0.15, size.x / 1.3) * 1.12, slot === "hat" ? 0.12 : 0, slot === "hat" ? 0.1 : 0);
+    holder.removeFromParent();
+    return pictures;
+  };
+  window.worn = (key) => {
+    const [slot, id] = key.split("_");
+    h.root.visible = true;
+    stage.pose(true);
+    stage.group.scale.setScalar(1);
+    stage.group.position.setScalar(0);
+    h.dress(id ? { [slot]: id } : {});
+    h.look.x = 0;
+    h.look.y = 0;
+    h.blink = 9;
+    for (let i = 0; i < 60; i += 1) h.update(1 / 60, 1);
+    const head = h.nodes.head.getWorldPosition(new Vector3());
+    return shoot(560, 560, head.add(new Vector3(0, slot === "hat" ? 0.75 : slot === "scarf" ? 0.05 : 0.35, 0)), slot === "hat" ? 2.9 : 2.3, 0.12, 0.02);
+  };
+  window.hero = (bust) => {
+    window.worn("hat_");
+    const at = h.nodes.head.getWorldPosition(new Vector3());
+    return bust ? shoot(1024, 1024, at.add(new Vector3(0, 0.5, 0)), 2.75, -0.17, 0.03) : shoot(1100, 1300, at.add(new Vector3(0, 0.02, 0)), 3.7, -0.16, 0.03);
+  };
+  window.portrait = () => {
+    h.root.visible = false;
+    stage.fighting = true;
+    stage.boss.enter({ instant: true });
+    stage.boss.bird.visible = false;
+    for (let i = 0; i < 60; i += 1) stage.boss.update(1 / 60, 1, { x: 1.2, y: 0 });
+    return shoot(560, 560, stage.boss.nodes.head.getWorldPosition(new Vector3()).add(new Vector3(0, 0.86, 0)), 2.75);
+  };
+});
+
+// Coverage is what differs between the picture on black and on white.
+async function cut([a, b], width, height) {
+  const [black, white] = await Promise.all([a, b].map((url) => sharp(Buffer.from(url.split(",")[1], "base64")).removeAlpha().raw().toBuffer({ resolveWithObject: true })));
+  const { info } = black;
+  const out = Buffer.alloc(info.width * info.height * 4);
+  for (let i = 0; i < info.width * info.height; i += 1) {
+    const alpha = 255 - Math.max(0, Math.min(255, white.data[i * 3 + 1] - black.data[i * 3 + 1]));
+    for (let c = 0; c < 3; c += 1) out[i * 4 + c] = alpha ? Math.min(255, (black.data[i * 3 + c] * 255) / alpha) : 0;
+    out[i * 4 + 3] = alpha;
+  }
+  return sharp(out, { raw: { width: info.width, height: info.height, channels: 4 } }).resize(width, height).png().toBuffer();
+}
+
+async function atlas(kind, width, height, file) {
+  const cells = [];
+  for (const [i, key] of KEYS.entries()) {
+    const input = await cut(await page.evaluate(([k, name]) => window[k](name), [kind, key]), width, height);
+    cells.push({ input, left: (i % 6) * width, top: Math.floor(i / 6) * height });
+  }
+  await sharp({ create: { width: width * 6, height: height * 3, channels: 4, background: "#0000" } }).composite(cells).webp({ quality: 84 }).toFile(file);
+}
+await atlas("alone", 390, 300, "assets/icons/items.webp");
+await atlas("worn", 256, 256, "assets/icons/worn.webp");
+
+const dir = process.argv[2];
+if (dir) {
+  await sharp(await cut(await page.evaluate(() => window.hero(true)), 1024, 1024)).toFile(`${dir}/head.png`);
+  await sharp(await cut(await page.evaluate(() => window.hero(false)), 1100, 1300)).toFile(`${dir}/full.png`);
+}
+
+const round = (inner) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192">${inner}</svg>`);
+const face = await sharp(await cut(await page.evaluate(() => window.portrait()), 192, 192))
+  .composite([{ input: round('<circle cx="96" cy="96" r="86"/>'), blend: "dest-in" }]).png().toBuffer();
+await sharp(round('<circle cx="96" cy="99" r="93" fill="#8f3a10"/><circle cx="96" cy="94" r="93" fill="#ffb02e"/><circle cx="96" cy="94" r="84" fill="#a8305a"/>'))
+  .composite([{ input: face, top: 0, left: 0 }]).webp({ quality: 88 }).toFile("assets/icons/cat-obracun.webp");
+await browser.close();

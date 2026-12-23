@@ -1,4 +1,5 @@
 import { naCrkoCategories } from "../data/na-crko-data.js";
+import { guessBoss, startBoss } from "./boss.js";
 import {
   LETTER_COMPLETE_BONUS,
   MAX_LIVES,
@@ -118,6 +119,7 @@ function buildNewWordRound(state) {
   state.round.lastLifeGained = false;
   state.round.hintRevealedLetter = "";
   state.round.finalSummary = null;
+  state.round.boss = null;
   state.effects = createEmptyEffects();
 }
 
@@ -197,6 +199,11 @@ export function clearEffects(state) {
 }
 
 export function guessLetter(state, rawLetter) {
+  if (state.round.boss) {
+    guessBoss(state, rawLetter);
+    return;
+  }
+
   const letter = normalizeInput(rawLetter);
   if (state.round.status !== "playing") {
     return;
@@ -248,7 +255,7 @@ export function guessLetter(state, rawLetter) {
 }
 
 export function useHint(state) {
-  if (state.round.status !== "playing") {
+  if (state.round.status !== "playing" || state.round.boss) {
     return;
   }
 
@@ -315,6 +322,11 @@ export function advanceState(state) {
   }
 
   if (state.round.status === "letter-complete") {
+    startBoss(state);
+    return;
+  }
+
+  if (state.round.status === "boss-won" || state.round.status === "boss-lost") {
     setupNextLetter(state);
   }
 }

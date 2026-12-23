@@ -1,18 +1,25 @@
 import { naCrkoCategories } from "./data/na-crko-data.js";
 import { advanceState, clearEffects, guessLetter, prepareGame, useHint } from "./game/na-crko-engine.js";
 import {
-  advanceChallenge, challengeStatus, guessChallenge, msToNextDay, previewChallenge, resumeChallenge, startChallenge
+  advanceChallenge, challengeStatus, guessChallenge, msToNextDay, previewChallenge, resumeChallenge, solvedCount, startChallenge
 } from "./game/challenge.js";
+import { strands } from "./game/boss.js";
+import {
+  SLOTS, dealWheel, finishBoss, finishDay, finishLetter, loadWardrobe, openChest as drawPrize, outfitOf, saveWardrobe, shuffleOutfit, wear
+} from "./game/wardrobe.js";
 import { ALPHABET, createGameState, normalizeInput } from "./game/na-crko-state.js";
 import { loadIntroSeen, resetProfile, saveIntroSeen } from "./game/na-crko-storage.js";
 import { isNative, setupNative } from "./native.js";
 import { StillStage } from "./ui/fallback.js";
 import { View } from "./ui/view.js";
+import { wheelCards } from "./ui/wardrobe.js";
 
 const AUTO_ADVANCE_DELAYS = {
   "word-solved": 2300,
-  "word-failed": 2800
+  "word-failed": 2800,
+  "boss-lost": 5200
 };
+const SHOWDOWN = 2500; // the black bars before the fight
 const CATEGORY_CHANGE_LOCK = 510;
 const GAME_OVER_DELAY = 2600;
 
@@ -38,8 +45,19 @@ let advanceTimer = 0;
 let advanceTicker = 0;
 let stage;
 
+const wardrobe = loadWardrobe();
+let screen = ""; // "wardrobe", "chest" or "boss-intro" over the game
+let tab = SLOTS[0][0];
+let news = []; // keys of items that were just earned
+let newsOpen = false;
+let afterNews = null;
+let prize = null; // lies in the open chest
+let introTimer = 0;
+
 // ---------------------------------------------------------------- rendering
 function overlayKind() {
+  if (screen) return screen;
+  if (newsOpen) return `earned:${news[0]}`;
   if (state !== normal) {
     if (state.preview || introOpen) return "challenge-intro";
     return challengeOverShown ? "challenge-over" : "";
@@ -54,17 +72,24 @@ function render() {
   view.setModeButton(state !== normal, challengeStatus());
   view.showOverlay(overlayKind(), state, !introSeen);
   view.setNextChallenge(msToNextDay());
+  view.setWardrobe(wardrobe);
 }
 
+const ropeCut = () => {
+  const { cut, total } = strands(state);
+  return cut / total;
+};
+
 function syncStage() {
-  stage.setProgress(state.round.wrongGuessCount, state.round.maxWrongGuesses);
+  if (state.round.boss) stage.setStrain(ropeCut());
+  else stage.setProgress(state.round.wrongGuessCount, state.round.maxWrongGuesses);
 }
 
 function renderWithEffects() {
   window.clearTimeout(effectsTimer);
   render();
   if (!Object.values(state.effects).some(Boolean)) return;
-  const long = state.effects.hintRevealedLetter || state.effects.hintUnavailable || state.effects.wrongLetter;
+  const long = state.effects.lockedLetter || state.effects.hintRevealedLetter || state.effects.hintUnavailable || state.effects.wrongLetter;
   effectsTimer = window.setTimeout(() => {
     clearEffects(state);
     render();
@@ -97,7 +122,7 @@ function stopAutoAdvance() {
 function startAutoAdvance() {
   stopAutoAdvance();
   const delay = AUTO_ADVANCE_DELAYS[state.round.status];
-  if (!delay || introOpen || locked) return;
+  if (!delay || overlayKind() || locked) return;
   const startedAt = Date.now();
   autoAdvance = { delay, startedAt, endsAt: startedAt + delay };
   view.setCountdown(autoAdvance);
@@ -109,6 +134,8 @@ function startAutoAdvance() {
 function advance() {
   stopAutoAdvance();
   if (state.round.status === "playing" || state.round.status === "game-over") return;
+  if (state.round.status === "boss-won" && !state.round.boss.opened) return openChest();
+  if (news.length) return showNews(advance);
 
   if (state !== normal) {
     advanceChallenge(state);
@@ -120,10 +147,13 @@ function advance() {
   advanceState(state);
 
   if (state.round.status === "letter-complete") {
+    earn(finishLetter(wardrobe, state.run.completedLettersCount));
     stage.react("complete");
     renderWithEffects();
     return;
   }
+
+  if (state.round.boss) return showdown();
 
   if (state.round.categoryId !== category) {
     locked = true;
@@ -134,18 +164,128 @@ function advance() {
 }
 
 function enterRound() {
-  const world = state === normal ? state.round.categoryId : "izziv";
+  const { boss, status } = state.round;
+  const world = boss ? "obracun" : state === normal ? state.round.categoryId : "izziv";
+  if (boss) {
+    const fight = { strain: ropeCut(), hatGone: wardrobe.hatGone, ownHat: wardrobe.outfit.hat, won: status === "boss-won", instant: screen !== "boss-intro" };
+    Promise.resolve(stage.startFight(fight)).catch(() => {});
+  } else stage.endFight();
   stage.setWorld(world, state.round.answer).catch(() => {});
   syncStage();
   renderWithEffects();
-  if (state !== normal) return;
+  if (state !== normal || boss) return;
   stage.preload([...new Set(state.run.selectedCategoryIds)]);
 }
 
-function afterMove() {
+// ---------------------------------------------------------------- Črni Brk
+function showdown() {
+  stopAutoAdvance();
+  screen = "boss-intro";
+  enterRound();
+  stage.glide(view.stageRect(), 0.6);
+  introTimer = window.setTimeout(ACTIONS["skip-intro"], SHOWDOWN);
+}
+
+function afterBossMove(stolen) {
+  const { round, effects } = state;
+  const { boss } = round;
+  if (effects.trick === "thief") {
+    stage.steal(boss.stolen, ...view.tileCentre(boss.stolen));
+    view.shout("Hop, moja je!");
+  } else if (effects.trick) view.shout(effects.trick === "dust" ? "Fuj, prah!" : "Zaklenjeno!");
+  if (stolen && !boss.stolen) stage.giveBack();
+
+  if (round.status === "boss-won") {
+    earn(finishBoss(wardrobe, true, boss.flawless));
+    stage.winFight(outfitOf(wardrobe));
+    view.shout(`Rešen!<small>+${round.pointsAwardedLastStep}</small>`, "big", 3.2);
+  } else if (round.status === "boss-lost") {
+    earn(finishBoss(wardrobe, false, false));
+    stage.loseFight(outfitOf(wardrobe));
+    view.shout("Moj klobuk!", "bubble", 3.6);
+  }
+}
+
+// ---------------------------------------------------------------- the chest and the wardrobe
+function earn(items) {
+  news.push(...items.map(({ key }) => key));
+  saveWardrobe(wardrobe);
+}
+
+// Shows what was earned, one thing after the other, and then goes on.
+function showNews(next) {
+  afterNews = next;
+  newsOpen = news.length > 0;
+  if (newsOpen) return render();
+  afterNews = null;
+  next();
+}
+
+function nextNews() {
+  news.shift();
+  showNews(afterNews);
+}
+
+let atlas;
+const loadAtlas = () => (atlas ||= new Promise((resolve, reject) => {
+  const image = new Image();
+  image.onload = () => resolve(image);
+  image.onerror = reject;
+  image.src = "./assets/icons/items.webp";
+}));
+
+async function openChest() {
+  if (screen) return;
+  state.round.boss.opened = true;
+  prize = drawPrize(wardrobe);
+  if (prize.points) state.run.runPoints += prize.points;
+  saveWardrobe(wardrobe);
+  view.shout("");
+  screen = "chest";
+  render();
+  const { cards, win } = dealWheel(prize);
+  const hooks = {
+    label: (k) => view.setKnocks(k),
+    spin: () => view.setKnocks(-1),
+    done: () => view.showPrize(prize)
+  };
+  try {
+    await stage.openChest(wheelCards(cards, await loadAtlas()), win, hooks);
+  } catch (error) {
+    hooks.done(); // without the wheel the prize is still his
+  }
+}
+
+function closeChest() {
+  screen = "";
+  prize = null;
+  stage.closeChest();
+  advance();
+}
+
+function putOn(key) {
+  const [slot, id] = key.split("_");
+  wear(wardrobe, slot, id);
+  wardrobe.fresh = wardrobe.fresh.filter((other) => other !== key);
+  saveWardrobe(wardrobe);
+  stage.setOutfit(outfitOf(wardrobe));
+}
+
+function drawWardrobe() {
+  view.drawWardrobe(wardrobe, tab);
+}
+
+// What is on the open page has been seen.
+function markSeen() {
+  wardrobe.fresh = wardrobe.fresh.filter((key) => !key.startsWith(tab));
+  saveWardrobe(wardrobe);
+}
+
+function afterMove(stolen = "") {
   const { status } = state.round;
   const { correctLetter, wrongLetter, hintRevealedLetter } = state.effects;
   syncStage();
+  if (state.round.boss) afterBossMove(stolen);
   if (status === "word-solved") stage.react("solved");
   else if (status === "game-over" && correctLetter) stage.react("complete");
   else if (wrongLetter) stage.react("wrong");
@@ -161,16 +301,27 @@ function afterMove() {
 }
 
 function showGameOver() {
-  if (state === normal) gameOverShown = true;
-  else challengeOverShown = true;
-  render();
+  showNews(() => {
+    if (state === normal) gameOverShown = true;
+    else challengeOverShown = true;
+    render();
+  });
+}
+
+// A finished daily challenge counts for the streak and the medals, once.
+function recordChallenge(attempt) {
+  if (attempt.round.status === "game-over") earn(finishDay(wardrobe, attempt.run.day, solvedCount(attempt)));
 }
 
 function guess(letter) {
-  if (introOpen || locked || state.preview || state.round.status !== "playing") return;
+  if (overlayKind() || locked || state.preview || state.round.status !== "playing") return;
+  const stolen = state.round.boss?.stolen;
   if (state === normal) guessLetter(state, letter);
-  else guessChallenge(state, letter);
-  afterMove();
+  else {
+    guessChallenge(state, letter);
+    recordChallenge(state);
+  }
+  afterMove(stolen);
 }
 
 // ---------------------------------------------------------------- normal game <-> daily challenge
@@ -180,6 +331,7 @@ function switchTo(next) {
   window.clearTimeout(effectsTimer);
   clearEffects(state);
   introOpen = false;
+  view.shout("");
   state = next;
   if (state.round.status === "game-over") {
     gameOverShown = state === normal;
@@ -226,13 +378,74 @@ const ACTIONS = {
     prepareGame(state, ALPHABET);
     enterRound();
   },
+  "skip-intro"() {
+    window.clearTimeout(introTimer);
+    if (screen !== "boss-intro") return;
+    screen = "";
+    render();
+    view.fitWord();
+    stage.glide(view.stageRect());
+  },
+  "open-wardrobe"() {
+    if (overlayKind()) return;
+    stopAutoAdvance();
+    screen = "wardrobe";
+    tab = SLOTS.map(([slot]) => slot).find((slot) => wardrobe.fresh.some((key) => key.startsWith(slot))) || tab;
+    render();
+    drawWardrobe();
+    markSeen();
+    stage.pose(true);
+    layout();
+  },
+  "close-wardrobe"() {
+    screen = "";
+    render();
+    stage.pose(false);
+    layout();
+    startAutoAdvance();
+  },
+  tab({ tab: next }) {
+    tab = next;
+    drawWardrobe();
+    markSeen();
+    render();
+  },
+  wear({ item }) {
+    putOn(`${tab}_${item}`);
+    stage.cheer();
+    drawWardrobe();
+    render();
+  },
+  mix() {
+    shuffleOutfit(wardrobe);
+    saveWardrobe(wardrobe);
+    stage.setOutfit(outfitOf(wardrobe));
+    stage.cheer();
+    drawWardrobe();
+    render();
+  },
+  "wear-earned"() {
+    putOn(news[0]);
+    nextNews();
+  },
+  "store-earned"() {
+    nextNews();
+  },
+  knock() {
+    stage.tap();
+  },
+  "wear-prize"() {
+    putOn(prize.item.key);
+    closeChest();
+  },
+  "close-chest": closeChest,
   hint() {
-    if (introOpen || locked || state !== normal) return;
+    if (overlayKind() || locked || state !== normal) return;
     useHint(state);
     afterMove();
   },
   advance() {
-    if (!introOpen && !locked) advance();
+    if (!overlayKind() && !locked) advance();
   }
 };
 
@@ -240,9 +453,9 @@ const ACTIONS = {
 root.addEventListener("click", (event) => {
   const key = event.target.closest("[data-key]")?.dataset.key;
   if (key) return guess(key);
-  const action = event.target.closest("[data-action]")?.dataset.action;
-  if (action) return ACTIONS[action]();
-  if (event.target.closest("[data-stage]")) stage.tap(event.clientX, event.clientY);
+  const button = event.target.closest("[data-action]");
+  if (button) return ACTIONS[button.dataset.action](button.dataset);
+  if (event.target.closest("[data-stage], [data-pose], .chest")) stage.tap(event.clientX, event.clientY);
 });
 
 window.addEventListener("keydown", (event) => {
@@ -251,18 +464,35 @@ window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && (introSeen || state !== normal)) ACTIONS["dismiss-intro"]();
     return;
   }
+  if (screen) {
+    if (screen === "boss-intro") ACTIONS["skip-intro"]();
+    else if (event.key === "Escape") goBack();
+    return;
+  }
   const letter = normalizeInput(event.key);
   if (!ALPHABET.includes(letter)) return;
   event.preventDefault();
   guess(letter);
 });
 
+// The back button of a phone, or Escape. False means that there was nothing to close.
+function goBack() {
+  if (screen === "wardrobe") ACTIONS["close-wardrobe"]();
+  else if (screen === "chest") document.querySelector("[data-prize]") && closeChest();
+  else if (screen === "boss-intro") ACTIONS["skip-intro"]();
+  else if (newsOpen) nextNews();
+  else if (introOpen) ACTIONS["dismiss-intro"]();
+  else if (state !== normal) ACTIONS["toggle-mode"]();
+  else return false;
+  return true;
+}
+
 // Another tab played on, or the day changed while the page was in the background.
 window.addEventListener("storage", () => {
   if (state !== normal && !state.preview && challengeStatus(state.run.day) !== "new") switchTo(resumeChallenge());
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) return;
+  if (document.hidden || screen || newsOpen) return;
   if (state.preview || challengeOverShown) {
     if (state !== normal && challengeStatus() === "new") return switchTo(previewChallenge());
   }
@@ -297,22 +527,26 @@ async function keepForOffline() {
       urls.add(new URL(`./assets/${file}`, document.baseURI).href);
     }
   }
+  for (const file of ["worlds/obracun-L.webp", "worlds/obracun-L-depth.webp", "worlds/obracun-P.webp", "worlds/obracun-P-depth.webp", "models/boss.glb", "models/chest.glb", "icons/cat-obracun.webp", "icons/items.webp", "icons/worn.webp"]) {
+    urls.add(new URL(`./assets/${file}`, document.baseURI).href);
+  }
   for (const url of urls) await fetch(url);
 }
 
 async function start() {
   prepareGame(state, ALPHABET);
   view.update(state);
+  // Today's challenge may have been finished before there was a wardrobe.
+  if (challengeStatus() === "done") recordChallenge(resumeChallenge());
+  news = [];
 
   const native = await setupNative({
     onBack() {
-      if (introOpen) ACTIONS["dismiss-intro"]();
-      else if (state !== normal) ACTIONS["toggle-mode"]();
-      else return false;
-      return true;
+      return goBack();
     }
   });
   stage = await createStage();
+  stage.setOutfit(outfitOf(wardrobe));
   layout();
   syncStage();
 
@@ -331,7 +565,9 @@ async function start() {
   document.querySelector("#boot").classList.add("done");
   window.setTimeout(() => document.querySelector("#boot")?.remove(), 700);
   native.ready();
-  stage.preload([...state.run.selectedCategoryIds, "izziv"]);
+  stage.preload([...state.run.selectedCategoryIds, "obracun", "izziv"]);
+  Promise.resolve(stage.loadBoss()).catch(() => {});
+  loadAtlas().catch(() => (atlas = null));
 
   if (!isNative() && "serviceWorker" in navigator && window.isSecureContext) {
     keepForOffline().catch(() => {});

@@ -40,6 +40,12 @@ export function renderRules(firstVisit) {
             "Zaključena črka: +250 točk.",
             "Popolna črka prinese dodaten bonus."
           ])}
+          ${card("cat-obracun", "Obračun in omara", [
+            "Po vsaki zaključeni črki pride Črni Brk še z eno besedo. Dovoljene so 4 napake.",
+            "Vsaka prava črka prereže nit vrvi. Po prvi napaki ti Črni Brk zagode eno od svojih zvijač.",
+            "Če zmagaš, dobiš +300 točk in odpreš njegovo skrinjo. Če izgubiš, ti vzame klobuk, življenja pa ne.",
+            "Klobuki, brki in rute te čakajo v omari. Dobiš jih iz skrinje ali z dosežki."
+          ])}
           ${card("cat-izziv", "Dnevni izziv", [
             "Gumb z lobanjo odpre 12 težkih besed. Na dan imaš samo en poskus."
           ])}

@@ -103,7 +103,8 @@ export function createGameState(profile) {
       lastPerfectBonus: 0,
       lastLifeGained: false,
       hintRevealedLetter: "",
-      finalSummary: null
+      finalSummary: null,
+      boss: null
     },
     effects: createEmptyEffects()
   };
@@ -115,6 +116,8 @@ export function createEmptyEffects() {
     wrongLetter: "",
     hintRevealedLetter: "",
     hintUnavailable: false,
+    lockedLetter: "",
+    trick: "",
     pulseMistakes: false,
     bumpStage: false,
     pulseBanner: false,

@@ -1,12 +1,12 @@
 // Raw Blender GLBs -> quantised + meshopt-compressed GLBs in assets/models.
-// node tools/optimize-models.mjs <hangman.glb> <items dir>
+// node tools/optimize-models.mjs <dir with hangman.glb, wardrobe.glb, boss.glb, chest.glb> <items dir>
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { dedup, joinPrimitives, meshopt, prune, simplify, weld } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
-import { mkdirSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, statSync } from "node:fs";
 
-const [hangman, items] = process.argv.slice(2);
+const [models, items] = process.argv.slice(2);
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
   "meshopt.decoder": MeshoptDecoder,
@@ -65,9 +65,11 @@ async function run(src, dst, ratio, error, lite = false) {
   console.log(dst, Math.round(statSync(dst).size / 1024) + " KB", tris + " tris");
 }
 
-await run(hangman, "assets/models/hangman.glb", 0.72, 0.0003);
-await run(hangman, "assets/models/hangman-lite.glb", 0.09, 0.012, true);
-for (const cat of ["hrana", "zival", "predmet", "drzava", "poklic", "mesto", "izziv"]) {
+// Carved models are light already, and their hard planes must not be simplified.
+for (const name of ["hangman", "wardrobe", "boss", "chest"]) {
+  if (existsSync(`${models}/${name}.glb`)) await run(`${models}/${name}.glb`, `assets/models/${name}.glb`, 1, 0, true);
+}
+if (items) for (const cat of ["hrana", "zival", "predmet", "drzava", "poklic", "mesto", "izziv"]) {
   await run(`${items}/items-${cat}.glb`, `assets/models/items-${cat}.glb`, 0.55, 0.0015);
   await run(`${items}/items-${cat}.glb`, `assets/models/items-${cat}-lite.glb`, 0.1, 0.012, true);
 }

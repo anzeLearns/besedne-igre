@@ -1,663 +1,330 @@
-"""Cowboy + gallows.  Every part of the drawing is its own node so the game can
-animate it.  Run: python hangman.py out.glb [preview.png]"""
-import sys, os
+"""Gallows and cowboy.  python hangman.py out.glb [preview.png]
+Every node has its origin at the joint it turns around.  Pupils and lids are
+modelled on a unit ball: the game puts them into a frame with the size EYE of
+the eyeball, so that they glide over the egg shape without sinking in."""
+import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lib import *
-
-out = os.path.abspath(sys.argv[1])
-prev = os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 else None
-FAST = "--fast" in sys.argv
-reset()
-random.seed(4)
-np.random.seed(4)
-
-SKIN, SKIN2, BLUSH = rgb("#f0b184"), rgb("#d98a5e"), rgb("#e2725a")
-HAIR, HAIR2 = rgb("#4a2415"), rgb("#7a4022")
-HAT, HAT2 = rgb("#7a4a28"), rgb("#54301a")
-RED, RED2 = rgb("#d8342c"), rgb("#a81d20")
-SHIRT, SHIRT2 = rgb("#3f8fb8"), rgb("#2c6d95")
-VEST, VEST2 = rgb("#8a5630"), rgb("#5f371d")
-JEAN, JEAN2 = rgb("#35507c"), rgb("#263a5e")
-BOOT, BOOT2 = rgb("#6a351c"), rgb("#3c1d10")
-GLOVE = rgb("#e0a95a")
-GOLD = rgb("#f7bd3c")
-CREAM = rgb("#f7ecd2")
-
-parts = {}
-HZ = 1.18   # neck joint height, feet at 0
-
-
-def solid(c):
-    return lambda co: np.tile(np.array(c, float), (len(co), 1))
-
-
-# ------------------------------------------------------------------ head
-def skin_col(co):
-    c = np.tile(np.array(SKIN), (len(co), 1))
-    x, y, z = co.T
-    for s in (-1, 1):
-        d = np.sqrt((x - s * .30) ** 2 + (z - (HZ + .29)) ** 2)
-        c = mix(c, BLUSH, .55 * smooth(.17, .02, d) * (y < -.05))
-    st = smooth(HZ + .27, HZ + .12, z + .05 * np.abs(x)) * (y < .25)       # stubble
-    c = mix(c, rgb("#b98265"), .75 * st)
-    return c
-
-
-def head():
-    H = HZ + .40
-    skull = ell((.44, .40, .43), (0, 0, H), e1=.82, e2=.86, n=90)
-    jaw = ell((.40, .37, .27), (0, -.02, HZ + .20), e1=.8, e2=.8, n=90)
-    chin = ell((.17, .12, .11), (0, -.31, HZ + .06), n=40)
-    neck = tube([(0, .02, HZ - .16), (0, .02, HZ + .1)], .17)
-    face = remesh(join([skull, jaw, chin, neck]), .014, 14)
-    paint(face, skin_col)
-    ears = []
-    for s in (-1, 1):
-        e = ell((.075, .10, .125), (s * .455, .02, H - .05), SKIN, rot=(0, s * 14, 0), n=36)
-        deform(e, lambda c, s=s: c - np.array([s * .05, 0, 0]) * (smooth(.09, .02, np.linalg.norm((c - (s * .50, -.02, H - .05)) * (0.6, 1, .8), axis=1)))[:, None])
-        paint(e, lambda c, s=s: mix(solid(SKIN)(c), BLUSH, .5 * smooth(.10, .02, np.linalg.norm((c - (s * .5, -.03, H - .05)), axis=1))))
-        ears.append(e)
-    nose = join([ell((.115, .13, .10), (0, -.45, H - .115), n=48), ell((.06, .07, .055), (-.085, -.40, H - .145), n=30),
-                 ell((.06, .07, .055), (.085, -.40, H - .145), n=30), ell((.06, .08, .12), (0, -.38, H - .03), n=30)])
-    nose = remesh(nose, .009, 8)
-    paint(nose, lambda c: mix(solid(SKIN)(c), BLUSH, .55 * smooth(-.38, -.56, c[:, 1])))
-    # hair: back of the head and sideburns, combed strands
-    hair = []
-    for i in range(46):
-        a = math.radians(-8 + 196 * i / 45)
-        x, y = math.cos(a) * .43, math.sin(a) * .40
-        ln = .40 + random.uniform(-.03, .03) if 0.2 < a < 2.95 else .33
-        top = H + .12
-        pts = [(x * .97, y * .97 - .0, top), (x * 1.07, y * 1.07, top - ln * .35), (x * 1.06, y * 1.06, top - ln * .7),
-               (x * 1.10, y * 1.12, top - ln)]
-        hair.append(tube(pts, [.05, .052, .042, .012], mix(HAIR, HAIR2, random.random() * .5), seg=10, sub=5))
-    ob = join([face, *ears, nose, *hair], "head")
-    ob.data.materials[0] = material(rough=.55, sss=0)
-    return ob
-
-
-parts["head"] = head()
-parts["head"]["pivot"] = (0, 0, HZ)
-
-EY = HZ + .43
-eye_c = {}
-for s, n in ((-1, "R"), (1, "L")):
-    c = np.array((s * .152, -.318, EY))
-    eye_c[n] = c
-    ball = ell((.128, .118, .138), c, "#fbfaf4", n=56, rough=.18, coat=.6)
-    parts["eye" + n] = ball
-    parts["eye" + n]["pivot"] = tuple(c)
-    # iris + pupil + glint sit on the ball surface
-    iris = ell((.066, .030, .070), c + (0, -.100, 0), "#4a2a16", n=36, rough=.15, coat=.8)
-    paint(iris, lambda q, c=c: mix(np.tile(rgb("#150a06"), (len(q), 1)), rgb("#7d4a22"),
-                                   smooth(.031, .037, np.hypot(q[:, 0] - c[0], q[:, 2] - c[2]))))
-    gl = ell((.017, .008, .019), c + (-.024, -.127, .028), "#ffffff", n=16, rough=.1, emit=.6)
-    gl2 = ell((.008, .005, .009), c + (.022, -.127, -.026), "#ffffff", n=12, rough=.1, emit=.6)
-    parts["pupil" + n] = join([iris, gl, gl2])
-    parts["pupil" + n]["pivot"] = tuple(c)
-    # eyelid: half dome, rotated about the eye centre to blink
-    lid = grid(lambda u, v, c=c: (c[0] + .139 * math.cos(v * math.pi / 2) * math.cos(u * TAU),
-                                  c[1] + .143 * math.cos(v * math.pi / 2) * math.sin(u * TAU),
-                                  c[2] + .143 * math.sin(v * math.pi / 2)), 48, 16, color=SKIN2)
-    modify(lid, "SOLIDIFY", thickness=.010, offset=1)
-    paint(lid, mix(SKIN, SKIN2, .55))
-    parts["lid" + n] = lid
-    parts["lid" + n]["pivot"] = tuple(c)
-    # knocked-out cross
-    ko = join([tube([c + (-.070, -.108, -.072), c + (0, -.136, 0), c + (.070, -.108, .072)], .022, "#24120c", rough=.4),
-               tube([c + (.070, -.108, -.072), c + (0, -.136, 0), c + (-.070, -.108, .072)], .022, "#24120c", rough=.4)])
-    parts["ko" + n] = ko
-    parts["ko" + n]["pivot"] = tuple(c)
-    br = []
-    for i in range(9):
-        t = i / 8
-        x = s * (.03 + .24 * t)
-        z = EY + .185 + .055 * math.sin(t * 2.6)
-        y = -.415 + .10 * t * t
-        br.append(tube([(x, y, z - .015), (x + s * .035, y - .012, z + .02), (x + s * .085, y + .012, z + .025)],
-                       [.030, .034, .008], mix(HAIR, HAIR2, .15 + .35 * random.random()), seg=10, sub=5))
-    parts["brow" + n] = join(br)
-    parts["brow" + n]["pivot"] = (s * .15, -.38, EY + .19)
-
-
-def moustache():
-    ob = []
-    z0 = HZ + .195
-    for s in (-1, 1):
-        for i in range(15):
-            t = i / 14 - .5
-            th = t * 2.2
-            sp = .050 * math.sin(th), .072 * math.cos(th) * (1 if t > 0 else 1)
-            dy, dz = -.055 * math.cos(th), .075 * math.sin(th)
-            j = random.uniform(-.008, .008)
-            pts = [(s * .010, -.425 + dy * .35, z0 + .02 + dz * .35),
-                   (s * .10, -.455 + dy, z0 + dz + .012),
-                   (s * .22, -.420 + dy * .9, z0 - .040 + dz * .85),
-                   (s * .335, -.350 + dy * .5, z0 - .020 + dz * .45 + j),
-                   (s * .400, -.325 + dy * .25, z0 + .065 + dz * .2 + j),
-                   (s * .375, -.335 + dy * .1, z0 + .125 + dz * .1 + j)]
-            ob.append(tube(pts, [.030, .036, .034, .024, .015, .006], mix(HAIR, HAIR2, .1 + .6 * random.random()), seg=10, sub=7, rough=.45))
-    return join(ob)
-
-
-parts["moustache"] = moustache()
-parts["moustache"]["pivot"] = (0, -.40, HZ + .20)
-
-# mouth: open O with tongue and two teeth, hidden mostly under the moustache
-mz = HZ + .108
-mouth = ell((.092, .045, .062), (0, -.392, mz), "#4b0f12", n=32, rough=.5)
-tongue = ell((.056, .022, .024), (0, -.424, mz - .022), "#e8606a", n=24, rough=.35)
-tooth = box((.07, .02, .026), (0, -.424, mz + .034), "#fff8e8", bev=.008, rough=.25)
-parts["mouth"] = join([mouth, tongue, tooth])
-parts["mouth"]["pivot"] = (0, -.38, mz + .05)
-
-
-# ------------------------------------------------------------------ hat
-def hat():
-    bz = HZ + .665
-    # crown with a front pinch
-    prof = [(.415, 0), (.42, .06), (.40, .20), (.375, .33), (.335, .42), (.23, .455), (.10, .425), (0, .41)]
-    crown = lathe(prof, HAT, seg=120, sub=9, rough=.85)
-
-    def cr(c):
-        x, y, z = c.T
-        h = smooth(.10, .45, z)
-        c[:, 1] = y * 1.06 + .0
-        c[:, 0] = x * (1 - .22 * h * smooth(.15, -.40, y))          # pinch
-        c[:, 2] = z - .085 * smooth(.16, 0, np.abs(x)) * smooth(.25, .45, z)   # centre crease
-        return c
-    deform(crown, cr)
-    n = 128
-
-    def brim_f(u, v):
-        a, r = u * TAU, .36 + .46 * v
-        x, y = math.cos(a) * r * 1.03, math.sin(a) * r * .98
-        side = abs(math.cos(a)) ** 1.6
-        lift = (v ** 1.9) * (.30 * side - .075 * (1 - side)) + .012 * math.sin(a * 5) * v
-        return (x * (1 - .10 * side * v * v), y, lift)
-    brim = grid(brim_f, n, 26, color=HAT, rough=.85)
-    modify(brim, "SOLIDIFY", thickness=.034, offset=0)
-    modify(brim, "BEVEL", width=.013, segments=3, limit_method="ANGLE")
-    # stitched edge
-    st = []
-    for i in range(64):
-        a0, a1 = i / 64, (i + .55) / 64
-        p = [np.array(brim_f(a, .93)) + (0, 0, .020) for a in (a0, (a0 + a1) / 2, a1)]
-        st.append(tube(p, .0065, "#e8c48a", seg=6, sub=2))
-    band = lathe([(.424, .015), (.436, .02), (.438, .06), (.432, .105), (.418, .11)], RED2, seg=120, sub=4, rough=.6)
-    deform(band, lambda c: c * (1, 1.06, 1))
-    paint(band, lambda c: mix(solid(RED2)(c), RED, .5 + .5 * np.sin(c[:, 2] * 120)))
-    star = prism(star_pts(5, .088, .042), .034, GOLD, bev=.010, loc=(0, -.475, .075), rot=(-6, 0, 0), rough=.22, metal=.9)
-    studs = [ell(.013, (math.cos(a) * .441, math.sin(a) * .465, .062), GOLD, n=12, rough=.25, metal=.9)
-             for a in np.linspace(0, TAU, 25)[:-1] if abs(a - 1.5 * math.pi) > .3]
-    feather = join([tube([(.40, .06, .05), (.50, .10, .28), (.47, .20, .52)], [.012, .010, .004], "#f7ecd2", seg=8)] +
-                   [tube([(.40 + .10 * math.sin(t * 1.9), .06 + .14 * t * t, .10 + .42 * t),
-                          (.40 + .10 * math.sin(t * 1.9) + sd * .055 * math.sin(.35 + t * 2.6), .06 + .14 * t * t + .008, .16 + .42 * t)],
-                         [.016, .004], mix(rgb("#ffffff"), rgb("#e8443a"), smooth(.5, .8, t)), seg=6, sub=3)
-                    for t in np.linspace(.08, .97, 26) for sd in (-1, 1)])
-
-    def fel(c):
-        n = fbm(c, 9, 3)
-        base = mix(solid(HAT)(c), HAT2, np.clip(.25 + .9 * n, 0, 1) * .55)
-        return mix(base, rgb("#a87445"), .5 * smooth(.25, .5, c[:, 2]) * (.6 + n))
-    paint(crown, fel)
-    paint(brim, fel)
-    ob = join([crown, brim, *st, band, star, *studs, feather])
-    place(ob, rot=(-7, 0, 0))
-    place(ob, loc=(0, .015, bz))
-    return ob
-
-
-def star_pts(n, R, r, rot=0.0):
-    return [((R if i % 2 == 0 else r) * math.sin(TAU * i / (2 * n) + rot), (R if i % 2 == 0 else r) * math.cos(TAU * i / (2 * n) + rot))
-            for i in range(2 * n)]
-
-
-parts["hat"] = hat()
-parts["hat"]["pivot"] = (0, 0, HZ + .67)
-
-
-# ------------------------------------------------------------------ torso
-def plaid(co):
-    x, y, z = co.T
-    a = np.arctan2(y, x) * .36
-    c = solid(SHIRT)(co)
-    sx = smooth(.35, .75, np.abs(np.sin(a * 24)))
-    sz = smooth(.35, .75, np.abs(np.sin(z * 24)))
-    c = mix(c, SHIRT2, .75 * sx)
-    c = mix(c, SHIRT2, .75 * sz)
-    line = np.maximum(smooth(.10, .04, np.abs(np.sin(a * 24))), smooth(.10, .04, np.abs(np.sin(z * 24))))
-    return mix(c, CREAM, .55 * line)
-
-
-def leather(a, b, sc=7):
-    def f(co):
-        n = fbm(co, sc, 4)
-        return mix(solid(a)(co), b, np.clip(.35 + 1.1 * n, 0, 1))
-    return f
-
-
-def denim(co):
-    n = fbm(co * (1, 1, .35), 22, 2)
-    c = mix(solid(JEAN)(co), JEAN2, np.clip(.4 + n, 0, 1))
-    return mix(c, rgb("#7d9cc9"), .38 * smooth(.05, -.16, co[:, 1]) * smooth(.15, .35, co[:, 2]) * smooth(.62, .4, co[:, 2]))
-
-
-BR = [(0, .47), (.22, .48), (.30, .56), (.335, .70), (.32, .86), (.275, 1.00), (.18, 1.10), (.10, 1.13), (0, 1.13)]
-
-
-def belly(c):
-    c[:, 1] = c[:, 1] * .84 - .05 * np.exp(-((c[:, 2] - .70) / .16) ** 2) * (c[:, 1] < 0)
-    return c
-
-
-def torso():
-    body = deform(lathe(BR, seg=180, sub=16, rough=.8), belly)
-    displace(body, .012, 6, 2)
-    paint(body, plaid)
-    # open vest: shell over the torso with a gap at the front
-    vp = catmull([(.325, .50), (.345, .57), (.375, .70), (.360, .86), (.315, 1.00), (.225, 1.095)], 9)
-
-    def vf(u, v):
-        gap = .62 - .30 * v + .20 * (1 - v) ** 6
-        a = -math.pi / 2 + gap + u * (TAU - 2 * gap)
-        i = v * (len(vp) - 1)
-        k = min(int(i), len(vp) - 2)
-        r, z = vp[k] * (1 - (i - k)) + vp[k + 1] * (i - k)
-        return (r * math.cos(a), r * math.sin(a), z)
-    vest = deform(grid(vf, 110, 44, rough=.7), belly)
-    modify(vest, "SOLIDIFY", thickness=.032, offset=1)
-    modify(vest, "BEVEL", width=.010, segments=2, limit_method="ANGLE")
-    displace(vest, .008, 9, 3)
-    paint(vest, leather(VEST, VEST2))
-    extra = []
-    # vest edge stitching
-    for u in (.018, .982):
-        for i in range(17):
-            v0 = .05 + .9 * i / 17
-            p = np.array([np.array(vf(u, v0 + d)) * (1.095, 1.095, 1) for d in (0, .016, .032)])
-            extra.append(tube(belly(p), .0055, "#e9c388", seg=6, sub=2))
-    for z in (.62, .72, .82, .92):                                      # shirt buttons
-        r = np.interp(z, [b[1] for b in BR[1:-1]], [b[0] for b in BR[1:-1]])
-        y = belly(np.array([[0, -r, z]]))[0, 1]
-        extra.append(ell((.021, .010, .021), (0, y - .012, z), CREAM, n=16, rough=.3))
-    sb = prism(star_pts(6, .070, .038), .026, GOLD, bev=.008, rough=.2, metal=.95)   # deputy star
-    tips = [ell(.013, (.070 * math.sin(TAU * i / 6), 0, .070 * math.cos(TAU * i / 6)), GOLD, n=12, rough=.2, metal=.95) for i in range(6)]
-    dot = ell((.024, .018, .024), (0, -.010, 0), "#ffdf80", n=20, rough=.2, metal=.95)
-    extra.append(place(join([sb, *tips, dot]), (.205, -.300, .895), (-14, 0, 34)))
-    # belt, buckle
-    belt = deform(lathe([(.318, .515), (.334, .52), (.336, .56), (.334, .60), (.318, .605)], BOOT2, seg=120, sub=4, rough=.5), belly)
-    paint(belt, leather(BOOT, BOOT2, 12))
-    fy = belly(np.array([[0, -.336, .56]]))[0, 1]
-    bk = ell((.095, .026, .068), (0, fy - .016, .56), GOLD, e2=1, e1=.6, n=40, rough=.2, metal=.95)
-    bk2 = tube([(.082 * math.cos(a), fy - .032, .56 + .056 * math.sin(a)) for a in np.linspace(0, TAU, 17)[:-1]], .010, "#ffe08a", closed=True, rough=.2, metal=.95)
-    bk3 = prism(star_pts(5, .042, .019), .016, "#fff0b8", bev=.004, loc=(0, fy - .044, .56), rough=.2, metal=.9)
-    # hips
-    hips = deform(lathe([(0, .36), (.16, .37), (.27, .43), (.312, .52), (.30, .56), (0, .56)], seg=96, sub=8, rough=.85), lambda c: c * (1, .84, 1))
-    paint(hips, denim)
-    # bandana: collar ring, front triangle, knot at the side
-    ring = tube([(.205 * math.cos(a), .185 * math.sin(a) - .005, 1.12 + .018 * math.sin(3 * a)) for a in np.linspace(0, TAU, 15)[:-1]],
-                .066, RED, closed=True, seg=22, sub=10, rough=.75, twist=lambda t, a: 1 + .13 * math.sin(a * 4 + t * 34))
-
-    def tri(u, v):
-        w = .235 * (1 - v ** 1.15)
-        x = (u - .5) * 2 * w
-        y = -.250 - .085 * math.sin(min(1, v * 1.3) * math.pi / 2) + .30 * x * x * 4 * (1 - .4 * v) - .012 * math.sin(u * 14 + 1) * (1 - v)
-        return (x, y, 1.13 - .27 * v)
-    kerch = grid(tri, 170, 110, rough=.75)
-    modify(kerch, "SOLIDIFY", thickness=.022, offset=0)
-
-    def dots(co):
-        c = mix(solid(RED)(co), RED2, np.clip(fbm(co, 6, 2) + .2, 0, 1))
-        gx, gz = co[:, 0] * 15 + 50, co[:, 2] * 15 + 50
-        gx = gx + .5 * (np.floor(gz) % 2)
-        d = np.hypot(gx % 1 - .5, gz % 1 - .5)
-        return mix(c, CREAM, smooth(.26, .20, d) * (co[:, 1] < -.2))
-    paint(kerch, dots)
-    paint(ring, lambda co: mix(solid(RED)(co), RED2, np.clip(fbm(co, 7, 2) + .25, 0, 1)))
-    knot = [ell((.052, .05, .05), (-.03, .235, 1.11), RED, n=30, rough=.75),
-            tube([(-.03, .25, 1.11), (-.12, .33, 1.02), (-.15, .31, .90)], [.03, .055, .02], RED, flat=.35, rough=.75),
-            tube([(-.03, .25, 1.11), (.06, .33, 1.00), (.10, .31, .92)], [.03, .055, .02], RED2, flat=.35, rough=.75)]
-    return join([body, vest, *extra, belt, bk, bk2, bk3, hips, ring, kerch, *knot])
-
-
-parts["torso"] = torso()
-parts["torso"]["pivot"] = (0, 0, HZ)
-
-# ------------------------------------------------------------------ arms (upper + fore with elbow)
-SH = np.array((.315, .0, .985))
-EL = np.array((.545, .02, .775))
-WR = np.array((.735, -.05, .575))
-
-
-def arm(s):
-    # rolled sleeve
-    up = tube([SH - (.05, 0, -.03), SH + (EL - SH) * .35, SH + (EL - SH) * .75, EL], [.125, .118, .102, .092], seg=84, sub=26, rough=.8)
-    displace(up, .014, 9, 2)
-    paint(up, lambda c: plaid((c - SH) * (1, 1, 1) + (0.2, .3, .02)))
-    d = (EL - SH) / np.linalg.norm(EL - SH)
-    fo_d = (WR - EL) / np.linalg.norm(WR - EL)
-    fore = tube([EL - fo_d * .02, EL + (WR - EL) * .4, EL + (WR - EL) * .75, WR], [.090, .096, .080, .072], seg=72, sub=22, rough=.8)
-    displace(fore, .010, 9, 2)
-    paint(fore, lambda c: plaid((c - EL) + (0.2, .3, .02)))
-    # leather cuff of the glove, flared
-    cuff = tube([WR - fo_d * .10, WR - fo_d * .03, WR + fo_d * .05], [.128, .102, .078], seg=40, sub=8, caps=False, rough=.6)
-    modify(cuff, "SOLIDIFY", thickness=.020, offset=0)
-    paint(cuff, leather(GLOVE, mix(GLOVE, BOOT, .5), 9))
-    fr = [tube([WR - fo_d * .10 + off, WR - fo_d * .125 + off * 1.35], [.013, .006], GLOVE, seg=6, sub=3, rough=.7)
-          for a in np.linspace(0, TAU, 15)[:-1]
-          for off in [(np.cross(fo_d, (0, 1, 0)) * math.cos(a) + np.array((0, 1, 0)) * math.sin(a)) * .128]]
-    st = prism(star_pts(5, .036, .016), .012, GOLD, bev=.004, loc=WR - fo_d * .03 + (0.02, -.105, .012), rot=(0, 0, 10), rough=.25, metal=.9)
-    # hand: palm, 4 fingers, thumb -> voxel union
-    side = np.array((fo_d[2], 0, -fo_d[0]))          # in-plane perpendicular
-    P = WR + fo_d * .115
-    h = [ell((.088, .062, .082), P, n=36), tube([WR + fo_d * .02, P], .062)]
-    for i, (o, ln, sp) in enumerate(((-.056, .115, -.50), (-.019, .140, -.15), (.020, .135, .18), (.054, .110, .52))):
-        b = P + side * o + fo_d * .045
-        dr = fo_d * math.cos(sp) + side * math.sin(sp)
-        h.append(tube([b, b + dr * ln * .55 + (0, -.010, 0), b + dr * ln + (0, -.035, 0)], [.031, .031, .026], seg=16))
-    b = P - side * .055 + (0, -.02, 0)
-    h.append(tube([b - fo_d * .03, b - side * .055 + (0, -.03, 0) + fo_d * .015, b - side * .085 + (0, -.05, 0) + fo_d * .055], [.034, .033, .027], seg=16))
-    hand = remesh(join(h), .0075, 10)
-    hand.data.materials[0] = material(rough=.6)
-    paint(hand, leather(GLOVE, mix(GLOVE, BOOT, .35), 11))
-    U, F = up, join([fore, cuff, *fr, st, hand])
-    if s < 0:
-        for o in (U, F):
-            place(o, scale=(-1, 1, 1))
-    k = np.array((s, 1, 1))
-    return U, F, tuple(SH * k), tuple(EL * k)
-
-
-for s, n in ((-1, "R"), (1, "L")):
-    U, F, a, b = arm(s)
-    parts["armUp" + n], parts["armLo" + n] = U, F
-    U["pivot"], F["pivot"] = a, b
-
-# ------------------------------------------------------------------ legs
-HP = np.array((.150, 0, .455))
-KN = np.array((.165, -.005, .265))
-
-
-def leg(s):
-    up = tube([HP + (-.01, 0, .05), HP + (.006, -.01, -.08), KN], [.155, .142, .112], seg=40, sub=16, rough=.85)
-    displace(up, .012, 10, 2)
-    paint(up, denim)
-    # boot: shaft + foot, voxel union
-    shaft = tube([(.165, .01, .235), (.166, .012, .16), (.167, .015, .085)], [.128, .112, .100], seg=40, sub=10)
-    foot = ell((.098, .175, .078), (.172, -.085, .068), e1=.85, e2=.9, n=60)
-    toe = ell((.078, .105, .052), (.175, -.205, .058), n=40)
-    b = remesh(join([shaft, foot, toe]), .0095, 12)
-    deform(b, lambda c: np.column_stack([c[:, 0], c[:, 1], np.maximum(c[:, 2], .022) + .045 * smooth(-.18, -.32, c[:, 1])]))
-    b.data.materials[0] = material(rough=.42, coat=.25)
-
-    def bc(c):
-        base = leather(BOOT, BOOT2, 9)(c)
-        ang = np.arctan2(c[:, 1] - .01, c[:, 0] - .166)
-        zig = .165 + .022 * np.abs(((ang * 7 / math.pi) % 1) * 2 - 1)
-        return mix(base, GOLD, .75 * smooth(.0065, .003, np.abs(c[:, 2] - zig)))
-    paint(b, bc)
-    rim = tube([(.165 + .130 * math.cos(a), .01 + .130 * math.sin(a), .245 + .022 * abs(math.cos(a)) ** 2 * 1) for a in np.linspace(0, TAU, 21)[:-1]],
-               .014, "#c98a4a", closed=True, seg=12, rough=.5)
-    sole = prism([(.172 + x, -(-.085 + y)) for x, y in [(.085, .16), (.10, .02), (.105, -.10), (.075, -.215), (.0, -.262), (-.07, -.215), (-.095, -.10), (-.088, .02), (-.08, .16), (0, .19)]],
-                 .034, BOOT2, bev=.008, spline=True, rough=.7)
-    place(sole, rot=(-90, 0, 0))
-    deform(sole, lambda c: np.column_stack([c[:, 0], c[:, 1], c[:, 2] + .022 + .045 * smooth(-.18, -.32, c[:, 1])]))
-    heel = box((.135, .10, .055), (.170, .055, -.010), BOOT2, bev=.014, rough=.7)
-    # spur
-    band = tube([(.075, -.02, .085), (.09, .09, .080), (.170, .135, .078), (.25, .09, .080), (.268, -.02, .085)], .011, "#d9dde3", seg=8, rough=.2, metal=1)
-    arm_ = tube([(.170, .13, .078), (.170, .185, .088)], .010, "#d9dde3", seg=8, rough=.2, metal=1)
-    wheel = prism(star_pts(8, .046, .024), .012, GOLD, bev=.003, loc=(0, 0, 0), rot=(0, 0, 90), rough=.2, metal=.95)
-    place(wheel, (.170, .205, .090))
-    U, L = up, join([b, rim, sole, heel, band, arm_, wheel])
-    if s < 0:
-        for o in (U, L):
-            place(o, scale=(-1, 1, 1))
-    k = np.array((s, 1, 1))
-    return U, L, tuple(HP * k), tuple(KN * k)
-
-
-for s, n in ((-1, "R"), (1, "L")):
-    U, L, a, b = leg(s)
-    parts["legUp" + n], parts["legLo" + n] = U, L
-    U["pivot"], L["pivot"] = a, b
+from carved import *
 
 # ------------------------------------------------------------------ gallows
-W1, W2, W3 = rgb("#b5763f"), rgb("#7c4722"), rgb("#dba266")
+PT, PX0, PX1, D = .62, -1.80, 1.19, 1.24                    # deck height, left, right, depth
+CX, CZ = .17, 1.12                                          # where the cowboy hangs
+SEAMS = [PX0, -1.31, -.82, -.33, CX, .67, PX1]              # planks; the 4th and 5th are the trapdoor
+POX, BZ = -1.34, 4.28                                       # post and beam
+HOOK, END = 4.08, 3.82                                      # rope leaves the beam, rope reaches the noose
+NECK, HZ, RR, HAT = 1.13, 1.58, 1.10, 2.095                 # neck joint, middle of the head, scarf, hat
 
 
-def wood(axis, seed, base=W1):
-    sc = [16, 16, 16]
-    sc[axis] = .55
-
-    def f(co):
-        n = fbm(co * sc, 1.0, 4, seed)
-        ring_ = np.abs(np.sin((n * 3.2 + co[:, (axis + 1) % 3] * 9) * 3.0))
-        c = mix(np.tile(np.array(base), (len(co), 1)), W2, .70 * (1 - smooth(0, .45, ring_)))
-        c = mix(c, W3, .45 * smooth(.6, 1, ring_))
-        for k in range(2):                                           # knots
-            r = np.random.RandomState(int(seed * 10) + k)
-            p = co[r.randint(len(co))]
-            q = co - p
-            q[:, axis] *= .5
-            d = np.linalg.norm(q, axis=1)
-            c = mix(c, W2 if k else rgb("#5a3015"), .8 * smooth(.055, .02, d))
-        return c
-    return f
-
-
-def plank(size, loc, axis, seed, rot=(0, 0, 0), base=W1, bev=.025, dens=.028):
-    b = box(size, bev=bev, seg=3, dens=dens if not FAST else .08, rough=.72)
-    sc = np.array([14., 14, 14])
-    sc[axis] = .6
-    n = fbm(coords(b) * sc, 1, 3, seed)
-    nn = np.empty(len(b.data.vertices) * 3, np.float32)
-    b.data.vertices.foreach_get("normal", nn)
-    paint(b, wood(axis, seed, base))
-    set_coords(b, coords(b) + nn.reshape(-1, 3) * (np.minimum(n, .15) * .020)[:, None])
-    return place(b, loc, rot)
-
-
-def bolt(loc, rot=(0, 0, 0), r=.045):
-    plate = lathe([(0, 0), (r, 0), (r, .012), (r * .8, .02), (0, .02)], "#4d5560", seg=24, sharp=True, rough=.35, metal=.9)
-    hx = lathe([(0, .015), (r * .55, .015), (r * .55, .042), (r * .4, .05), (0, .05)], "#7f8996", seg=6, sharp=True, rough=.3, metal=.9)
-    return place(place(join([plate, hx]), rot=(90, 0, 0)), loc, rot)
+def plank(i, length, y=0.0, jit=0.0, **k):
+    a, b = SEAMS[i], SEAMS[i + 1]
+    timber(length, b - a - .030, .13, ((a + b) / 2, y, PT - .065), (0, 0, 90 + jit), strokes=1, **k)
 
 
 def base():
-    o = []
-    top = .50
-    # deck planks leave the trapdoor opening free (trap centre x=.28)
-    xs = np.linspace(-1.30, 1.30, 11)
-    w = xs[1] - xs[0]
-    tx0, tx1 = -.10, .68
-    for i, x in enumerate(xs[:-1]):
-        cx = x + w / 2
-        if tx0 < cx < tx1:
-            for y0, y1 in ((-.86, -.40), (.40, .86)):
-                o.append(plank((w - .014, y1 - y0, .085), (cx, (y0 + y1) / 2, top - .04), 1, i + 2.3, base=mix(W1, W3, random.random() * .35)))
+    nail = lambda q: [(s * q, 0) for s in (-1, 1)]
+    for i, (dl, j) in enumerate(((.08, .8), (-.04, -.9), (.03, .5), (0, 0), (0, 0), (.05, -.7))):
+        if i in (3, 4):                                     # strips in front of and behind the trapdoor
+            for s in (-1, 1): plank(i, .20, s * (D / 2 - .10), nails=[(0, 0)], st=3)
         else:
-            o.append(plank((w - .014, 1.72 + random.uniform(-.05, .05), .085), (cx, 0, top - .04), 1, i + 1.1, base=mix(W1, W3, random.random() * .35)))
-    for y in (-.72, .72, -.44, .44):                                    # joists
-        o.append(plank((2.52, .10, .13), (0, y, top - .15), 0, 20 + y, base=mix(W1, W2, .45)))
-    for x in (-1.15, 1.15):
-        for y in (-.70, .70):
-            o.append(plank((.17, .17, .46), (x, y, .20), 2, 30 + x + y, base=mix(W1, W2, .3)))
-            o.append(bolt((x, y - .088, .33)))
-    for y in (-.74,):                                                    # front cross braces
-        for s in (-1, 1):
-            L_ = 1.02
-            o.append(plank((L_, .055, .09), (s * .60, y, .21), 0, 40 + s, rot=(0, s * 17, 0), base=mix(W1, W2, .25)))
-    # steps on the right
-    for i, z in enumerate((.12, .27, .40)):
-        o.append(plank((.24, .74, .06), (1.86 - i * .19, 0, z), 1, 50 + i, base=mix(W1, W3, .3)))
-    for y in (-.36, .36):
-        o.append(plank((.86, .06, .12), (1.62, y, .18), 0, 57 + y, rot=(0, 34, 0), base=mix(W1, W2, .4)))
-    # nails in the deck
-    for x in xs[:-1]:
-        for y in (-.72, .72):
-            o.append(ell((.014, .014, .008), (x + w / 2, y, top + .006), "#5a626c", n=10, rough=.35, metal=.9))
-    return join(o)
+            plank(i, D + dl, 0, j, nails=nail(.47), cut=(random.uniform(-.09, .09), .05))
+    for y in (-.47, .47): timber(PX1 - PX0 - .02, .13, .19, ((PX0 + PX1) / 2, y, PT - .225), col=W2, strokes=2)
+    for x, s in ((PX0 + .20, -1), (PX1 - .20, 1)):
+        for y in (-.50, .50): timber(PT - .10, .22, .22, (x + s * .03, y - (.05 if y < 0 else -.05), (PT - .13) / 2 + .015), (0, 90 + s * 7, 0), taper=-.10, strokes=1, st=3)
+        bolt(x, -.665, PT - .22)
+    for y in (-.30, .30):
+        P = [(PX1 + .02, 0), (PX1 + .74, 0), (PX1 + .72, .13), (PX1 + .40, .16), (PX1 + .37, .35), (PX1 + .02, .37)]
+        chunk(*slab(P, .10, y), W2, "wood", .018, .42, .3)
+    for s in (0, 1): timber(.92 - .02 * s, .40, .09, (PX1 + .22 + .36 * s, 0, .405 - .215 * s), (0, 0, 90 + (1.5, -2)[s]), nails=((-.3, 0), (.3, 0)), st=3)
+
+
+def pole():
+    timber(BZ - PT + .42, .34, .34, (POX, .03, (BZ + PT) / 2 + .12), (0, 90, 0), taper=-.10, jit=.016, strokes=3, st=7, cut=(.12, 0))
+    for sx in (-1, 1): timber(.62, .17, .17, (POX + sx * .24, .02, PT + .20), (0, sx * 58, 0), col=W2, strokes=1, st=3)
+    bolt(POX, -.17, BZ - .03, .068); bolt(POX + .02, -.18, BZ - .92, .060)
+
+
+def beam():
+    timber(2.95, .32, .30, (POX + 1.05, .02, BZ - .02), (0, -1.2, 0), taper=-.10, jit=.014, strokes=3, cut=(-.18, .30), st=6)
+    bolt(POX + .86, -.15, BZ - .02, .060)
+
+
+def support():
+    timber(1.22, .19, .21, (POX + .50, .02, BZ - .56), (0, -47, 0), col=W2, strokes=1)
 
 
 def tufts():
+    for x, y, s in ((-1.62, -.88, 1), (1.02, -.90, .8), (-1.86, .1, .9), (-.2, -.98, .55), (2.10, -.34, .8)):
+        for _ in range(11):
+            a, r, h = random.uniform(0, TAU), random.uniform(0, .11) * s, random.uniform(.13, .27) * s; c, q = math.cos(a), math.sin(a); bx, by = x + r * c, y + r * q
+            chunk(*limb([(bx, by, -.02), (bx + .03 * c, by + .03 * q, h * .6), (bx + .11 * c * s, by + .11 * q * s, h)], [.022, .017, .002], 4), mix(rgb("#4c9a35"), rgb("#a6d450"), random.random()), "matte", 0, 0, .5)
+
+
+def wraps():                                                 # three turns around the beam
+    for i in range(3):
+        x = CX - .075 + .092 * i
+        rope([(x + a, .02 + y, BZ + .03 + z) for a, y, z in ((0, 0, -.205), (0, -.20, -.185), (0, -.21, .18), (0, 0, .20), (0, .20, .18), (0, .20, -.185))], .044, True)
+
+
+def rope_open():                                             # noose waiting: origin = end of the rope
+    rope([(0, 0, .05), (.004, .004, -.12), (0, 0, -.30)], .044)
+    for i in range(4): rope([(.070 * math.cos(a), .070 * math.sin(a), -.30 - .078 * i + .010 * math.sin(a)) for a in np.linspace(0, TAU, 9)[:-1]], .043, True)
+    rope([(.27 * math.sin(a) * (1 - .28 * math.cos(a)), .012 * math.sin(3 * a), -.92 + .35 * math.cos(a)) for a in np.linspace(0, TAU, 21)[:-1]], .044, True)
+
+
+def rope_neck():                                             # origin = neck joint
+    up = END - (CZ + NECK)
+    rope([(.435 * math.cos(a), -.025 + .455 * math.sin(a), .075 * math.sin(a)) for a in np.linspace(0, TAU, 17)[:-1]], .050, True)
+    rope([(0, .42, .06), (.01, .54, .35), (.02, .53, .95), (.02, .36, up - .22), (.02, .06, up - .03), (.02, .04, up + .06)], .046)
+
+
+# ------------------------------------------------------------------- cowboy (feet at 0, faces -Y)
+SK, SKD, HR, SHIRT, DENIM = "#f2ab7c", "#d07c52", "#46200e", "#3f86b8", "#324c80"
+HS = [(-.56, .22, .33, .22, .09), (-.45, .43, .455, .30, .15), (-.16, .515, .46, .36, .16), (.16, .47, .42, .37, .15), (.46, .41, .37, .34, .13)]
+face = lambda z: -float(np.interp(z - HZ, [h[0] for h in HS], [h[2] for h in HS]))
+half = lambda z: float(np.interp(z - HZ, [h[0] for h in HS], [h[1] for h in HS]))
+SIDES = ((1, "L"), (-1, "R"))
+EYES = {}
+for s_, n_ in SIDES:                                         # one eye a bit bigger: worried, a little silly
+    b_ = 1.10 if s_ > 0 else .97; z_ = HZ + .175 + (.012 if s_ > 0 else 0)
+    EYES[n_] = (s_, Vector((s_ * .185, face(z_) + .035, z_)), (.158 * b_, .115, .190 * b_))
+
+
+def head():
+    chunk(*loft([cham(w, f, b, HZ + z, c) for z, w, f, b, c in HS]), lambda c, n: A(rgb(SK)) * .72 + A(rgb("#8a5a4a")) * .28 if c[2] < HZ - .17 and c[1] < .2 else A(rgb(SK)), "skin", .022, .26, .20, 36)
+    z = HZ - .02; f = -face(z)                               # big wedge nose
+    chunk(*loft([cham(.060, f + .035, .0, z + .17, .022), cham(.085, f + .13, .0, z + .05, .03), cham(.165, f + .235, .0, z - .085, .06), cham(.12, f + .15, .0, z - .155, .045)]), lambda c, n: rgb("#e88a62") if c[2] < z else rgb("#ee9e70"), "skin", .016, .36, .15, 20)
+    for s in (-1, 1):
+        E = [(0, -.12), (.075, -.10), (.135, .03), (.12, .13), (.03, .14)]
+        for k, d, c, y in ((1, .10, SK, 0), (.58, .03, SKD, -.055)):
+            xf(chunk(*slab([(s * x * k + s * (.06 * (1 - k)), q * k) for x, q in E], d, y), c, "skin", .014 if k == 1 else .004, .35, .25), (s * (half(HZ + .02) - .02), -.06, HZ + .02), (0, 0, s * 16))
+        P = [(-.075, .30), (.06, .30), (.065, .02), (.01, -.09), (-.055, .01)]
+        chunk(*slab([(s * x, q) for x, q in P], .20, -.20, HZ + .05, s * (half(HZ + .1) - .005)), HR, "matte", .014, .38, .25)
+    chunk(*loft([cham(w, f, b, HZ + z, .15) for z, w, f, b in ((-.34, .38, -.10, .38), (-.20, .50, -.02, .44), (.15, .52, .0, .46), (.46, .46, .10, .42))]), HR, "matte", .02, .35, .3, 25)
+
+
+def eyeball(n):
+    s, c, r = EYES[n]
+    f = lambda u, v: tuple(c + Vector((math.sin(v * math.pi) * math.cos(u * TAU) * r[0], math.sin(v * math.pi) * math.sin(u * TAU) * r[1], math.cos(v * math.pi) * r[2])))
+    soft(grid(f, 36, 22), lambda P: mix(np.tile(A(rgb("#fffaf0")), (len(P), 1)), rgb("#b9b3d6"), .75 * smooth(.25, .85, (P[:, 2] - c.z) / r[2])), "eye")
+
+
+def on_ball(rad, pts):                                       # (right, up) degrees from straight ahead -> unit ball
     o = []
-    for (x, y, s) in ((-1.32, -.84, 1), (1.22, -.86, .8), (-1.40, .1, .9), (.0, -.95, .55), (2.02, -.30, .8)):
-        for k in range(15):
-            a, r = random.uniform(0, TAU), random.uniform(0, .10) * s
-            h = random.uniform(.13, .26) * s
-            bx, by = x + r * math.cos(a), y + r * math.sin(a)
-            o.append(tube([(bx, by, 0), (bx + .03 * math.cos(a), by + .03 * math.sin(a), h * .6), (bx + .10 * math.cos(a) * s, by + .10 * math.sin(a) * s, h)],
-                          [.014, .011, .002], mix(rgb("#4c9a35"), rgb("#a6d450"), random.random()), seg=6, sub=4, flat=.4, rough=.6))
-    return join(o)
+    for a, b in pts:
+        t, p = math.radians(math.hypot(a, b)), math.atan2(b, a); o.append((math.sin(t) * math.cos(p) * rad, -math.cos(t) * rad, math.sin(t) * math.sin(p) * rad))
+    return o
 
 
-parts["base"] = base()
-parts["base"]["pivot"] = (0, 0, 0)
-parts["tufts"] = tufts()
-parts["tufts"]["pivot"] = (0, 0, 0)
+def pupil(n):
+    ring = lambda deg, m=28: [(deg * math.cos(TAU * i / m), deg * math.sin(TAU * i / m)) for i in range(m)]
+    def disc(a, b, rad, col, m=28):
+        R = [on_ball(rad, ring(d)) for d in np.linspace(a, b, 4)] if a else [on_ball(rad, ring(d)) for d in (b * .35, b * .7, b)]
+        V = [p for r in R for p in r]; F = [(j * m + i, j * m + (i + 1) % m, (j + 1) * m + (i + 1) % m, (j + 1) * m + i) for j in range(len(R) - 1) for i in range(m)]
+        if not a: F.append(tuple(range(m))[::-1])
+        soft(make(V, F), col, "eye")
+    disc(0, 16.5, 1.016, "#140805")
+    disc(16.3, 25.2, 1.013, lambda P: mix(np.tile(A(rgb("#5a2c10")), (len(P), 1)), rgb("#cc7a30"), smooth(.25, -.40, P[:, 2])))
+    disc(25, 28, 1.012, "#1c0c06")
+    for x, z, a, k in ((-13, 14.5, .20, 7.0), (11.5, -12.5, .20, 3.2)):   # square lights
+        P = [(x + k * (math.cos(a) * u - math.sin(a) * v), z + k * (math.sin(a) * u + math.cos(a) * v)) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        chunk(on_ball(1.022, P), [(0, 1, 2, 3)], "#ffffff", "glow", 0, 0, 0)
 
 
-def trap(s):
-    o = []
-    w = .385
-    cx = .29 + s * .1955
-    for k in range(3):
-        o.append(plank((w - .01, .245, .06), (cx, -.255 + k * .255, .47), 0, 70 + k + s, base=mix(W1, W3, .55), bev=.018))
-    o.append(plank((.07, .72, .035), (cx - s * .10, 0, .512), 1, 80 + s, base=W2, bev=.012))
-    for y in (-.24, .24):
-        o.append(tube([(cx + s * .19, y - .05, .505), (cx + s * .19, y + .05, .505)], .020, "#59626d", seg=14, rough=.35, metal=.9))
-        o.append(box((.15, .055, .014), (cx + s * .11, y, .505), "#59626d", bev=.005, rough=.35, metal=.9))
-    return join(o)
+def lid(n):                                                  # half shell, edge at eye level
+    m, R = 16, []
+    for e, g in ((0, 1.0), (0, 1.17), (17, 1.16), (45, 1.14), (72, 1.12)):
+        R.append([(math.cos(TAU * i / m) * math.cos(math.radians(e)) * g, math.sin(TAU * i / m) * math.cos(math.radians(e)) * g, math.sin(math.radians(e)) * g) for i in range(m)])
+    chunk(*loft(R), "#dc8c5e", "skin", 0, 0, 0)
 
 
-parts["trapL"], parts["trapR"] = trap(1), trap(-1)
-parts["trapL"]["pivot"] = (.29 + .39, 0, .49)
-parts["trapR"]["pivot"] = (.29 - .39, 0, .49)
-
-PX = -.88
-pole = [plank((.24, .24, 3.72), (PX, .12, .5 + 1.86 - .02), 2, 91, bev=.035, dens=.032)]
-for a in ((.40, .10),):
-    for sx in (-1, 1):
-        pole.append(plank((.09, .13, .60), (PX + sx * .21, .12, .72), 2, 95 + sx, rot=(0, -sx * 24, 0), base=mix(W1, W2, .3), bev=.02))
-for z in (.72, 1.02):
-    pole.append(lathe([(.186, z - .035), (.192, z - .03), (.192, z + .03), (.186, z + .035)], "#4d5560", seg=4, sharp=True, rough=.35, metal=.85))
-    place(pole[-1], (-PX * 0, 0, 0))
-    place(pole[-1], rot=(0, 0, 45))
-    place(pole[-1], (PX, .12, 0))
-for z in (.72, 1.02, 3.55):
-    pole.append(bolt((PX, -.018, z)))
-# coil of spare rope on the post
-for k in range(5):
-    pole.append(tube([(PX + .12 * math.cos(a) * 1.0, -.055 - .012 * (k % 2), 2.02 + .20 * math.sin(a) - .012 * k) for a in np.linspace(0, TAU, 13)[:-1]], .021,
-                     mix(rgb("#e3c08a"), rgb("#b98a4e"), k / 6), closed=True, seg=12, twist=lambda t, a: 1 + .16 * math.sin(a * 3 + t * 150), rough=.9, sub=10))
-pole.append(tube([(PX, .0, 2.22), (PX, -.10, 2.23), (PX, -.115, 2.19)], .018, "#4d5560", rough=.35, metal=.9))
-parts["pole"] = join(pole)
-parts["pole"]["pivot"] = (PX, .12, .5)
-
-BZ = 4.02
-beam = [plank((2.02, .22, .22), (-.02, .12, BZ + .09), 0, 101, bev=.035, dens=.032)]
-for x in (PX, .29):
-    beam.append(bolt((x, .0, BZ + .09)))
-hook = lathe([(.150, -.03), (.156, -.025), (.156, .025), (.150, .03)], "#4d5560", seg=4, sharp=True, rough=.35, metal=.85)
-place(hook, rot=(0, 0, 45))
-beam.append(place(hook, (.29, .12, BZ + .09), (0, 90, 0)))
-beam.append(tube([(.29 + .055 * math.cos(a), .12, BZ - .065 + .055 * math.sin(a)) for a in np.linspace(0, TAU, 13)[:-1]], .016, "#7f8996", closed=True, rough=.3, metal=.95))
-# little lantern on the tip
-lx = .84
-lan = [tube([(lx, .12, BZ - .02), (lx, .12, BZ - .16)], .008, "#4d5560", metal=.9, rough=.35),
-       lathe([(0, .0), (.03, -.01), (.085, -.055), (.09, -.07), (0, -.07)], "#3f4650", seg=32, sharp=True, metal=.8, rough=.4),
-       lathe([(.055, -.07), (.075, -.12), (.075, -.19), (.055, -.24)], "#ffca5c", seg=32, rough=.2, emit=2.2),
-       lathe([(0, -.24), (.085, -.24), (.09, -.26), (.075, -.29), (0, -.29)], "#3f4650", seg=32, sharp=True, metal=.8, rough=.4)]
-for a in range(4):
-    lan.append(tube([(.08 * math.cos(a * math.pi / 2 + .78), .08 * math.sin(a * math.pi / 2 + .78), z) for z in (-.07, -.155, -.24)], .006, "#3f4650", seg=6, metal=.8, rough=.4))
-beam += lan[:1] + [place(o, (lx, .12, BZ - .15)) for o in lan[1:]]
-parts["beam"] = join(beam)
-parts["beam"]["pivot"] = (PX, .12, BZ + .09)
-
-a, b = np.array((PX + .06, .12, 3.18)), np.array((-.10, .12, BZ + .0))
-L_ = np.linalg.norm(b - a)
-sup = plank((L_, .15, .15), (0, 0, 0), 0, 111, bev=.025)
-place(sup, tuple((a + b) / 2), (0, -math.degrees(math.atan2(b[2] - a[2], b[0] - a[0])), 0))
-parts["support"] = join([sup, bolt((a[0] + .06, .035, a[2] + .07)), bolt((b[0] - .08, .035, b[2] - .08))])
-parts["support"]["pivot"] = tuple(a)
-
-# ------------------------------------------------------------------ rope: modelled hanging from the origin
-ROPE, ROPE3 = rgb("#e6c48e"), rgb("#a87c45")
+def squeezed(n):                                             # lost: > <
+    s, c, r = EYES[n]; q = (r[0] * 1.04, r[1] * 1.10, r[2] * .86); m = 12
+    R = [[tuple(c + Vector((math.cos(TAU * i / m) * math.cos(e) * q[0], math.sin(TAU * i / m) * math.cos(e) * q[1], math.sin(e) * q[2]))) for i in range(m)] for e in np.radians((-75, -42, -12, 14, 44, 76))]
+    chunk(*loft(R), "#e6986a", "skin", 0, 0, .25)
+    def at(x, z, k=1.02): return c + Vector((x * q[0], -q[1] * math.sqrt(max(.02, 1 - x * x - z * z)) * k, z * q[2]))
+    line = lambda P, w: chunk(*limb([at(-s * x, z) for x, z in P], w, 6, .8), "#2e0f08", "matte", 0, 0, 0)
+    line([(-.86, .52), (-.35, .27), (.20, .06), (.52, -.03)], [.012, .024, .028, .022]); line([(-.86, -.56), (-.35, -.33), (.20, -.13), (.52, -.03)], [.012, .024, .028, .022])
+    for a, b in (((.62, .30), (.88, .42)), ((.70, -.02), (.98, -.03)), ((.62, -.34), (.86, -.48))): line([a, b], [.011, .005])
 
 
-def ropecol(co):
-    return mix(solid(ROPE)(co), ROPE3, np.clip(.35 + fbm(co, 14, 2), 0, 1) * .8)
+def brow(n):
+    s, c, r = EYES[n]; R = []
+    for x, z, h, d in ((.045, .275, .046, .10), (.17, .285, .062, .12), (.30, .205, .048, .10), (.425, .065, .012, .05)):
+        q = HZ + .175 + z; y = face(min(q, HZ + .44)) + (.05 if x > .35 else 0); R.append([(s * x, y + .03, q - h), (s * x, y - d * .7, q - h * .75), (s * x, y - d, q + h * .1), (s * x, y - d * .55, q + h), (s * x, y + .03, q + h)])
+    chunk(*loft(R), HR, "matte", .010, .40, .25, 25)
 
 
-def rope_t(pts, r, turns, **k):
-    return tube(pts, r, seg=24, rough=.9, twist=lambda t, a: 1 + .17 * math.cos(a * 3 + t * turns * TAU), **k)
+MZ = HZ - .205
 
 
-# unit-length line (0 -> -1), stretched by the game
-line = rope_t([(0, 0, 0), (0, 0, -.33), (0, 0, -.66), (0, 0, -1)], .036, 5.5, sub=36, caps=False)
-parts["ropeLine"] = paint(line, ropecol)
-parts["ropeLine"]["pivot"] = (0, 0, 0)
+def half_moustache(s, B, col, m="matte", bev=.010, y0=-.455, bend=.24, skew=(0, 0, .03, .055, .06, 0, 0, 0, 0), hi=.42):
+    """B: (x, z, half height, depth) from the middle outwards; hard planes meeting in a ridge"""
+    R = []
+    for i, (x, z, h, d) in enumerate(B):
+        y = y0 + bend * max(0, x - .30) ** 1.2; q = MZ + z; k = skew[i]
+        R.append([(s * (x - k), y + .05, q + h), (s * (x - k * .5), y - d * .60, q + h * .72), (s * x, y - d, q + h * .05), (s * (x + k * .5), y - d * .62, q - h * .80), (s * (x + k), y + .05, q - h)])
+    return chunk(*loft(R), col, m, bev, hi, .25, 22)
 
 
-def coil(z0, n, r=.062):
-    return [paint(rope_t([(r * math.cos(a), r * math.sin(a), z0 - i * .058 - .058 * a / TAU) for a in np.linspace(0, TAU, 13)[:-1]], .032, 5, closed=True, sub=6), ropecol)
-            for i in range(n)]
+def moustache():
+    for s in (-1, 1):
+        j = .035 if s > 0 else 0
+        half_moustache(s, [(.0, .035, .075, .15), (.13, .015, .112, .20), (.30, -.075, .115, .18), (.45, -.075, .080, .13), (.585, .035 + j, .050, .08), (.640, .185 + j, .006, .03)], "#542510")
 
 
-loop = paint(rope_t([(0, 0, -.30), (.13, 0, -.38), (.225, 0, -.55), (.20, 0, -.74), (0, 0, -.84), (-.20, 0, -.74), (-.225, 0, -.55), (-.13, 0, -.38)], .036, 15, closed=True, sub=14), ropecol)
-tail = paint(rope_t([(.05, .02, -.02), (.10, .03, .05), (.13, .02, -.03)], .028, 2), ropecol)
-parts["nooseOpen"] = join([*coil(0, 6), loop, tail])
-parts["nooseOpen"]["pivot"] = (0, 0, 0)
-
-# around the neck: origin = neck joint; the knot sits behind the head
-nk = paint(rope_t([(.292 * math.cos(a), .280 * math.sin(a), -.035 + .055 * math.sin(a)) for a in np.linspace(0, TAU, 17)[:-1]], .036, 13, closed=True, sub=10), ropecol)
-kn = [place(c, (0, .27, .42)) for c in coil(0, 6)]
-kn2 = paint(rope_t([(0, .27, .10), (0, .25, .06)], .036, 1), ropecol)
-parts["nooseNeck"] = join([nk, *kn, kn2])
-parts["nooseNeck"]["pivot"] = (0, 0, 0)
-
-# ------------------------------------------------------------------ finish
-fig = [k for k in parts if k in ("head", "hat", "torso", "moustache", "mouth") or k[:3] in ("eye", "pup", "lid", "bro", "arm", "leg")]
-gal = ["base", "tufts", "trapL", "trapR", "pole", "beam", "support"]
-rop = ["ropeLine", "nooseOpen", "nooseNeck"]
-koz = ["koL", "koR"]
-print("TRIS", tris([parts[k] for k in fig]), tris([parts[k] for k in gal]), tris([parts[k] for k in rop]))
+ZM = HZ - .375
 
 
-def solo(names):
-    for k, o in parts.items():
-        o.hide_render = k not in names
-        o.hide_set(k not in names)
+def mouth():                                                 # crooked clenched grin
+    chunk(*slab([(-.19, .045), (.20, .070), (.235, .0), (.17, -.075), (-.14, -.070), (-.215, -.015)], .05, face(ZM), ZM), "#3a0f12", "matte", .010, .1, 0)
+    for a, b, c, d in ((-.150, -.072, .036, -.045), (-.064, .018, .042, -.050), (.026, .108, .048, -.052), (.116, .180, .050, -.040)):
+        chunk(*slab([(a, c), (b, c + .006), (b - .004, d), (a + .004, d)], .05, face(ZM) - .020, ZM), "#fff1d6", "eye", .007, .5, .25)
 
 
-lids = [k for k in fig if k.startswith("lid")]
-if not FAST:
-    for names, dist in ((fig, .35), (gal, .7), (["ropeLine"], .1), (["nooseOpen"], .1), (["nooseNeck"], .1)):
-        solo([n for n in names if n not in lids])
-        bake_ao([parts[n] for n in names if n not in lids], .8, dist)
-solo(list(parts))
-for k, o in parts.items():
-    o.name = o.data.name = k
-    pivot(o, tuple(o["pivot"]))
-    del o["pivot"]
-export(list(parts.values()), out)
+def smile():                                                 # open laugh for good moments
+    y = face(ZM)
+    chunk(*slab([(-.225, .075), (.225, .085), (.215, .0), (.13, -.105), (-.05, -.125), (-.17, -.075)], .05, y + .004, ZM), "#4a1116", "matte", .010, .1, 0)
+    chunk(*slab([(-.185, .078), (.19, .086), (.165, .018), (-.155, .012)], .05, y - .016, ZM), "#fff1d6", "eye", .008, .5, .2)
+    chunk(*slab([(-.085, -.055), (.03, -.040), (.105, -.060), (.075, -.098), (-.045, -.112)], .04, y - .014, ZM), "#e2606a", "skin", .008, .4, .2)
 
-if prev:
-    solo(fig + gal + ["ropeLine", "nooseNeck"])
-    NZ = 1.18 + .85 + .1
-    for k in fig + ["nooseNeck"]:
-        o = parts[k]
-        o.location = Vector(o.location) + Vector((.29, 0 if k != "nooseNeck" else 0, .95 + (HZ if k == "nooseNeck" else 0)))
-        if k.startswith("lid"):
-            o.rotation_euler = (math.radians(-28), 0, 0)
-    r = parts["ropeLine"]
-    r.location = (.29, .27, BZ - .1)
-    r.scale = (1, 1, BZ - .1 - (HZ + .95 + .42))
-    f = bpy.data.meshes.new("f")
-    f.from_pydata([(-20, -20, 0), (20, -20, 0), (20, 20, 0), (-20, 20, 0)], [], [(0, 1, 2, 3)])
-    fo = bpy.data.objects.new("f", f)
-    bpy.context.collection.objects.link(fo)
-    preview(prev, cam=(1.2, -9.5, 2.9), look=(.2, 0, 2.15), fov=32)
-    bpy.data.objects["cam"].name = "c1"
-    preview(prev.replace(".png", "-close.png"), cam=(1.0, -4.6, 2.6), look=(.29, 0, 2.05), fov=30, res=(900, 1000))
+
+# hats: origin on the brow line; built flat, `wear` gives them his tilt
+RING = [TAU * (i + .5) / 14 for i in range(14)]
+crown = lambda r, z, k=0, cr=0: [(math.cos(a) * r * (1 - k * max(0, -math.sin(a)) ** 1.5), math.sin(a) * r * .93, z + cr * abs(math.cos(a))) for a in RING]
+band = lambda r, z: [(math.cos(a) * r, math.sin(a) * r * .93, z) for a in RING]
+
+
+def wear(n, tilt=(-14, -5, 3)):
+    for o in ALL[n:]: xf(o, rot=tilt); xf(o, (0, .01, HAT))
+
+
+def brim(k, dz, wide=.62, up=(.36, .46), front=.10):
+    P = []
+    for a in RING:
+        c, s = math.cos(a), math.sin(a); side = abs(c) ** 1.7; r = .46 + (wide * (1 + .10 * side) - (.10 if s > 0 else -.02) * abs(s)) * k
+        P.append((c * r * (1 - .10 * side * k * k), s * r * .92, (up[1] if c > 0 else up[0]) * side * k ** 1.9 - front * (1 - side) * k ** 1.5 + dz))
+    return P
+
+
+def felt_hat(col, ribbon, top=(.56, .10), m="matte"):
+    chunk(*loft([crown(.500, -.04), crown(.505, .12), crown(.465, .34, .16), crown(.430, .50, .30, .10), crown(.33, .56, .36, .10), crown(.17, .44, .3, .06)]), col, m, .016, .40, .38, 34)
+    chunk(*loft([brim(0, .03), brim(.55, .028), brim(1.0, .024), brim(1.0, -.028), brim(.55, -.030), brim(0, -.03)], closed=True), col, m, .014, .50, .30, 35)
+    chunk(*loft([band(.45, .035), band(.532, .035), band(.516, .150), band(.45, .150)], closed=True), ribbon, "matte", .012, .45, .3, 40)
+    chunk(*loft([band(.50, -.10), band(.50, .0)]), col, m, 0, 0, 0)
+
+
+def hat():
+    n = len(ALL); felt_hat("#99592a", "#c92a22"); wear(n)
+
+
+TS = [(.38, .32, .28, .26, .10), (.48, .42, .40, .31, .14), (.66, .475, .50, .33, .16), (.86, .42, .39, .31, .14), (1.02, .35, .28, .27, .11), (1.14, .20, .18, .18, .07)]
+tf = lambda z, i: float(np.interp(z, [t[0] for t in TS], [t[i] for t in TS]))
+
+
+def torso():
+    chunk(*loft([cham(w, f, b, z, c) for z, w, f, b, c in TS]), SHIRT, "matte", .02, .28, .40, 40)
+    rows, gap, V, e = [.43, .50, .66, .86, 1.01, 1.10], [.285, .235, .215, .20, .165, .15], [], .035
+    for z, g in zip(rows, gap):
+        w, f, b, c = (tf(z, i) for i in (1, 2, 3, 4)); w += e; f += e; b += e; P = [(g, -f), (w - c * .9, -f), (w, -f + c), (w, b - c), (w - c, b), (0, b)]
+        P = [(x, y, z + q) for (x, y), q in zip(P, [-.085, -.035, 0, 0, 0, 0] if z == rows[0] else [0] * 6)]; V += P + [(-x, y, q) for x, y, q in P[:-1][::-1]]
+    v = make(V, [(j * 11 + i, j * 11 + i + 1, (j + 1) * 11 + i + 1, (j + 1) * 11 + i) for j in range(5) for i in range(10)], smooth_shade=False)
+    modify(v, "SOLIDIFY", thickness=.055, offset=1 if v.data.polygons[0].normal.y < 0 else -1); vv = [tuple(x.co) for x in v.data.vertices]; ff = [tuple(p.vertices) for p in v.data.polygons]; bpy.data.objects.remove(v)
+    vest = chunk(vv, ff, "#5f2f19", "leather", .018, .40, .40, 36)
+    for z in (.60, .74, .88): chunk(*limb([(0, -tf(z, 2) + .01, z), (0, -tf(z, 2) - .022, z)], [.034, .028], 6, up=(0, 0, 1)), "#f3dfb8", "matte", .006, .5, .2)
+    bs = lambda z, e: cham(tf(z, 1) + e, tf(z, 2) + e, tf(z, 3) + e, z, tf(z, 4)); chunk(*loft([bs(.405, .030), bs(.445, .045), bs(.515, .040), bs(.545, .020)]), "#3d1d0d", "leather", .012, .42, .2, 40)
+    by = -tf(.48, 2) - .075; q = lambda x, z: [(-x, -z), (x, -z), (x, z), (-x, z)]
+    chunk(*slab(q(.105, .070), .05, by, .475), "#b9bcc8", "iron", .012, .6, .35); chunk(*slab(q(.058, .030), .02, by - .022, .475), "#3d1d0d", "leather", 0, 0, 0)
+    chunk(*loft([cham(.345, .27, .24, .285, .10), cham(.385, .34, .29, .37, .12), cham(.41, .37, .30, .455, .13)]), DENIM, "matte", .016, .3, .2, 25)
+    p, n = onto(vest)((.315, -3, .845), (0, 1, 0)); r = lambda i: .115 if i % 2 == 0 else .052                # badge
+    st = [(r(i) * math.sin(TAU * i / 10), r(i) * math.cos(TAU * i / 10)) for i in range(10)]
+    b = chunk([(x, .015, z) for x, z in st] + [(x, -.012, z) for x, z in st] + [(0, -.052, 0)], [tuple(range(10))] + [(i, (i + 1) % 10, 10 + (i + 1) % 10, 10 + i) for i in range(10)] + [(10 + i, 10 + (i + 1) % 10, 20) for i in range(10)], "#ffcb45", "metal", 0, 0, .1)
+    b.data.transform(n.to_track_quat("-Y", "Z").to_matrix().to_4x4() @ Euler((0, math.radians(10), 0)).to_matrix().to_4x4()); xf(b, tuple(p + n * .012))
+
+
+def neck_ring(col, m="matte"):
+    r = lambda r, z: [(math.cos(a) * r, math.sin(a) * r * .92 - .03, z + .02 * math.sin(a)) for a in (TAU * (i + .5) / 10 for i in range(10))]
+    chunk(*loft([r(.24, RR - .06), r(.345, RR - .055), r(.325, RR + .045), r(.24, RR + .075)], closed=True), col, m, .012, .4, .35, 30)
+
+
+def neckerchief(col, m="matte"):
+    neck_ring(col, m); y = -.40
+    V = [(-.27, -.33, RR), (0, y - .05, RR + .01), (.27, -.33, RR), (-.17, y - .055, .94), (.02, y - .135, .93), (.185, y - .05, .95), (.035, y - .150, .735)]; F = [(0, 3, 4, 1), (1, 4, 5, 2), (3, 6, 4), (4, 6, 5)]
+    k = make(V, F, smooth_shade=False); modify(k, "SOLIDIFY", thickness=.04, offset=-1 if k.data.polygons[0].normal.y < 0 else 1); vv = [tuple(x.co) for x in k.data.vertices]; ff = [tuple(p.vertices) for p in k.data.polygons]; bpy.data.objects.remove(k)
+    return chunk(vv, ff, col, m, .010, .4, .4, 20)
+
+
+def scarf(): neckerchief("#d4301f")
+
+
+ARM = {"L": (Vector((.33, 0, .97)), Vector((.655, .04, .80)), Vector((.845, -.22, .60))), "R": (Vector((-.33, 0, .97)), Vector((-.61, .06, .75)), Vector((-.70, -.13, .475)))}
+
+
+def hand(s, spread, curl):
+    n = len(ALL)
+    chunk(*loft([[(x * w, y * d, z) for x, y in ((-1, -.55), (-.6, -1), (.6, -1), (1, -.55), (1, .55), (.6, 1), (-.6, 1), (-1, .55))] for z, w, d in ((.05, .070, .055), (-.03, .092, .066), (-.13, .118, .062), (-.165, .108, .050))]), SK, "skin", .012, .35, .15, 25)
+    for x, l, a in ((-.078, .125, -spread), (0, .150, 0), (.078, .125, spread)):
+        t = math.radians(a); k = lambda u, c: (x + math.sin(t) * l * u, -c, -.145 - l * u * math.cos(t)); chunk(*limb([k(0, 0), k(.5, curl * .3), k(1.0, curl)], [.043, .043, .031], 6), SK, "skin", .010, .35, .25, 30)
+    chunk(*limb([(-.06, -.01, -.045), (-.150, -.035, -.080), (-.185, -.06, -.155)], [.050, .046, .032], 6), SK, "skin", .010, .35, .25, 30)
+    if s > 0:
+        for q in ALL[n:]: xf(q, scale=(-1, 1, 1))
+    return ALL[n:]
+
+
+def arm_up(n):
+    a, el, _ = ARM[n]; s = 1 if n == "L" else -1
+    chunk(*limb([a + Vector((-s * .06, 0, .02)), a + Vector((s * .08, 0, -.01)), el], [.150, .150, .115], 7), SHIRT, "matte", .014, .3, .30, 25)
+
+
+def arm_lo(n):
+    _, el, wr = ARM[n]; s = 1 if n == "L" else -1; d = (wr - el).normalized()
+    chunk(*limb([el + (el - wr) * .18, el + (wr - el) * .25, wr], [.108, .135, .118], 7), SHIRT, "matte", .014, .3, .35, 25)
+    chunk(*limb([wr - d * .075, wr - d * .06, wr + d * .055, wr + d * .062], [.130, .160, .150, .118], 7), "#5fa3cf", "matte", .012, .4, .3, 40)
+    q = (-d).to_track_quat("Z", "Y").to_matrix().to_4x4()
+    for o in hand(s, *((20, .02) if s > 0 else (13, .06))): xf(o, rot=(0, 0, -12 if s > 0 else 40), scale=1.12); o.data.transform(q); xf(o, tuple(wr + d * .10))
+
+
+def leg_up(n):
+    s = 1 if n == "L" else -1; q = lambda x, w, f, b, z: cham(w, f, b, z, w * .42, dx=s * x)
+    chunk(*loft([q(.225, .148, .150, .15, .00), q(.205, .158, .180, .16, .18), q(.200, .165, .19, .18, .38)]), DENIM, "matte", .014, .3, .35, 25)
+
+
+def leg_lo(n):
+    s = 1 if n == "L" else -1; k = len(ALL); col = "#6b3416"
+    sh = [cham(.150, .155, .150, -.10, .06), cham(.150, .150, .150, .06, .06), cham(.180, .180, .175, .17, .075), [(x, y, .235 + .055 * (abs(x) > .1) - .02 * (y < -.1)) for x, y, z in cham(.190, .19, .185, 0, .08)]]
+    chunk(*loft(sh), col, "leather", .016, .45, .35, 25)
+    P = lambda y, w, h: [(-w, y, -.145), (w, y, -.145), (w * .98, y, -.145 + h * .50), (w * .52, y, -.145 + h), (-w * .52, y, -.145 + h), (-w * .98, y, -.145 + h * .50)]
+    chunk(*loft([P(.13, .135, .20), P(-.06, .155, .24), P(-.20, .165, .185), P(-.33, .125, .13), P(-.42, .055, .075)]), "#7b401d", "leather", .014, .45, .35, 22)
+    q = lambda y, w: [(-w, y, -.185), (w, y, -.185), (w, y, -.140), (-w, y, -.140)]; chunk(*loft([q(.13, .14), q(-.06, .165), q(-.21, .175), q(-.34, .135), q(-.44, .06)]), "#24120b", "matte", .008, .4, 0)
+    chunk(*loft([[(x, y, z) for x, y in ((-.12, .15), (.12, .15), (.125, -.02), (-.125, -.02))] for z in (-.245, -.18)]), "#24120b", "matte", .010, .4, 0)
+    for o in ALL[k:]: xf(o, rot=(5 if s > 0 else 13, 0, 20 * s)); xf(o, (s * .245, 0, -.095 + (.025 if s > 0 else 0)))
+
+
+def cowboy():
+    j = (0, 0, NECK); o = [group("head", head, j), group("hat", hat, (0, .01, HAT)), group("moustache", moustache, (0, -.40, MZ)), group("mouth", mouth, (0, -.40, ZM)), group("smile", smile, (0, -.40, ZM)), group("torso", torso, j), group("scarf", scarf, (0, 0, RR))]
+    for s, n in SIDES:
+        c = tuple(EYES[n][1])
+        o += [group("eye" + n, lambda: eyeball(n), c), group("ko" + n, lambda: squeezed(n), c), group("brow" + n, lambda: brow(n), (s * .19, face(HZ + .4), HZ + .43))]
+        for k, f in (("pupil", pupil), ("lid", lid)):
+            q = group(k + n, lambda: f(n)); xf(q, c); q["piv"] = c; o.append(q)
+        o += [group("armUp" + n, lambda: arm_up(n), tuple(ARM[n][0])), group("armLo" + n, lambda: arm_lo(n), tuple(ARM[n][1])), group("legUp" + n, lambda: leg_up(n), (s * .20, 0, .36)), group("legLo" + n, lambda: leg_lo(n), (s * .225, 0, .10))]
+    return o
+
+
+def start(seed=11):
+    sc = reset(); random.seed(seed); np.random.seed(seed); ALL.clear()
+    return sc
+
+
+BODY = ["head", "torso", "mouth", "moustache", "eyeL", "eyeR", "armUpL", "armUpR", "armLoL", "armLoR", "legUpL", "legUpR", "legLoL", "legLoR"]
+
+if __name__ == "__main__":
+    out, prev = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None
+    start()
+    G = [group("base", base), group("tufts", tufts), group("trapL", lambda: plank(4, D - .42, st=3), (SEAMS[5], 0, PT - .12)), group("trapR", lambda: plank(3, D - .42, st=3), (SEAMS[3], 0, PT - .12)),
+         group("pole", pole, (POX, .03, PT)), group("beam", beam, (POX, .02, BZ)), group("support", support, (POX + .09, .02, BZ - 1.0)), group("ropeTop", wraps, (CX, .02, BZ))]
+    G += [group("ropeLine", lambda: rope([(0, 0, 0), (0, 0, -.5), (0, 0, -1)], .046, step=.10, lay=.45)), group("nooseOpen", rope_open), group("nooseNeck", rope_neck)]
+    C = cowboy(); wood = ["base", "trapL", "trapR", "pole", "beam", "support"]
+    bake([(["base", "trapL", "trapR"], wood), (["pole", "beam", "support"], wood), (["ropeTop"], ["beam"]), (["tufts", "ropeLine", "nooseOpen", "nooseNeck"], []),
+          (["torso"], ["torso", "scarf", "head"]), (["head"], ["moustache", "eyeL", "eyeR", "hat"]), (["hat"], ["head"]), (["moustache", "mouth", "smile"], ["head"]), (["eyeL", "eyeR"], ["browL", "browR", "head"]), (["browL", "browR", "koL", "koR"], ["head"]), (["scarf"], ["torso", "head"]),
+          (["armUpL", "armUpR", "armLoL", "armLoR"], ["torso", "armUpL", "armUpR", "armLoL", "armLoR"]), (["legUpL", "legUpR", "legLoL", "legLoR"], ["torso", "legUpL", "legUpR", "legLoL", "legLoR"])])
+    finish(G + C, out)

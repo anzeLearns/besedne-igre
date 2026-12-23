@@ -10,7 +10,7 @@ const FRAGMENT = `
 uniform sampler2D tA, dA, tB, dB;
 uniform vec4 crop;
 uniform vec2 shift;
-uniform float blend, dim;
+uniform float blend, dim, veil;
 varying vec2 vUv;
 
 vec4 world(sampler2D tex, sampler2D dep, vec2 uv) {
@@ -33,7 +33,8 @@ void main() {
     float t = smoothstep(0.0, 1.0, clamp(blend * 1.7 - 0.7 * clamp(mix(a.a, b.a, 0.5) * 0.7, 0.0, 1.0), 0.0, 1.0));
     color = mix(a.rgb, b.rgb, t) * (1.0 + 0.35 * sin(t * 3.14159));
   }
-  gl_FragColor = vec4(color * dim, 1.0);
+  color = mix(color * dim, mix(vec3(0.12, 0.03, 0.10), vec3(0.012, 0.004, 0.014), smoothstep(0.1, 0.75, distance(vUv, vec2(0.5, 0.58)))), veil);
+  gl_FragColor = vec4(color, 1.0);
   #include <colorspace_fragment>
 }`;
 
@@ -71,7 +72,8 @@ export class Backdrop {
       crop: { value: new Vector4(0, 0, 1, 1) },
       shift: { value: new Vector2() },
       blend: { value: 0 },
-      dim: { value: 1 }
+      dim: { value: 1 },
+      veil: { value: 0 }
     };
     this.mesh = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
       uniforms: this.uniforms, defines: { STEPS: lite ? 2 : 4 }, vertexShader: VERTEX, fragmentShader: FRAGMENT,

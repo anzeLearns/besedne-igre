@@ -1,4 +1,5 @@
-import { Group, MathUtils, MeshStandardMaterial, Vector3 } from "../../vendor/three.js";
+import { Group, MathUtils, Vector3 } from "../../vendor/three.js";
+import { addInk, prepareMaterials } from "./look.js";
 import { clamp, damp, ease } from "./tween.js";
 
 // Same build order as the original drawing, for 6, 5 and 4 allowed mistakes.
@@ -13,47 +14,14 @@ export function partsFor(wrong, max) {
   return new Set((STAGES[max] || STAGES[6]).slice(0, wrong).flat());
 }
 
-const HOOK = new Vector3(0.29, 3.9, -0.12);
-const ROPE = 1.32;
-const FACE = ["hat", "eyeL", "eyeR", "pupilL", "pupilR", "lidL", "lidR", "browL", "browR", "moustache", "mouth", "koL", "koR"];
-
-export function prepareMaterials(root, lite) {
-  const cache = new Map();
-  root.traverse((node) => {
-    if (!node.isMesh) return;
-    node.castShadow = true;
-    node.receiveShadow = true;
-    let material = cache.get(node.material);
-    if (!material) {
-      material = node.material;
-      const emit = Number(/_e(\d+)_/.exec(material.name)?.[1] || 0) / 100;
-      if (lite && material.isMeshPhysicalMaterial) {
-        material = new MeshStandardMaterial({
-          name: material.name,
-          vertexColors: true,
-          roughness: material.roughness * 0.8,
-          metalness: material.metalness,
-          transparent: material.transparent,
-          opacity: material.opacity
-        });
-      }
-      if (emit) {
-        material.emissive.set(0xffffff);
-        material.emissiveIntensity = Math.min(emit, 1.6);
-        material.onBeforeCompile = (shader) => {
-          shader.fragmentShader = shader.fragmentShader.replace(
-            "#include <emissivemap_fragment>",
-            "totalEmissiveRadiance *= vColor.rgb;"
-          );
-        };
-      }
-      if (material.transparent) material.depthWrite = false;
-      cache.set(node.material, material);
-    }
-    if (material.transparent) node.castShadow = false;
-    node.material = material;
-  });
-}
+const HOOK = new Vector3(0.17, 4.08, -0.02);
+const ROPE = 0.26;
+const NECK_DROP = 1.57;
+const DROP = 0.16; // from his boots to the planks
+const FACE = ["hat", "eyeL", "eyeR", "pupilL", "pupilR", "lidL", "lidR", "browL", "browR", "moustache", "mouth", "smile", "koL", "koR"];
+// Pupils and lids are modelled on a unit ball and take the shape of the eye here.
+const EYE = { L: new Vector3(0.1738, 0.209, 0.115), R: new Vector3(0.1533, 0.1843, 0.115) };
+const NO_INK = /^(eye|pupil|lid|tufts|ko)/;
 
 export class Hangman {
   constructor(gltfScene, { lite, tweens, fx, calm }) {
@@ -71,13 +39,18 @@ export class Hangman {
     this.trapTarget = 0;
     this.trapV = 0;
     this.ko = false;
+    this.ink = lite ? 0.02 : 0.017;
     prepareMaterials(gltfScene, lite);
+    for (const child of [...gltfScene.children]) if (!NO_INK.test(child.name)) addInk(child, this.ink);
 
     const n = (this.nodes = {});
     [...gltfScene.children].forEach((child) => (n[child.name] = child));
 
+    // Its shadow would hide the face; the soft one under the brim is painted on.
+    n.hat.traverse((node) => (node.castShadow = false));
+
     // gallows
-    for (const name of ["base", "tufts", "trapL", "trapR", "pole", "beam", "support"]) this.root.add(n[name]);
+    for (const name of ["base", "tufts", "trapL", "trapR", "pole", "beam", "support", "ropeTop"]) this.root.add(n[name]);
 
     // hook -> swing -> rope end -> neck -> body
     this.swing = new Group();
@@ -88,7 +61,7 @@ export class Hangman {
     this.swing.add(this.end);
     this.end.add(n.nooseOpen);
     this.neck = new Group();
-    this.neck.position.set(0, -0.45, 0.27);
+    this.neck.position.set(-0.02, -NECK_DROP, 0.04);
     this.end.add(this.neck);
     this.neck.add(n.nooseNeck);
 
@@ -100,6 +73,18 @@ export class Hangman {
     const neckOrigin = new Vector3(0, neckY, 0);
     for (const name of FACE) hang(n.head, n[name], n.head.position.clone());
     hang(this.neck, n.head, neckOrigin);
+    for (const side of ["L", "R"]) {
+      const frame = new Group();
+      frame.position.copy(n[`pupil${side}`].position);
+      frame.scale.copy(EYE[side]);
+      const slant = new Group();
+      slant.rotation.z = side === "L" ? -0.26 : 0.26;
+      n.head.add(frame.add(slant));
+      frame.add(n[`pupil${side}`]);
+      slant.add(n[`lid${side}`]);
+      n[`pupil${side}`].position.setScalar(0);
+      n[`lid${side}`].position.setScalar(0);
+    }
     const torsoAt = n.torso.position.clone();
     for (const side of ["L", "R"]) {
       hang(n[`armUp${side}`], n[`armLo${side}`], n[`armUp${side}`].position.clone());
@@ -107,6 +92,7 @@ export class Hangman {
       hang(n.torso, n[`armUp${side}`], torsoAt);
       hang(n.torso, n[`legUp${side}`], torsoAt);
     }
+    hang(n.torso, n.scarf, torsoAt);
     hang(this.neck, n.torso, neckOrigin);
 
     this.home = {};
@@ -114,14 +100,83 @@ export class Hangman {
     this.offset = { base: 0, pole: 0, head: 0, hat: 0 };
     this.grow = { beam: 1, support: 1, rope: 1, torso: 1, arms: 1, legs: 1 };
     this.beamTilt = 0;
+    this.fall = 0;
+    this.squash = 0;
+    this.strain = 0;
 
     this.s = { z: 0, vz: 0, x: 0, vx: 0, tw: 0, vtw: 0, st: 0, vst: 0 };
     this.limbs = {};
     for (const key of ["armUpL", "armUpR", "armLoL", "armLoR", "legUpL", "legUpR", "legLoL", "legLoR", "torso", "head"]) {
       this.limbs[key] = { z: 0, vz: 0, x: 0, vx: 0 };
     }
-    this.f = { lid: -46, brow: 0, browTilt: 0, mouth: 0.55 };
+    this.f = { lid: -51, brow: 0, browTilt: 0, mouth: 1 };
     this.applyVisibility();
+  }
+
+  // `items` are the nodes of wardrobe.glb, `look` is { hat, moustache, scarf };
+  // whatever is missing shows what he came with.
+  addWardrobe(scene) {
+    this.items = {};
+    for (const node of [...scene.children]) {
+      addInk(node, this.ink);
+      node.position.setScalar(0);
+      if (node.name.startsWith("hat")) node.traverse((child) => (child.castShadow = false));
+      this.items[node.name] = node;
+    }
+    this.dress(this.outfit);
+  }
+
+  dress(look = {}) {
+    this.outfit = look;
+    for (const slot of ["hat", "moustache", "scarf"]) {
+      const holder = this.nodes[slot];
+      const item = this.items?.[`${slot}_${look[slot]}`];
+      for (const child of [...holder.children]) {
+        if (Object.values(this.items || {}).includes(child)) holder.remove(child);
+        else child.visible = !item;
+      }
+      if (item) holder.add(item);
+    }
+  }
+
+  // The hat he owns, also while somebody else is wearing it.
+  hatClone(id) {
+    const hat = new Group();
+    const item = this.items?.[`hat_${id}`];
+    if (item) hat.add(item.clone());
+    else this.nodes.hat.children.filter((child) => !Object.values(this.items || {}).includes(child)).forEach((child) => hat.add(child.clone()));
+    hat.traverse((node) => (node.visible = true));
+    return hat;
+  }
+
+  // ---------------------------------------------------------- the fight with Črni Brk
+  // The rope gets thinner with every strand (0 to 1) and gives way in the end.
+  setStrain(share) {
+    this.strain = share;
+  }
+
+  // Free: he drops to the planks and stands there. Without a rope at all he poses in the wardrobe.
+  stand(on, { instant = false } = {}) {
+    if (this.standing === on) return;
+    this.standing = on;
+    this.tweens.clear("stand");
+    if (instant || !on) {
+      this.fall = on ? 1 : 0;
+      this.applyVisibility();
+      return;
+    }
+    this.tweens.add({ tag: "stand", duration: 0.24, fn: (t) => (this.fall = t * t), done: () => {
+      this.shake = 1;
+      this.squash = 1;
+      this.fx.puff(this.root.localToWorld(new Vector3(HOOK.x, 0.8, 0.5)), 1, 12, true);
+    } });
+    this.applyVisibility();
+  }
+
+  // Something new falls onto his head.
+  dropHat(height = 2.4) {
+    this.offset.hat = height;
+    this.tweens.add({ tag: "hangman", duration: 0.6, fn: (t) => (this.offset.hat = height * (1 - ease.bounce(t))) });
   }
 
   setTufts(on) {
@@ -137,7 +192,8 @@ export class Hangman {
     n.pole.visible = v.has("pole");
     n.beam.visible = v.has("beam");
     n.support.visible = v.has("support");
-    n.ropeLine.visible = v.has("rope");
+    n.ropeTop.visible = v.has("rope");
+    n.ropeLine.visible = v.has("rope") && !this.standing;
     n.nooseOpen.visible = v.has("rope") && !this.noosed;
     n.nooseNeck.visible = v.has("rope") && Boolean(this.noosed);
     n.head.visible = v.has("head");
@@ -146,7 +202,7 @@ export class Hangman {
       n[`armUp${side}`].visible = v.has("arms");
       n[`legUp${side}`].visible = v.has("legs");
       n[`ko${side}`].visible = this.ko;
-      n[`pupil${side}`].visible = !this.ko;
+      for (const part of ["eye", "pupil", "lid"]) n[part + side].visible = !this.ko;
     }
   }
 
@@ -176,6 +232,9 @@ export class Hangman {
       this.visible = new Set(target);
       this.noosed = target.has("head");
       this.ko = target.has("face");
+      if (this.ko) this.setMood("ko");
+      else if (this.mood === "ko" || this.mood === "panic") this.setMood("idle");
+      this.fx.stars(this.ko ? this.nodes.head : null);
       Object.keys(this.offset).forEach((k) => (this.offset[k] = 0));
       Object.keys(this.grow).forEach((k) => (this.grow[k] = 1));
       this.beamTilt = 0;
@@ -239,7 +298,7 @@ export class Hangman {
         if (!hit && t > 0.364) {
           hit = true;
           if (part === "base") [-1.2, -0.4, 0.4, 1.2].forEach((x) => thud(x, 0.05, 0.9, 1.1, 5, 1));
-          else thud(-0.88, 0.55, 0.1, 0.8, 7, 0.7);
+          else thud(-1.34, 0.7, 0.1, 0.8, 7, 0.7);
         }
       });
     } else if (part === "beam") {
@@ -256,7 +315,7 @@ export class Hangman {
       add(0.4, (t) => {
         show();
         this.grow.support = Math.max(0.01, ease.back(t));
-      }, () => thud(-0.4, 3.7, 0, 0.45, 4, 0.2));
+      }, () => thud(-0.5, 4.0, 0, 0.45, 4, 0.2));
     } else if (part === "rope") {
       this.grow.rope = 0.02;
       add(0.7, (t) => {
@@ -361,11 +420,14 @@ export class Hangman {
     n.beam.scale.setScalar(this.grow.beam);
     n.support.scale.setScalar(this.grow.support);
 
-    this.swing.rotation.set(s.x, 0, s.z);
-    const length = Math.max(0.05, ROPE * this.grow.rope - s.st);
-    n.ropeLine.scale.set(1, length, 1);
-    this.end.position.y = -length;
-    this.end.rotation.y = s.tw;
+    const hangs = 1 - this.fall;
+    this.swing.rotation.set(s.x * hangs, 0, s.z * hangs);
+    const length = Math.max(0.05, ROPE * this.grow.rope - (s.st > 0 ? s.st * 0.3 : s.st));
+    const worn = 1 - this.strain * 0.5;
+    n.ropeLine.scale.set(worn, length, worn);
+    this.squash = damp(this.squash, 0, 7, dt);
+    this.end.position.y = -(length * hangs + ROPE * this.fall) - this.fall * DROP;
+    this.end.rotation.y = s.tw * hangs;
     n.nooseOpen.scale.setScalar(clamp(this.grow.rope, 0.01, 1));
 
     // limbs follow with their own inertia
@@ -377,14 +439,14 @@ export class Hangman {
     const slow = Math.sin(now * 1.6);
     const wave = Math.sin(now * 11);
     const T = {
-      armUpL: [-0.38 - s.z * 0.8 + flail * (0.9 + w * 0.7) + cheer * (1.5 + wave * 0.25) + fear * 0.35, slow * 0.08 + flail * w2 * 0.6],
-      armUpR: [0.38 - s.z * 0.8 - flail * (0.9 + w2 * 0.7) - cheer * (1.5 - wave * 0.25) - fear * 0.35, -slow * 0.08 + flail * w * 0.6],
-      armLoL: [-0.12 + flail * w2 * 0.6 + cheer * (0.35 + wave * 0.35) + fear * 0.7, -0.15],
-      armLoR: [0.12 - flail * w * 0.6 - cheer * (0.35 - wave * 0.35) - fear * 0.7, -0.15],
-      legUpL: [0.05 - s.z * 0.45, slow * 0.10 - s.x + flail * w * 0.95],
-      legUpR: [-0.05 - s.z * 0.45, -slow * 0.10 - s.x - flail * w * 0.95],
-      legLoL: [0, 0.12 + flail * (0.5 + w2 * 0.5)],
-      legLoR: [0, 0.12 + flail * (0.5 - w2 * 0.5)],
+      armUpL: [-s.z * 0.8 + flail * (0.9 + w * 0.7) + cheer * (1.5 + wave * 0.25) + fear * 0.35, slow * 0.08 + flail * w2 * 0.6],
+      armUpR: [-s.z * 0.8 - flail * (0.9 + w2 * 0.7) - cheer * (1.5 - wave * 0.25) - fear * 0.35, -slow * 0.08 + flail * w * 0.6],
+      armLoL: [flail * w2 * 0.6 + cheer * (0.35 + wave * 0.35) + fear * 0.7, 0],
+      armLoR: [-flail * w * 0.6 - cheer * (0.35 - wave * 0.35) - fear * 0.7, 0],
+      legUpL: [-s.z * 0.45 * hangs, (slow * 0.10 - s.x) * hangs + flail * w * 0.95],
+      legUpR: [-s.z * 0.45 * hangs, (-slow * 0.10 - s.x) * hangs - flail * w * 0.95],
+      legLoL: [0, flail * (0.5 + w2 * 0.5)],
+      legLoR: [0, flail * (0.5 - w2 * 0.5)],
       torso: [-s.z * 0.35, -s.x * 0.3],
       head: [-s.z * 0.45 + (mood === "ko" ? 0.26 : 0), mood === "ko" ? 0.18 : -this.look.y * 0.12]
     };
@@ -403,6 +465,8 @@ export class Hangman {
     }
     n.head.rotation.y = this.look.x * 0.32 * (this.ko ? 0 : 1);
 
+    const bend = this.squash * Math.sin(now * 16) * 0.12;
+    this.neck.scale.set(1 + bend * 0.6, 1 - bend, 1 + bend * 0.6);
     n.torso.scale.setScalar(this.grow.torso);
     for (const side of ["L", "R"]) {
       n[`armUp${side}`].scale.setScalar(this.grow.arms);
@@ -416,11 +480,11 @@ export class Hangman {
     this.blink -= dt;
     if (this.blink < -0.13) this.blink = 1.6 + Math.random() * 3.6;
     const target = {
-      idle: { lid: -46, brow: 0.012, tilt: 0.02, mouth: 0.45 },
-      happy: { lid: -34, brow: 0.05, tilt: 0.12, mouth: 1.25 },
-      scared: { lid: -78, brow: 0.075, tilt: 0.34, mouth: 1.15 },
-      panic: { lid: -84, brow: 0.095, tilt: 0.42, mouth: 1.6 },
-      ko: { lid: -30, brow: 0.0, tilt: 0.3, mouth: 0.9 }
+      idle: { lid: -51, brow: 0, tilt: 0, mouth: 1 },
+      happy: { lid: -47, brow: 0.05, tilt: -0.06, mouth: 1.1 },
+      scared: { lid: -80, brow: 0.05, tilt: 0.14, mouth: 1.25 },
+      panic: { lid: -86, brow: 0.07, tilt: 0.2, mouth: 1.4 },
+      ko: { lid: -30, brow: -0.045, tilt: -0.05, mouth: 0.8 }
     }[mood];
     const f = this.f;
     f.lid = damp(f.lid, target.lid, 14, dt);
@@ -428,16 +492,19 @@ export class Hangman {
     f.browTilt = damp(f.browTilt, target.tilt, 12, dt);
     f.mouth = damp(f.mouth, target.mouth + (flail ? w * 0.25 : 0), 14, dt);
     const lid = this.blink < 0 && !this.ko ? 62 : f.lid;
-    n.lidL.rotation.x = n.lidR.rotation.x = MathUtils.degToRad(lid);
+    n.lidL.rotation.x = MathUtils.degToRad(lid - 5);
+    n.lidR.rotation.x = MathUtils.degToRad(lid + 4);
     n.browL.position.y = this.home.browL.y + f.brow;
     n.browR.position.y = this.home.browR.y + f.brow;
     n.browL.rotation.z = -f.browTilt;
     n.browR.rotation.z = f.browTilt;
-    n.mouth.scale.y = f.mouth;
+    n.smile.visible = mood === "happy" || Boolean(this.posing);
+    n.mouth.visible = !n.smile.visible;
+    n.mouth.scale.y = n.smile.scale.y = f.mouth;
     n.moustache.rotation.z = Math.sin(now * 2.3) * 0.015 + (cheer ? wave * 0.05 : 0);
-    n.moustache.position.y = this.home.moustache.y + (f.mouth - 0.5) * 0.012;
-    const px = clamp(this.look.x, -1, 1) * 0.34;
-    const py = clamp(this.look.y, -1, 1) * -0.26;
+    n.moustache.position.y = this.home.moustache.y + (f.mouth - 1) * 0.03;
+    const px = 0.12 + clamp(this.look.x, -1, 1) * 0.3;
+    const py = -0.16 - clamp(this.look.y, -1, 1) * 0.24;
     for (const p of [n.pupilL, n.pupilR]) p.rotation.set(py, px, 0);
 
     this.shake = Math.max(0, this.shake - dt * 3.2);

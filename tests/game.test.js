@@ -19,7 +19,8 @@ const solve = (state) => [...new Set(state.round.answer.replaceAll(" ", ""))].fo
 const fail = (state) => ALPHABET.filter((letter) => !state.round.answer.includes(letter)).forEach((letter) => guessLetter(state, letter));
 
 test("every category has a world, both backgrounds, items and a badge", () => {
-  assert.deepEqual([...naCrkoCategories.map((c) => c.id), "izziv"].sort(), Object.keys(WORLDS).sort());
+  assert.deepEqual([...naCrkoCategories.map((c) => c.id), "izziv", "obracun"].sort(), Object.keys(WORLDS).sort());
+  for (const file of ["worlds/obracun-L.webp", "worlds/obracun-P.webp", "worlds/obracun-L-depth.webp", "worlds/obracun-P-depth.webp", "icons/cat-obracun.webp"]) assert.ok(existsSync(`assets/${file}`), file);
   for (const { id } of naCrkoCategories) {
     for (const file of [`worlds/${id}-L.webp`, `worlds/${id}-P.webp`, `models/items-${id}.glb`, `models/items-${id}-lite.glb`, `icons/cat-${id}.webp`]) {
       assert.ok(existsSync(`assets/${file}`), file);
@@ -59,6 +60,9 @@ test("a perfect player moves through the letters as before", () => {
     }
     assert.equal(state.round.status, "letter-complete");
     advanceState(state);
+    solve(state); // Črni Brk
+    assert.equal(state.round.status, "boss-won");
+    advanceState(state);
   }
   assert.equal(state.run.completedLettersCount, 5);
 });
@@ -70,8 +74,9 @@ test("failed words cost lives until the game is over", () => {
   for (let steps = 0; state.round.status !== "game-over" && steps < 200; steps += 1) {
     if (state.round.status === "playing") {
       const { lives } = state.run;
+      const price = state.round.boss ? 0 : 1; // Črni Brk takes only the hat
       fail(state);
-      assert.equal(state.run.lives, lives - 1);
+      assert.equal(state.run.lives, lives - price);
     } else {
       advanceState(state);
     }
@@ -106,7 +111,10 @@ test("words get harder through the categories and through the letters", () => {
       levels[n].push(wordLevel(byWord.get(state.round.categoryId + state.round.answer)));
       solve(state);
       advanceState(state);
-      if (state.round.status === "letter-complete") advanceState(state);
+      if (state.round.status !== "letter-complete") continue;
+      advanceState(state);
+      solve(state); // Črni Brk
+      advanceState(state);
     }
   }
   const average = levels.map((list) => list.reduce((a, b) => a + b, 0) / list.length);

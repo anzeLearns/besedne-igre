@@ -128,6 +128,16 @@ export const WORLDS = {
     storm: true,
     particles: { colors: ["#ff7a2a", "#ffb347", "#ff4a1f"], count: 70, size: 0.06, fall: -0.32, sway: 1.0, glow: 1 },
     items: { skull: [], pumpkin: [], bat: [], candle: [], hourglass: [], goblet: [] }
+  },
+  // the fight with Črni Brk
+  obracun: {
+    sun: { az: -35, el: 36, color: "#ffd9a8", power: 2.9 },
+    env: { top: "#7a2f6a", horizon: "#ff8a5a", ground: "#a8483a", power: 0.85 },
+    rim: { color: "#ff9a3a", power: 3.6 },
+    exposure: 1.02,
+    tufts: false,
+    particles: { colors: ["#ffd98a", "#ffb45e", "#ffe9c0"], count: 50, size: 0.06, fall: -0.05, sway: 1.3, glow: 1 },
+    items: {}
   }
 };
 

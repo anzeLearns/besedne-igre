@@ -130,7 +130,7 @@ export class Effects {
     this.halo.visible = this.haloScale > 0.02;
     if (this.halo.visible) {
       if (this.haloTarget) {
-        this.haloTarget.localToWorld(this.halo.position.set(0, 0.62, 0));
+        this.haloTarget.localToWorld(this.halo.position.set(0, 1.22, 0));
         this.halo.position.z += 0.02;
       }
       this.halo.children.forEach((star, i) => {

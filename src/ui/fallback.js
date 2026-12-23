@@ -16,6 +16,24 @@ export class StillStage {
   preload() {}
   tap() {}
   react() {}
+  loadBoss() {}
+  setOutfit() {}
+  pose() {}
+  cheer() {}
+  startFight() {}
+  endFight() {}
+  setStrain() {}
+  steal() {}
+  giveBack() {}
+  winFight() {}
+  loseFight() {}
+  closeChest() {}
+
+  // No wheel without 3D: the prize is shown at once.
+  openChest(cards, win, hooks) {
+    hooks.spin();
+    hooks.done();
+  }
 
   resize(width, height, rect) {
     this.orientation = width / height < 0.86 ? "P" : "L";
@@ -23,6 +41,10 @@ export class StillStage {
       left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.width}px`, height: `${rect.height}px`
     });
     this.paint();
+  }
+
+  glide(rect) {
+    this.resize(window.innerWidth, window.innerHeight, rect);
   }
 
   paint() {

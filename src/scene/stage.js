@@ -4,16 +4,23 @@ import {
   Vector3, WebGLRenderer, GLTFLoader, MeshoptDecoder
 } from "../../vendor/three.js";
 import { Backdrop, loadPlate } from "./backdrop.js";
+import { Boss } from "./boss.js";
+import { Chest } from "./chest.js";
 import { Effects, Motes } from "./effects.js";
-import { Hangman, partsFor, prepareMaterials } from "./hangman.js";
+import { Hangman, PART_ORDER, partsFor } from "./hangman.js";
+import { prepareMaterials } from "./look.js";
 import { Tweens, clamp, damp, ease } from "./tween.js";
 import { CAMERA, PLATES, WORLDS, pickItems } from "./worlds.js";
 
+const FIGHT_PARTS = new Set(PART_ORDER.filter((part) => part !== "face"));
 const FADE = 1.25;
-const GROUP_HEIGHT = 4.45;
-const GROUP_LEFT = -1.45;
-const GROUP_RIGHT = 2.05;
-const ROOM = 4.9; // width of the gallows plus a column of items on each side
+// What has to fit into the free area: from `left` to `right` and `low` to `low + height`.
+// `room` is the width that is kept free, with a column of items on each side.
+const FRAMES = {
+  gallows: { left: -1.85, right: 1.95, low: 0, height: 4.62, room: 5.0 },
+  fight: { left: -1.85, right: 3.6, low: 0, height: 5.8, room: 5.7 },
+  wardrobe: { left: -0.98, right: 1.32, low: 0.62, height: 3.75, room: 2.7 }
+};
 const PAN = 0.22;
 
 const idle = () => new Promise((resolve) => (window.requestIdleCallback ? requestIdleCallback(resolve, { timeout: 400 }) : setTimeout(resolve, 60)));
@@ -75,6 +82,9 @@ export class Stage {
     this.items = [];
     this.world = null;
     this.rect = null;
+    this.frameName = "gallows";
+    this.box = { ...FRAMES.gallows };
+    this.outfit = {};
     this.pan = { x: 0, y: 0, tx: 0, ty: 0 };
     this.now = 0;
     this.last = 0;
@@ -91,12 +101,31 @@ export class Stage {
   }
 
   async load() {
-    const file = await gltf.loadAsync(`./assets/models/hangman${this.lite ? "-lite" : ""}.glb`);
+    const file = await gltf.loadAsync(`./assets/models/hangman.glb`);
     this.hangman = new Hangman(file.scene, { lite: this.lite, tweens: this.tweens, fx: this.fx, calm: this.calm });
     this.group.add(this.hangman.root);
     if (this.world) this.hangman.setTufts(WORLDS[this.world].tufts);
+    const wardrobe = await gltf.loadAsync("./assets/models/wardrobe.glb");
+    prepareMaterials(wardrobe.scene, this.lite);
+    this.hangman.outfit = this.outfit;
+    this.hangman.addWardrobe(wardrobe.scene);
     this.warmUp();
-    if (this.progress) this.setProgress(...this.progress, { instant: true });
+    if (this.posing) this.pose(true);
+    else if (this.progress) this.setProgress(...this.progress, { instant: true });
+  }
+
+  // Črni Brk, Jaka and the chest are fetched while the first letter is played.
+  loadBoss() {
+    this.bossFile ||= Promise.all(["boss", "chest"].map((name) => gltf.loadAsync(`./assets/models/${name}.glb`))).then(([boss, chest]) => {
+      const options = { lite: this.lite, tweens: this.tweens, fx: this.fx, calm: this.calm };
+      this.boss = new Boss(boss.scene, options);
+      this.group.add(this.boss.root, this.boss.bird, this.boss.air);
+      this.chest = new Chest(chest.scene, options);
+      if (this.size) this.chest.resize(this.size.width, this.size.height);
+      this.warmUp();
+    });
+    this.bossFile.catch(() => (this.bossFile = null));
+    return this.bossFile;
   }
 
   // Draw every part once behind the loading screen. Otherwise the first drop of
@@ -116,6 +145,7 @@ export class Stage {
     });
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
+    if (this.chest) this.renderer.compile(this.chest.scene, this.chest.camera);
     hidden.forEach((node) => (node.visible = false));
     frustum.forEach((node) => (node.frustumCulled = true));
   }
@@ -133,7 +163,38 @@ export class Stage {
 
   // ------------------------------------------------------------ layout
   // `rect` is the free area of the interface, in CSS pixels, where the gallows go.
+  // The view glides to another frame, for example when Črni Brk needs his place.
+  setFrame(name, seconds = 0.9) {
+    if (this.frameName === name) return;
+    this.frameName = name;
+    this.tweens.clear("frame");
+    const from = { ...this.box };
+    const fit = (t) => {
+      for (const key of Object.keys(from)) this.box[key] = from[key] + (FRAMES[name][key] - from[key]) * t;
+      if (this.rect) this.fitTo(this.size.width, this.size.height, this.rect);
+    };
+    if (!seconds) fit(1);
+    else this.tweens.add({ tag: "frame", duration: seconds, fn: (t) => fit(ease.inOut(t)) });
+  }
+
+  // The same window, another free area: the camera glides there.
+  glide(rect, seconds = 0.8) {
+    if (!this.rect) return;
+    const from = { ...this.rect };
+    this.tweens.clear("glide");
+    this.tweens.add({ tag: "glide", duration: seconds, fn: (t) => {
+      const k = ease.inOut(t);
+      const at = Object.fromEntries(["x", "y", "width", "height"].map((key) => [key, from[key] + (rect[key] - from[key]) * k]));
+      this.fitTo(this.size.width, this.size.height, at);
+    } });
+  }
+
   resize(width, height, rect) {
+    this.tweens.clear("glide");
+    this.fitTo(width, height, rect);
+  }
+
+  fitTo(width, height, rect) {
     const orientation = width / height < 0.86 ? "P" : "L";
     const changed = orientation !== this.orientation;
     this.orientation = orientation;
@@ -153,9 +214,11 @@ export class Stage {
     const pw = plate.x1 - plate.x0 - margin * 2;
     const ph = plate.y1 - plate.y0 - margin;
     const px = Math.max(width / pw, height / ph);
-    const centre = (GROUP_LEFT + GROUP_RIGHT) / 2;
+    const { box } = this;
+    const centre = (box.left + box.right) / 2;
+    const fit = Math.min((rect.height * 0.9) / (box.height * px), rect.width / (box.room * px));
     const footX = rect.x + rect.width / 2;
-    const footY = rect.y + rect.height * 0.93;
+    const footY = rect.y + rect.height * 0.93 + box.low * fit * px;
     const viewW = width / px;
     const viewH = height / px;
     const left = clamp(centre - footX / px, plate.x0 + margin, plate.x1 - margin - viewW);
@@ -166,7 +229,6 @@ export class Stage {
     const y = Math.min(top - footY / px, CAMERA.height - 0.9);
     const depth = (CAMERA.height * CAMERA.distance) / (CAMERA.height - y);
     const persp = CAMERA.distance / depth;
-    const fit = Math.min((rect.height * 0.9) / (GROUP_HEIGHT * px), rect.width / (ROOM * px));
     const scale = fit / persp;
     this.group.scale.setScalar(scale);
     this.group.position.set((left + footX / px) / persp - centre * scale, 0, CAMERA.distance - depth);
@@ -185,6 +247,7 @@ export class Stage {
     cam.updateProjectionMatrix();
     this.placeLights();
     this.layoutItems();
+    this.chest?.resize(width, height);
 
     if (changed && this.world) loadPlate(this.world, orientation).then((p) => this.orientation === orientation && this.backdrop.show(p)).catch(() => {});
   }
@@ -325,6 +388,7 @@ export class Stage {
 
   // ------------------------------------------------------------ category items
   loadItems(id) {
+    if (!Object.keys(WORLDS[id].items).length) return Promise.resolve({});
     if (!this.itemSets.has(id)) {
       const promise = gltf.loadAsync(`./assets/models/items-${id}${this.lite ? "-lite" : ""}.glb`).then(({ scene }) => {
         prepareMaterials(scene, this.lite);
@@ -379,7 +443,7 @@ export class Stage {
   layoutItems() {
     if (!this.rect || !this.unitPx) return;
     const half = this.rect.width / 2 / this.unitPx;
-    const centre = (GROUP_LEFT + GROUP_RIGHT) / 2;
+    const centre = (this.box.left + this.box.right) / 2;
     const roomy = half > 3.1;
     const size = roomy ? 1.05 : clamp(half - 1.6, 0.7, 0.92);
     const edge = Math.max(half - size * 0.6, 1.85);
@@ -397,7 +461,9 @@ export class Stage {
   }
 
   tap(clientX, clientY) {
-    if (!this.size || !this.items.length) return;
+    if (this.chestOn) return this.chest.tap();
+    if (this.posing) return this.cheer();
+    if (!this.size) return;
     const p = new Vector2((clientX / this.size.width) * 2 - 1, 1 - (clientY / this.size.height) * 2);
     this.raycaster.setFromCamera(p, this.camera);
     for (const item of this.items) {
@@ -409,19 +475,148 @@ export class Stage {
         return;
       }
     }
-    if (this.hangman?.visible.has("rope")) this.hangman.push((p.x > 0 ? -1 : 1) * 1.2, 0.4, 1.5, -1.5);
+    if (this.hangman?.visible.has("rope") && !this.hangman.standing) this.hangman.push((p.x > 0 ? -1 : 1) * 1.2, 0.4, 1.5, -1.5);
   }
 
   // ------------------------------------------------------------ game events
   setProgress(wrong, max, options) {
     this.progress = [wrong, max];
+    if (this.fighting || this.posing) return;
     this.hangman?.setParts(partsFor(wrong, max), options);
+  }
+
+  setOutfit(outfit) {
+    this.outfit = outfit;
+    this.hangman?.dress(outfit);
+  }
+
+  // In the wardrobe he stands on the planks, without the gallows, close to the viewer.
+  pose(on) {
+    this.posing = on;
+    this.setFrame(on ? "wardrobe" : this.fighting ? "fight" : "gallows", on ? 0.45 : 0);
+    this.itemGroup.visible = !on;
+    const h = this.hangman;
+    if (!h) return;
+    h.standing = !on;
+    h.posing = on;
+    h.stand(on, { instant: true });
+    if (on) h.setParts(new Set(["head", "torso", "arms", "legs"]), { instant: true });
+    else if (this.fighting) {
+      h.setParts(FIGHT_PARTS, { instant: true });
+      h.stand(Boolean(this.boss?.beaten), { instant: true });
+    }
+    else if (this.progress) this.setProgress(...this.progress, { instant: true });
+    if (this.boss && this.fighting) this.boss.root.visible = this.boss.bird.visible = !on;
+  }
+
+  cheer() {
+    this.hangman?.setMood("happy", 1.1, this.now);
+  }
+
+  // ------------------------------------------------------------ the fight
+  // `strain` is the share of the rope that is cut; `hat` the hat Črni Brk wears of his.
+  async startFight({ strain = 0, hatGone = false, ownHat, won = false, instant = false } = {}) {
+    this.fighting = true;
+    this.setFrame("fight", instant ? 0 : 0.9);
+    const h = this.hangman;
+    // He is already on the rope when the town appears.
+    const ready = () => {
+      if (!this.fighting || !h) return;
+      h.stand(false);
+      h.setStrain(strain);
+      h.setParts(FIGHT_PARTS, { instant: true });
+      if (instant) return;
+      this.fx.puff(this.group.localToWorld(new Vector3(0.2, 0.9, 0.7)), 1.3, 12);
+      h.push(1, 0.4, 1, -2);
+      h.setMood("scared", 3, this.now);
+    };
+    if (instant) ready();
+    else this.tweens.add({ tag: "ready", delay: 0.45, duration: 0.01, fn() {}, done: ready });
+    await this.loadBoss();
+    if (!this.fighting) return;
+    this.boss.enter({ instant });
+    if (hatGone && this.hangman) this.boss.wearHat(this.hangman.hatClone(ownHat));
+    if (won) {
+      this.hangman?.stand(true, { instant: true });
+      this.boss.lose();
+    }
+    if (this.posing) this.pose(true);
+  }
+
+  endFight() {
+    if (!this.fighting) return;
+    this.fighting = false;
+    this.boss?.leave();
+    this.hangman?.stand(false);
+    this.hangman?.setStrain(0);
+    this.setFrame("gallows", 0.9);
+  }
+
+  setStrain(strain) {
+    this.hangman?.setStrain(strain);
+    if (this.boss) this.boss.worry = strain > 0.6 ? 1 : 0;
+  }
+
+  // `x` and `y` say where the letter stands on the screen.
+  steal(letter, x, y) {
+    if (!this.boss || !this.view) return;
+    const p = new Vector3((x / this.size.width) * 2 - 1, 1 - (y / this.size.height) * 2, 0.5).unproject(this.camera).sub(this.camera.position);
+    const z = this.group.position.z + 1.2 * this.group.scale.x;
+    p.multiplyScalar((z - this.camera.position.z) / p.z).add(this.camera.position);
+    this.boss.letterGiven = letter;
+    this.boss.steal(letter, this.group.worldToLocal(p));
+  }
+
+  giveBack() {
+    this.boss?.giveBack();
+  }
+
+  winFight(outfit) {
+    const h = this.hangman;
+    if (!h) return;
+    h.setStrain(1);
+    h.stand(true);
+    h.setMood("happy", 60, this.now);
+    this.fx.confetti(this.group.localToWorld(new Vector3(0.6, 3.7, 0.4)), 1.3);
+    if (!this.boss) return this.setOutfit(outfit);
+    if (this.boss.stolenHat) {
+      this.boss.returnHat((v) => h.nodes.head.localToWorld(v.copy(h.home.hat)), () => this.setOutfit(outfit));
+    } else this.setOutfit(outfit);
+    this.boss.lose();
+  }
+
+  loseFight(outfit) {
+    const h = this.hangman;
+    if (!h) return;
+    h.setMood("scared", 4, this.now);
+    h.push(1, 0.4, 1.5, -2);
+    if (this.boss && !this.boss.stolenHat) this.boss.takeHat(h.hatClone(this.outfit.hat), h.nodes.hat.getWorldPosition(new Vector3()));
+    this.setOutfit(outfit);
+    h.dropHat();
+  }
+
+  // ------------------------------------------------------------ the chest
+  async openChest(cards, win, hooks) {
+    await this.loadBoss();
+    this.chestOn = true;
+    this.chest.resize(this.size.width, this.size.height);
+    this.chest.start(cards, win, hooks);
+    this.tweens.clear("veil");
+    this.tweens.add({ tag: "veil", duration: 0.7, fn: (t) => (this.backdrop.uniforms.veil.value = t * 0.86) });
+  }
+
+  closeChest() {
+    this.chestOn = false;
+    this.chest?.stop();
+    this.tweens.clear("veil");
+    this.backdrop.uniforms.veil.value = 0;
   }
 
   react(kind) {
     const h = this.hangman;
     if (!h) return;
     const top = this.group.localToWorld(new Vector3(0.3, 1.4, 0.6));
+    if (this.fighting && kind === "wrong") this.boss?.setMood("gloat", 1.5, this.now);
     if (kind === "wrong" && h.mood !== "panic" && h.mood !== "ko") {
       h.setMood("scared", 1.6, this.now);
       h.push(0.8 * (Math.random() < 0.5 ? -1 : 1), 0.3, 0.4);
@@ -452,7 +647,7 @@ export class Stage {
 
   step(dt) {
     this.now += dt;
-    this.tweens.update(dt);
+    this.tweens.update(dt * (this.chestOn ? this.chest.rate : 1));
     this.pan.x = damp(this.pan.x, this.pan.tx, 3, dt);
     this.pan.y = damp(this.pan.y, this.pan.ty, 3, dt);
     if (this.hangman) {
@@ -460,6 +655,7 @@ export class Stage {
       this.hangman.look.x = damp(this.hangman.look.x, clamp(this.pan.tx * 1.1 - 0.1 + wander * 0.6, -1, 1), 4, dt);
       this.hangman.look.y = damp(this.hangman.look.y, clamp(-this.pan.ty + 0.1, -1, 1), 4, dt);
       this.hangman.update(dt, this.now);
+      this.boss?.update(dt, this.now, this.hangman.look);
     }
     for (const item of this.items) {
       if (!item.home) continue;
@@ -476,10 +672,19 @@ export class Stage {
     this.fx.update(dt, this.now);
     // The shadow is a second drawing of the model; phones refresh it every other frame.
     this.tick = (this.tick || 0) + 1;
-    if (!this.lite || this.tick % 2) this.renderer.shadowMap.needsUpdate = true;
+    if (this.chestOn) this.chest.update(dt * this.chest.rate);
+    else if (!this.lite || this.tick % 2) this.renderer.shadowMap.needsUpdate = true;
     this.motes.uniforms.time.value = this.calm ? 0 : this.now;
     this.updateCamera();
+    for (const node of [this.group, this.floor, this.fx.dust.mesh, this.fx.paper.mesh]) node.visible = !this.chestOn;
     this.renderer.render(this.scene, this.camera);
+    if (!this.chestOn) return;
+    // The chest has a stage of its own in front of the darkened town.
+    this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.autoClear = false;
+    this.renderer.clearDepth();
+    this.renderer.render(this.chest.scene, this.chest.camera);
+    this.renderer.autoClear = true;
   }
 
   // Distant lightning: one soft flash every now and then, none for reduced motion.
@@ -507,7 +712,7 @@ export class Stage {
     this.timing = null;
     const apply = (ratio) => {
       this.ratio = ratio;
-      if (this.rect) this.resize(this.size.width, this.size.height, this.rect);
+      if (this.rect) this.fitTo(this.size.width, this.size.height, this.rect);
     };
     if (this.before && average > this.before.average * 0.9) {
       this.tuned = true;
