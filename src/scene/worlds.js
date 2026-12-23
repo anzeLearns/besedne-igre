@@ -129,7 +129,7 @@ export const WORLDS = {
     particles: { colors: ["#ff7a2a", "#ffb347", "#ff4a1f"], count: 70, size: 0.06, fall: -0.32, sway: 1.0, glow: 1 },
     items: { skull: [], pumpkin: [], bat: [], candle: [], hourglass: [], goblet: [] }
   },
-  // the fight with Črni Brk
+  // the fight with lopov Groga
   obracun: {
     sun: { az: -35, el: 36, color: "#ffd9a8", power: 2.9 },
     env: { top: "#7a2f6a", horizon: "#ff8a5a", ground: "#a8483a", power: 0.85 },
@@ -137,6 +137,26 @@ export const WORLDS = {
     exposure: 1.02,
     tufts: false,
     particles: { colors: ["#ffd98a", "#ffb45e", "#ffe9c0"], count: 50, size: 0.06, fall: -0.05, sway: 1.3, glow: 1 },
+    items: {}
+  },
+  // with poglavar Nace
+  postaja: {
+    sun: { az: -36, el: 34, color: "#ffeccc", power: 2.9 },
+    env: { top: "#1c5a78", horizon: "#3a9a98", ground: "#1c4a50", power: 0.9 },
+    rim: { color: "#ffdc90", power: 3.2 },
+    exposure: 1.06,
+    tufts: false,
+    particles: { colors: ["#ffd98a", "#ffe9b0", "#bfe8dc"], count: 44, size: 0.055, fall: -0.09, sway: 1.1, glow: 1 },
+    items: {}
+  },
+  // with roparica Zala
+  prelaz: {
+    sun: { az: -42, el: 32, color: "#ffe2c4", power: 2.8 },
+    env: { top: "#4f7cc8", horizon: "#c9d8f2", ground: "#7f9fd6", power: 0.85 },
+    rim: { color: "#ffc08a", power: 3.0 },
+    exposure: 1.0,
+    tufts: false,
+    particles: { colors: ["#ffffff", "#e6f1ff", "#cfe2ff"], count: 90, size: 0.055, fall: 0.42, sway: 0.9, glow: 0 },
     items: {}
   }
 };

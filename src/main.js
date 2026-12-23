@@ -1,4 +1,5 @@
 import { asset } from "./assets.js";
+import { BOSSES } from "./data/bosses.js";
 import { naCrkoCategories } from "./data/na-crko-data.js";
 import { advanceState, clearEffects, guessLetter, prepareGame } from "./game/na-crko-engine.js";
 import {
@@ -135,7 +136,7 @@ function startAutoAdvance() {
 function advance() {
   stopAutoAdvance();
   if (state.round.status === "playing" || state.round.status === "game-over") return;
-  if (state.round.status === "boss-won" && !state.round.boss.opened) return openChest();
+  if (state.round.status === "boss-won" && state.round.boss.chests.length) return openChest();
   if (news.length) return showNews(advance);
 
   if (state !== normal) {
@@ -166,19 +167,28 @@ function advance() {
 
 function enterRound() {
   const { boss, status } = state.round;
-  const world = boss ? "obracun" : state === normal ? state.round.categoryId : "izziv";
+  const world = boss ? BOSSES[boss.id].world : state === normal ? state.round.categoryId : "izziv";
   if (boss) {
     const fight = { strain: ropeCut(), hatGone: wardrobe.hatGone, ownHat: wardrobe.outfit.hat, won: status === "boss-won", instant: screen !== "boss-intro" };
-    Promise.resolve(stage.startFight(fight)).catch(() => {});
+    Promise.resolve(stage.startFight(boss.id, fight)).catch(() => {});
   } else stage.endFight();
   stage.setWorld(world, state.round.answer).catch(() => {});
   syncStage();
   renderWithEffects();
   if (state !== normal || boss) return;
   stage.preload([...new Set(state.run.selectedCategoryIds)]);
+  loadFight();
 }
 
-// ---------------------------------------------------------------- Črni Brk
+// ---------------------------------------------------------------- the fight
+// The next thief, his town and his chest are ready before he comes.
+function loadFight() {
+  const { slot, world } = BOSSES[state.run.nextBoss];
+  const chests = wardrobe.beaten.length === Object.keys(BOSSES).length - 1 ? [slot, "weapon"] : [slot];
+  stage.preload([world]);
+  Promise.all([stage.loadBoss(state.run.nextBoss), ...chests.map((id) => stage.loadChest(id))]).catch(() => {});
+}
+
 function showdown() {
   stopAutoAdvance();
   screen = "boss-intro";
@@ -190,18 +200,21 @@ function showdown() {
 function afterBossMove(stolen) {
   const { round, effects } = state;
   const { boss } = round;
+  const { shout } = BOSSES[boss.id];
   if (effects.trick === "thief") {
     stage.steal(boss.stolen, ...view.tileCentre(boss.stolen));
-    view.shout("Hop, moja je!");
-  } else if (effects.trick) view.shout(effects.trick === "dust" ? "Fuj, prah!" : "Zaklenjeno!");
+  }
+  if (effects.trick) view.shout(shout);
   if (stolen && !boss.stolen) stage.giveBack();
 
   if (round.status === "boss-won") {
-    earn(finishBoss(wardrobe, true, boss.flawless));
+    const { items, chests } = finishBoss(wardrobe, boss.id, true, boss.flawless);
+    boss.chests = chests;
+    earn(items);
     stage.winFight(outfitOf(wardrobe));
     view.shout(`Rešen!<small>+${round.pointsAwardedLastStep}</small>`, "big", 3.2);
   } else if (round.status === "boss-lost") {
-    earn(finishBoss(wardrobe, false, false));
+    earn(finishBoss(wardrobe, boss.id, false).items);
     stage.loseFight(outfitOf(wardrobe));
     view.shout("Moj klobuk!", "bubble", 3.6);
   }
@@ -237,21 +250,21 @@ const loadAtlas = () => (atlas ||= new Promise((resolve, reject) => {
 
 async function openChest() {
   if (screen) return;
-  state.round.boss.opened = true;
-  prize = drawPrize(wardrobe);
+  const [slot] = state.round.boss.chests;
+  prize = drawPrize(wardrobe, slot);
   if (prize.points) state.run.runPoints += prize.points;
   saveWardrobe(wardrobe);
   view.shout("");
   screen = "chest";
   render();
-  const { cards, win } = dealWheel(prize);
+  const { cards, win } = dealWheel(prize, slot);
   const hooks = {
     label: (k) => view.setKnocks(k),
     spin: () => view.setKnocks(-1),
     done: () => view.showPrize(prize)
   };
   try {
-    await stage.openChest(wheelCards(cards, await loadAtlas()), win, hooks);
+    await stage.openChest(slot, wheelCards(cards, await loadAtlas()), win, hooks);
   } catch (error) {
     hooks.done(); // without the wheel the prize is still his
   }
@@ -260,7 +273,9 @@ async function openChest() {
 function closeChest() {
   screen = "";
   prize = null;
+  state.round.boss.chests.shift();
   stage.closeChest();
+  render();
   advance();
 }
 
@@ -523,7 +538,10 @@ async function keepForOffline() {
       urls.add(new URL(asset(file), document.baseURI).href);
     }
   }
-  for (const file of ["worlds/obracun-L.webp", "worlds/obracun-L-depth.webp", "worlds/obracun-P.webp", "worlds/obracun-P-depth.webp", "models/boss.glb", "models/chest.glb", "icons/cat-obracun.webp", "icons/items.webp", "icons/worn.webp"]) {
+  const fights = Object.entries(BOSSES).flatMap(([id, { slot, world }]) => [
+    ...["L", "L-depth", "P", "P-depth"].map((plate) => `worlds/${world}-${plate}.webp`), `models/${id}.glb`, `models/chest-${slot}.glb`, `icons/cat-${id}.webp`
+  ]);
+  for (const file of [...fights, "models/chest-weapon.glb", "icons/items.webp", "icons/worn.webp"]) {
     urls.add(new URL(asset(file), document.baseURI).href);
   }
   // Read to the end: an unread answer keeps the worker busy, and then a new
@@ -563,8 +581,8 @@ async function start() {
   document.querySelector("#boot").classList.add("done");
   window.setTimeout(() => document.querySelector("#boot")?.remove(), 700);
   native.ready();
-  stage.preload([...state.run.selectedCategoryIds, "obracun", "izziv"]);
-  Promise.resolve(stage.loadBoss()).catch(() => {});
+  stage.preload([...state.run.selectedCategoryIds, "izziv"]);
+  loadFight();
   loadAtlas().catch(() => (atlas = null));
 
   if (!isNative() && "serviceWorker" in navigator && window.isSecureContext) {

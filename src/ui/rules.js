@@ -40,11 +40,12 @@ export function renderRules(firstVisit) {
             "Zaključena črka: +250 točk.",
             "Popolna črka prinese dodaten bonus."
           ])}
-          ${card("cat-obracun", "Obračun in omara", [
-            "Po vsaki zaključeni črki pride Črni Brk še z eno besedo. Dovoli ti eno napako manj kot besede pri tej črki.",
-            "Vsaka prava črka prereže nit vrvi. Po prvi napaki ti Črni Brk zagode eno od svojih zvijač.",
-            "Če zmagaš, dobiš +300 točk in odpreš njegovo skrinjo. Če izgubiš, ti vzame klobuk, življenja pa ne.",
-            "Klobuki, brki in rute te čakajo v omari. Dobiš jih iz skrinje ali z dosežki."
+          ${card("cat-groga", "Obračun in omara", [
+            "Po vsaki zaključeni črki te z eno besedo čaka lopov Groga, poglavar Nace ali roparica Zala. Dovoljena je ena napaka manj kot pri besedah te črke.",
+            "Vsaka prava črka prereže nit vrvi. Po prvi napaki pride zvijača: Groga ukrade črko, Nace skrije kategorijo, Zala zamrzne samoglasnike. Od tretje črke naprej lahko pride dvakrat.",
+            "Če zmagaš, dobiš +300 točk in skrinjo: pri Grogi so v njej brki, pri Nacetu klobuki, pri Zali rute. Če izgubiš, ostaneš brez klobuka, življenja pa ne izgubiš.",
+            "Ko premagaš vse tri, odpreš še skrinjo z orožjem. Orožje je samo za okras.",
+            "Vse, kar dobiš iz skrinj ali z dosežki, te čaka v omari."
           ])}
           ${card("cat-izziv", "Dnevni izziv", [
             "Gumb z lobanjo odpre 12 težkih besed. Na dan imaš samo en poskus."

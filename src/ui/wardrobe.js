@@ -1,19 +1,20 @@
+import { BOSSES } from "../data/bosses.js";
 import { ITEMS, RARITIES, SLOTS, STARTERS, getItem, progressOf } from "../game/wardrobe.js";
 
-// Pictures of all items lie in two atlases of 6 x 3 cells: on their own and worn.
-const ORDER = [...ITEMS.map(({ key }) => key), "hat_", "moustache_", "scarf_", "hat_novice"];
-export const CELL = { width: 390, height: 300, columns: 6 };
+// Pictures of all items lie in two atlases of 7 x 6 cells: on their own and worn.
+export const ORDER = [...ITEMS.map(({ key }) => key), "hat_", "moustache_", "scarf_", "hat_novice", "weapon_"];
+export const CELL = { width: 312, height: 240, columns: 7, rows: 6 };
 export const cellOf = (key) => {
   const i = Math.max(0, ORDER.indexOf(key));
   return [i % CELL.columns, Math.floor(i / CELL.columns)];
 };
 const picture = (key, kind = "items") => {
   const [x, y] = cellOf(key);
-  return `<i class="pic${kind === "worn" ? " worn" : ""}" style="background-position:${x * 20}% ${y * 50}%" aria-hidden="true"></i>`;
+  return `<i class="pic${kind === "worn" ? " worn" : ""}" style="background-position:${(x / (CELL.columns - 1)) * 100}% ${(y / (CELL.rows - 1)) * 100}%" aria-hidden="true"></i>`;
 };
 export const hatPicture = (id = "") => picture(`hat_${id}`);
 
-const NEW = { hat: "Nov klobuk!", moustache: "Novi brki!", scarf: "Nova ruta!" };
+const NEW = { hat: "Nov klobuk!", moustache: "Novi brki!", scarf: "Nova ruta!", weapon: "Novo orožje!" };
 const TICK = '<b class="tick" aria-hidden="true">✓</b>';
 const tag = (rarity) => `<span class="tag" style="--r:${RARITIES[rarity].color}">${RARITIES[rarity].label}</span>`;
 
@@ -47,7 +48,7 @@ export function renderWardrobe(w, tab) {
         <div class="tabs" role="tablist">${SLOTS.map(([slot, name]) => `
           <button type="button" role="tab" aria-selected="${slot === tab}" data-action="tab" data-tab="${slot}">${name}${w.fresh.some((key) => key.startsWith(slot)) && slot !== tab ? '<b class="dot"></b>' : ""}</button>`).join("")}
         </div>
-        ${tab === "hat" && w.hatGone ? '<p class="wardrobe-note">Tvoj klobuk nosi Črni Brk. Premagaj ga in spet bo tvoj.</p>' : ""}
+        ${tab === "hat" && w.hatGone ? '<p class="wardrobe-note">Klobuk so ti vzeli v obračunu. Zmagaj v naslednjem in spet bo tvoj.</p>' : ""}
         <div class="items" data-items>
           ${card("", STARTERS[tab])}${owned.map(({ id, name }) => card(id, name)).join("")}${missing.map(locked).join("")}
         </div>
@@ -75,10 +76,11 @@ export function renderEarned(key) {
 
 export const KNOCKS = ["Odpri skrinjo", "Še enkrat!", "Skoraj!", "…"];
 
-export function renderChest() {
+// `slot` says what is inside, `id` who has been beaten.
+export function renderChest(slot, id) {
   return `
-    <div class="chest" role="dialog" aria-modal="true" aria-labelledby="chest-title">
-      <h2 id="chest-title">Skrinja Črnega Brka</h2>
+    <div class="chest" data-slot="${slot}" role="dialog" aria-modal="true" aria-labelledby="chest-title">
+      <h2 id="chest-title">${slot === "weapon" ? "Skrinja z orožjem" : `Skrinja ${BOSSES[id].of}`}</h2>
       <div class="chest-foot" data-chest-foot>
         <button class="primary" type="button" data-action="knock" data-knock data-autofocus>${KNOCKS[0]}</button>
       </div>
@@ -91,7 +93,7 @@ export function renderPrize(prize) {
     ? `${picture(prize.item.key, "worn")}${tag(prize.rarity)}<p class="prize-name">${prize.item.name}</p><p>Tako mu pristaja.</p>
        <button class="primary wide" type="button" data-action="wear-prize" data-autofocus>Nosi zdaj</button>
        <button class="link" type="button" data-action="close-chest">Pospravi v omaro</button>`
-    : `${tag(prize.rarity)}<p class="prize-name">+${prize.points} točk</p><p>Vse iz te skupine že imaš.</p>
+    : `${tag(prize.rarity)}<p class="prize-name">+${prize.points} točk</p><p>Vse iz te skrinje že imaš.</p>
        <button class="primary wide" type="button" data-action="close-chest" data-autofocus>Naprej</button>`;
   return `<section class="prize${prize.item ? "" : " points"}" style="--r:${color}" aria-live="polite" data-prize>${body}</section>`;
 }

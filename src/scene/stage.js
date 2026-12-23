@@ -5,11 +5,11 @@ import {
   Vector3, WebGLRenderer, GLTFLoader, MeshoptDecoder
 } from "../../vendor/three.js";
 import { Backdrop, loadPlate } from "./backdrop.js";
-import { Boss } from "./boss.js";
 import { Chest } from "./chest.js";
 import { Effects, Motes } from "./effects.js";
 import { Hangman, PART_ORDER, partsFor } from "./hangman.js";
 import { prepareMaterials } from "./look.js";
+import { THIEVES } from "./thieves.js";
 import { Tweens, clamp, damp, ease } from "./tween.js";
 import { CAMERA, PLATES, WORLDS, pickItems } from "./worlds.js";
 
@@ -81,6 +81,8 @@ export class Stage {
     this.envs = new Map();
     this.itemSets = new Map();
     this.items = [];
+    this.files = new Map();
+    this.bosses = {};
     this.world = null;
     this.rect = null;
     this.frameName = "gallows";
@@ -115,40 +117,61 @@ export class Stage {
     else if (this.progress) this.setProgress(...this.progress, { instant: true });
   }
 
-  // Črni Brk, Jaka and the chest are fetched while the first letter is played.
-  loadBoss() {
-    this.bossFile ||= Promise.all(["boss", "chest"].map((name) => gltf.loadAsync(asset(`models/${name}.glb`)))).then(([boss, chest]) => {
-      const options = { lite: this.lite, tweens: this.tweens, fx: this.fx, calm: this.calm };
-      this.boss = new Boss(boss.scene, options);
-      this.group.add(this.boss.root, this.boss.bird, this.boss.air);
-      this.chest = new Chest(chest.scene, options);
-      if (this.size) this.chest.resize(this.size.width, this.size.height);
-      this.warmUp();
+  // Each thief is fetched while the word before the fight is played, and so is the chest.
+  loadBoss(id) {
+    return this.once(`models/${id}.glb`, (scene) => {
+      const boss = new THIEVES[id](scene, this.options());
+      this.bosses[id] = boss;
+      this.group.add(boss.parts);
+      this.warmUp(boss.parts);
     });
-    this.bossFile.catch(() => (this.bossFile = null));
-    return this.bossFile;
+  }
+
+  loadChest(slot) {
+    return this.once(`models/chest-${slot}.glb`, (scene) => {
+      this.chest ||= new Chest(this.options());
+      this.chest.add(slot, scene);
+      if (this.size) this.chest.resize(this.size.width, this.size.height);
+      this.renderer.compile(this.chest.scene, this.chest.camera);
+    });
+  }
+
+  options() {
+    return { lite: this.lite, tweens: this.tweens, fx: this.fx, calm: this.calm };
+  }
+
+  once(path, use) {
+    if (!this.files.has(path)) {
+      const file = gltf.loadAsync(asset(path)).then(async ({ scene }) => {
+        await idle();
+        use(scene);
+      });
+      file.catch(() => this.files.delete(path));
+      this.files.set(path, file);
+    }
+    return this.files.get(path);
   }
 
   // Draw every part once behind the loading screen. Otherwise the first drop of
   // each part would stall while its shader compiles and its mesh is uploaded.
-  warmUp() {
+  warmUp(root = this.scene) {
     const hidden = [];
-    this.scene.traverse((node) => {
+    root.traverse((node) => {
       if (node.visible || node === this.backdrop.mesh) return;
       node.visible = true;
       hidden.push(node);
     });
     const frustum = [];
-    this.scene.traverse((node) => {
+    root.traverse((node) => {
       if (!node.isMesh || !node.frustumCulled) return;
       node.frustumCulled = false;
       frustum.push(node);
     });
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
-    if (this.chest) this.renderer.compile(this.chest.scene, this.chest.camera);
     hidden.forEach((node) => (node.visible = false));
     frustum.forEach((node) => (node.frustumCulled = true));
+    if (root !== this.scene) this.step(0); // the player must not see the rehearsal
   }
 
   run(on) {
@@ -164,7 +187,7 @@ export class Stage {
 
   // ------------------------------------------------------------ layout
   // `rect` is the free area of the interface, in CSS pixels, where the gallows go.
-  // The view glides to another frame, for example when Črni Brk needs his place.
+  // The view glides to another frame, for example when a thief needs his place.
   setFrame(name, seconds = 0.9) {
     if (this.frameName === name) return;
     this.frameName = name;
@@ -500,6 +523,7 @@ export class Stage {
     if (!h) return;
     h.standing = !on;
     h.posing = on;
+    h.face(!on && Boolean(this.fighting));
     h.stand(on, { instant: true });
     if (on) h.setParts(new Set(["head", "torso", "arms", "legs"]), { instant: true });
     else if (this.fighting) {
@@ -507,7 +531,7 @@ export class Stage {
       h.stand(Boolean(this.boss?.beaten), { instant: true });
     }
     else if (this.progress) this.setProgress(...this.progress, { instant: true });
-    if (this.boss && this.fighting) this.boss.root.visible = this.boss.bird.visible = !on;
+    if (this.boss && this.fighting) this.boss.parts.visible = !on;
   }
 
   cheer() {
@@ -515,14 +539,15 @@ export class Stage {
   }
 
   // ------------------------------------------------------------ the fight
-  // `strain` is the share of the rope that is cut; `hat` the hat Črni Brk wears of his.
-  async startFight({ strain = 0, hatGone = false, ownHat, won = false, instant = false } = {}) {
+  // `strain` is the share of the rope that is cut; `ownHat` the hat the thief wears of his.
+  async startFight(id, { strain = 0, hatGone = false, ownHat, won = false, instant = false } = {}) {
     this.fighting = true;
     this.setFrame("fight", instant ? 0 : 0.9);
     const h = this.hangman;
     // He is already on the rope when the town appears.
     const ready = () => {
       if (!this.fighting || !h) return;
+      h.face(!this.posing);
       h.stand(false);
       h.setStrain(strain);
       h.setParts(FIGHT_PARTS, { instant: true });
@@ -533,8 +558,12 @@ export class Stage {
     };
     if (instant) ready();
     else this.tweens.add({ tag: "ready", delay: 0.45, duration: 0.01, fn() {}, done: ready });
-    await this.loadBoss();
-    if (!this.fighting) return;
+    this.boss?.leave();
+    this.boss = null;
+    this.rival = id;
+    await this.loadBoss(id);
+    if (!this.fighting || this.rival !== id) return;
+    this.boss = this.bosses[id];
     this.boss.enter({ instant });
     if (hatGone && this.hangman) this.boss.wearHat(this.hangman.hatClone(ownHat));
     if (won) {
@@ -548,6 +577,8 @@ export class Stage {
     if (!this.fighting) return;
     this.fighting = false;
     this.boss?.leave();
+    this.boss = null;
+    this.hangman?.face(false);
     this.hangman?.stand(false);
     this.hangman?.setStrain(0);
     this.setFrame("gallows", 0.9);
@@ -597,11 +628,11 @@ export class Stage {
   }
 
   // ------------------------------------------------------------ the chest
-  async openChest(cards, win, hooks) {
-    await this.loadBoss();
+  async openChest(slot, cards, win, hooks) {
+    await this.loadChest(slot);
     this.chestOn = true;
     this.chest.resize(this.size.width, this.size.height);
-    this.chest.start(cards, win, hooks);
+    this.chest.start(slot, cards, win, hooks);
     this.tweens.clear("veil");
     this.tweens.add({ tag: "veil", duration: 0.7, fn: (t) => (this.backdrop.uniforms.veil.value = t * 0.86) });
   }
@@ -622,6 +653,7 @@ export class Stage {
       h.setMood("scared", 1.6, this.now);
       h.push(0.8 * (Math.random() < 0.5 ? -1 : 1), 0.3, 0.4);
     } else if (kind === "correct") {
+      if (h.standing) return; // already free
       h.setMood("happy", 0.9, this.now);
       h.push(0, 0, 0, 1.2);
     } else if (kind === "solved") {

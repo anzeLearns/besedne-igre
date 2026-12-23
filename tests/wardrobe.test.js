@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
 import {
-  ITEMS, RARITIES, SLOTS, collect, currentStreak, finishBoss, finishDay, finishLetter, isCarnival, medalFor, openChest, outfitOf, progressOf, readWardrobe,
+  ITEMS, RARITIES, SLOTS, collect, currentStreak, dealWheel, finishBoss, finishDay, finishLetter, isCarnival, medalFor, openChest, outfitOf, progressOf, readWardrobe,
   shuffleOutfit, wear
 } from "../src/game/wardrobe.js";
 import { dayNumber } from "../src/game/challenge.js";
@@ -10,8 +10,8 @@ import { dayNumber } from "../src/game/challenge.js";
 const keys = (list) => list.map(({ key }) => key);
 const day = (year, month, date) => dayNumber(new Date(year, month - 1, date));
 
-test("fourteen items with different keys and a picture atlas", () => {
-  assert.equal(new Set(keys(ITEMS)).size, 14);
+test("thirty-three items with different keys and a picture atlas", () => {
+  assert.equal(new Set(keys(ITEMS)).size, 33);
   for (const file of ["items", "worn"]) assert.ok(existsSync(`assets/icons/${file}.webp`), file);
 });
 
@@ -50,32 +50,53 @@ test("carnival ends on Ash Wednesday", () => {
   assert.ok(isCarnival(day(2027, 2, 10)) && !isCarnival(day(2027, 2, 11)));
 });
 
-test("Črni Brk takes the hat until he is beaten", () => {
+test("a thief takes the hat until one of them is beaten", () => {
   const w = readWardrobe();
-  finishBoss(w, false, false);
+  assert.deepEqual(finishBoss(w, "groga", false, false), { items: [], chests: [] });
   assert.equal(outfitOf(w).hat, "novice");
-  assert.deepEqual(keys(finishBoss(w, true, true)), ["moustache_zavihani"]);
+  assert.deepEqual(keys(finishBoss(w, "groga", true, true).items), ["moustache_zavihani"]);
   assert.equal(outfitOf(w).hat, undefined);
-  for (let i = 0; i < 4; i += 1) finishBoss(w, true, false);
+  for (let i = 0; i < 4; i += 1) finishBoss(w, "groga", true, false);
   assert.ok(w.owned.includes("hat_brk") && !w.owned.includes("moustache_crni"));
   assert.deepEqual(keys(finishLetter(w, 5)), ["scarf_metulj"]);
 });
 
-test("the chest keeps to its odds and never repeats an item", () => {
-  const share = { common: 0, rare: 0, legendary: 0 };
-  for (let i = 0; i < 6000; i += 1) share[openChest(readWardrobe()).rarity] += 1 / 6000;
-  for (const [id, { odds }] of Object.entries(RARITIES)) assert.ok(Math.abs(share[id] - odds) < 0.03, `${id} ${share[id]}`);
-  assert.ok(Math.abs(Object.values(RARITIES).reduce((sum, { odds }) => sum + odds, 0) - 1) < 1e-9);
-
+test("every thief guards one kind of clothes, and all three together the weapons", () => {
   const w = readWardrobe();
-  const found = [];
-  for (let i = 0; i < 3000; i += 1) {
-    const prize = openChest(w);
-    if (prize.item) found.push(prize.item.key);
-    else assert.ok(prize.points > 0 && ITEMS.filter((entry) => entry.rarity === prize.rarity).every(({ key }) => w.owned.includes(key)));
+  assert.deepEqual(finishBoss(w, "groga", true, false).chests, ["moustache"]);
+  assert.deepEqual(finishBoss(w, "groga", true, false).chests, ["moustache"]);
+  assert.deepEqual(finishBoss(w, "nace", true, false).chests, ["hat"]);
+  finishBoss(w, "zala", false, false);
+  assert.deepEqual(w.beaten, ["groga", "nace"]);
+  assert.deepEqual(finishBoss(w, "zala", true, false).chests, ["scarf", "weapon"]);
+  assert.deepEqual([w.beaten, w.bossWins, w.grogaWins, w.naceWins, w.zalaWins], [[], 4, 2, 1, 1]);
+});
+
+test("wins from the time of a single boss still count", () => {
+  assert.equal(readWardrobe({ bossWins: 7 }).grogaWins, 7);
+  assert.equal(readWardrobe({ bossWins: 7, grogaWins: 2 }).grogaWins, 2);
+});
+
+test("a chest keeps to its kind and its odds and never repeats an item", () => {
+  for (const [slot] of SLOTS) {
+    const share = { common: 0, rare: 0, legendary: 0 };
+    for (let i = 0; i < 4000; i += 1) share[openChest(readWardrobe(), slot).rarity] += 1 / 4000;
+    for (const [id, { odds }] of Object.entries(RARITIES)) assert.ok(Math.abs(share[id] - odds) < 0.035, `${slot} ${id} ${share[id]}`);
+
+    const w = readWardrobe();
+    const all = ITEMS.filter((entry) => entry.slot === slot);
+    const found = all.map(() => openChest(w, slot).item?.key);
+    assert.deepEqual(new Set(found), new Set(keys(all)));
+    const extra = openChest(w, slot);
+    assert.ok(extra.points > 0 && !extra.item);
+    for (const prize of [extra, { rarity: all[0].rarity, item: all[0] }]) {
+      const { cards, win } = dealWheel(prize, slot);
+      assert.equal(cards.length, 10);
+      assert.equal(cards[win], prize);
+      assert.ok(cards.every(({ item, points }) => (item ? item.slot === slot : points > 0)));
+    }
   }
-  assert.equal(found.length, ITEMS.length);
-  assert.equal(new Set(found).size, ITEMS.length);
+  assert.ok(Math.abs(Object.values(RARITIES).reduce((sum, { odds }) => sum + odds, 0) - 1) < 1e-9);
 });
 
 test("only owned things can be worn, and broken storage does no harm", () => {
@@ -90,5 +111,5 @@ test("only owned things can be worn, and broken storage does no harm", () => {
   assert.equal(progressOf(w, ITEMS[0]), 0);
   assert.deepEqual(collect(w), []);
   for (const bad of [null, 3, "x", { owned: "a", outfit: 4 }, { owned: ["nope"], bossWins: -1, outfit: { hat: "krona" } }]) assert.deepEqual(readWardrobe(bad), readWardrobe());
-  assert.equal(SLOTS.length, 3);
+  assert.equal(SLOTS.length, 4);
 });

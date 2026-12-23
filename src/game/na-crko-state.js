@@ -1,3 +1,5 @@
+import { pickBoss } from "../data/bosses.js";
+
 export const ALPHABET = [
   "A",
   "B",
@@ -88,7 +90,8 @@ export function createGameState(profile) {
       categoryResults: [],
       currentCategoryIndex: 0,
       failedWordThisLetter: false,
-      recentLetters: []
+      recentLetters: [],
+      nextBoss: pickBoss() // known early, so that the game can fetch what it needs
     },
     round: {
       answer: "",

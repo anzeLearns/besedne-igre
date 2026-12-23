@@ -1,13 +1,13 @@
-// Takes the pictures of the wardrobe and the portrait of Črni Brk from the 3D
-// models: assets/icons/items.webp, worn.webp and cat-obracun.webp.
+// Takes the pictures of the wardrobe and the portraits of the thieves from the 3D
+// models: assets/icons/items.webp, worn.webp and cat-<thief>.webp.
 // With a directory it also writes head.png and full.png there for tools/icons.mjs.
 // Needs `npm start` running and Playwright with Chromium.
 import { createRequire } from "node:module";
 import sharp from "sharp";
-import { ITEMS } from "../src/game/wardrobe.js";
+import { BOSSES } from "../src/data/bosses.js";
+import { CELL, ORDER } from "../src/ui/wardrobe.js";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
-const KEYS = [...ITEMS.map(({ key }) => key), "hat_", "moustache_", "scarf_", "hat_novice"]; // the order of src/ui/wardrobe.js
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 780, height: 780 } });
 await page.route("**/blank.html", (route) => route.fulfill({ contentType: "text/html", body: "<body style='margin:0'><canvas style='display:block'></canvas>" }));
@@ -17,7 +17,7 @@ await page.evaluate(async () => {
   const { Box3, Color, Group, PerspectiveCamera, Vector3 } = await import("./vendor/three.js");
   const stage = new Stage(document.querySelector("canvas"), { calm: true });
   await stage.load();
-  await stage.loadBoss();
+  for (const id of ["groga", "nace", "zala"]) await stage.loadBoss(id);
   stage.resize(780, 780, { x: 0, y: 0, width: 780, height: 780 });
   stage.world = "hrana";
   stage.light("hrana", 0);
@@ -41,7 +41,8 @@ await page.evaluate(async () => {
       return stage.canvas.toDataURL("image/png");
     });
   };
-  const own = (slot) => h.nodes[slot].children.filter((child) => !Object.values(h.items).includes(child));
+  const own = (slot) => h.nodes[slot === "weapon" ? "armLoR" : slot].children.filter((child) => !Object.values(h.items).includes(child));
+  const turned = { fraca: 1.1, zlica: 0.9, banana: 1.1, zlati: 1.1, kij: 1.1 };
   window.alone = (key) => {
     const [slot, id] = key.split("_");
     h.root.visible = false;
@@ -49,8 +50,10 @@ await page.evaluate(async () => {
     const nodes = id ? [h.items[key]] : own(slot);
     nodes.forEach((node) => holder.add(node.clone()));
     holder.traverse((node) => (node.visible = true));
+    // Flat on the page, and the long ones across it.
+    holder.rotation.z = turned[id] || 0;
     stage.group.add(holder);
-    const box = new Box3().setFromObject(holder);
+    const box = new Box3().setFromObject(holder, true);
     const size = box.getSize(new Vector3());
     const pictures = shoot(780, 600, box.getCenter(new Vector3()), Math.max(size.y + size.z * 0.15, size.x / 1.3) * 1.12, slot === "hat" ? 0.12 : 0, slot === "hat" ? 0.1 : 0);
     holder.removeFromParent();
@@ -68,20 +71,24 @@ await page.evaluate(async () => {
     h.blink = 9;
     for (let i = 0; i < 60; i += 1) h.update(1 / 60, 1);
     const head = h.nodes.head.getWorldPosition(new Vector3());
-    return shoot(560, 560, head.add(new Vector3(0, slot === "hat" ? 0.75 : slot === "scarf" ? 0.05 : 0.35, 0)), slot === "hat" ? 2.9 : 2.3, 0.12, 0.02);
+    return shoot(560, 560, head.add(new Vector3(0, slot === "hat" ? 0.75 : slot === "scarf" ? 0.05 : slot === "weapon" ? -0.35 : 0.35, 0)), slot === "hat" ? 2.9 : slot === "weapon" ? 3.4 : 2.3, 0.12, 0.02);
   };
   window.hero = (bust) => {
     window.worn("hat_");
     const at = h.nodes.head.getWorldPosition(new Vector3());
     return bust ? shoot(1024, 1024, at.add(new Vector3(0, 0.5, 0)), 2.75, -0.17, 0.03) : shoot(1100, 1300, at.add(new Vector3(0, 0.02, 0)), 3.7, -0.16, 0.03);
   };
-  window.portrait = () => {
+  window.portrait = (id) => {
     h.root.visible = false;
     stage.fighting = true;
-    stage.boss.enter({ instant: true });
-    stage.boss.bird.visible = false;
-    for (let i = 0; i < 60; i += 1) stage.boss.update(1 / 60, 1, { x: 1.2, y: 0 });
-    return shoot(560, 560, stage.boss.nodes.head.getWorldPosition(new Vector3()).add(new Vector3(0, 0.86, 0)), 2.75);
+    const boss = stage.bosses[id];
+    boss.enter({ instant: true });
+    boss.pet.visible = false;
+    for (let i = 0; i < 60; i += 1) boss.update(1 / 60, 1, { x: 1.2, y: 0 });
+    const [up, high] = { groga: [0.86, 2.75], nace: [0.42, 2.3], zala: [0.45, 2.3] }[id];
+    const pictures = shoot(560, 560, boss.nodes.head.getWorldPosition(new Vector3()).add(new Vector3(0, up, 0)), high);
+    boss.leave();
+    return pictures;
   };
 });
 
@@ -100,14 +107,14 @@ async function cut([a, b], width, height) {
 
 async function atlas(kind, width, height, file) {
   const cells = [];
-  for (const [i, key] of KEYS.entries()) {
+  for (const [i, key] of ORDER.entries()) {
     const input = await cut(await page.evaluate(([k, name]) => window[k](name), [kind, key]), width, height);
-    cells.push({ input, left: (i % 6) * width, top: Math.floor(i / 6) * height });
+    cells.push({ input, left: (i % CELL.columns) * width, top: Math.floor(i / CELL.columns) * height });
   }
-  await sharp({ create: { width: width * 6, height: height * 3, channels: 4, background: "#0000" } }).composite(cells).webp({ quality: 84 }).toFile(file);
+  await sharp({ create: { width: width * CELL.columns, height: height * CELL.rows, channels: 4, background: "#0000" } }).composite(cells).webp({ quality: 84 }).toFile(file);
 }
-await atlas("alone", 390, 300, "assets/icons/items.webp");
-await atlas("worn", 256, 256, "assets/icons/worn.webp");
+await atlas("alone", CELL.width, CELL.height, "assets/icons/items.webp");
+await atlas("worn", 224, 224, "assets/icons/worn.webp");
 
 const dir = process.argv[2];
 if (dir) {
@@ -116,8 +123,12 @@ if (dir) {
 }
 
 const round = (inner) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192">${inner}</svg>`);
-const face = await sharp(await cut(await page.evaluate(() => window.portrait()), 192, 192))
-  .composite([{ input: round('<circle cx="96" cy="96" r="86"/>'), blend: "dest-in" }]).png().toBuffer();
-await sharp(round('<circle cx="96" cy="99" r="93" fill="#8f3a10"/><circle cx="96" cy="94" r="93" fill="#ffb02e"/><circle cx="96" cy="94" r="84" fill="#a8305a"/>'))
-  .composite([{ input: face, top: 0, left: 0 }]).webp({ quality: 88 }).toFile("assets/icons/cat-obracun.webp");
+const COLOURS = { groga: ["#8f3a10", "#ffb02e", "#a8305a"], nace: ["#6d4712", "#e8b04a", "#1f6f66"], zala: ["#7d1730", "#e2415a", "#3f76b8"] };
+for (const id of Object.keys(BOSSES)) {
+  const [edge, ring, back] = COLOURS[id];
+  const face = await sharp(await cut(await page.evaluate((name) => window.portrait(name), id), 192, 192))
+    .composite([{ input: round('<circle cx="96" cy="96" r="86"/>'), blend: "dest-in" }]).png().toBuffer();
+  await sharp(round(`<circle cx="96" cy="99" r="93" fill="${edge}"/><circle cx="96" cy="94" r="93" fill="${ring}"/><circle cx="96" cy="94" r="84" fill="${back}"/>`))
+    .composite([{ input: face, top: 0, left: 0 }]).webp({ quality: 88 }).toFile(`assets/icons/cat-${id}.webp`);
+}
 await browser.close();

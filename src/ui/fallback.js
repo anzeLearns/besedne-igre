@@ -19,6 +19,7 @@ export class StillStage {
   tap() {}
   react() {}
   loadBoss() {}
+  loadChest() {}
   setOutfit() {}
   pose() {}
   cheer() {}
@@ -32,7 +33,7 @@ export class StillStage {
   closeChest() {}
 
   // No wheel without 3D: the prize is shown at once.
-  openChest(cards, win, hooks) {
+  openChest(slot, cards, win, hooks) {
     hooks.spin();
     hooks.done();
   }

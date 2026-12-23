@@ -1,3 +1,4 @@
+import { BOSSES } from "../data/bosses.js";
 import { asset } from "../assets.js";
 import { getCurrentCategory, getSelectedCategories } from "../game/na-crko-engine.js";
 import { MAX_LIVES, getLevelInfo } from "../game/na-crko-state.js";
@@ -148,16 +149,17 @@ export class View {
     const category = getCurrentCategory(state);
     const { run, round } = state;
     const { boss } = round;
-    const world = boss ? "obracun" : state.mode === "challenge" ? "izziv" : category.id;
+    const thief = BOSSES[boss?.id];
+    const world = boss ? thief.world : state.mode === "challenge" ? "izziv" : category.id;
     document.body.dataset.world = world;
     document.body.classList.toggle("fight", Boolean(boss));
-    setText(this.$("category"), boss ? "Črni Brk" : category.label);
+    setText(this.$("category"), boss ? thief.name : category.label);
     const dusty = boss?.active && boss.trick === "dust";
     setText(this.$("lead"), boss ? `Obračun · ${dusty ? "?????" : category.label.toLocaleLowerCase("sl-SI")} na črko` : "Črka");
     setText(this.$("letter"), run.currentLetter);
     setText(this.$("step"), boss ? "" : `${run.currentCategoryIndex + 1}/${run.selectedCategoryIds.length}`);
     const image = this.$("category-icon");
-    const picture = boss ? "obracun" : category.id;
+    const picture = boss ? boss.id : category.id;
     if (image.dataset.id !== picture) {
       image.dataset.id = picture;
       image.src = icon(picture);
@@ -321,8 +323,8 @@ export class View {
       tone = "trap";
       text = {
         thief: `Jaka je ukradel črko ${boss.stolen}. Ugani jo še enkrat!`,
-        dust: `Prah je zakril kategorijo. Še ${boss.dust} ${plural(boss.dust, "prava črka", "pravi črki", "prave črke", "pravih črk")}!`,
-        padlock: "Samoglasniki so zaklenjeni. Najprej ugani soglasnik!"
+        dust: `Para je zakrila kategorijo. Še ${boss.dust} ${plural(boss.dust, "prava črka", "pravi črki", "prave črke", "pravih črk")}!`,
+        padlock: "Samoglasniki so zamrznjeni. Ugani soglasnik!"
       }[boss.trick];
     } else if (untouched) text = "Vsaka prava črka prereže eno nit vrvi.";
     else if (effects.wrongLetter) { text = `Črke ${effects.wrongLetter} ni v besedi.`; tone = "bad"; }
@@ -342,8 +344,8 @@ export class View {
         round.lastPerfectBonus ? `+${round.lastPerfectBonus} bonus` : "",
         round.lastLifeGained ? "+1 življenje" : ""
       ].filter(Boolean).join(" · ")],
-      "boss-won": () => ["good", "Kavboj je rešen!", `+${round.pointsAwardedLastStep} točk in skrinja Črnega Brka`],
-      "boss-lost": () => ["bad", "Črni Brk zmaga", `Beseda je bila ${round.answer}. Življenja ne izgubiš, klobuk pa ima zdaj on.`]
+      "boss-won": () => ["good", "Kavboj je rešen!", `+${round.pointsAwardedLastStep} točk in ${round.boss.chests.length > 1 ? "dve skrinji" : `skrinja ${BOSSES[round.boss.id].of}`}`],
+      "boss-lost": () => ["bad", `${BOSSES[round.boss.id].name} zmaga`, `Beseda je bila ${round.answer}. Življenja ne izgubiš, le klobuk.`]
     }[round.status]?.();
     tray.classList.toggle("show-result", Boolean(content));
     this.$("keyboard").inert = Boolean(content);
@@ -352,7 +354,7 @@ export class View {
     box.dataset.tone = content[0];
     setText(this.$("result-title"), content[1]);
     setText(this.$("result-text"), content[2]);
-    setText(this.$("next"), { "letter-complete": "Na obračun!", "boss-won": round.boss?.opened ? "" : "Odpri skrinjo" }[round.status] || "Naprej");
+    setText(this.$("next"), { "letter-complete": "Na obračun!", "boss-won": round.boss?.chests.length ? "Odpri skrinjo" : "" }[round.status] || "Naprej");
   }
 
   // Shows where the button leads, and a mark while today's attempt is unused.
@@ -437,8 +439,8 @@ export class View {
     if (kind === "wardrobe") return; // drawn by drawWardrobe
     if (kind.startsWith("earned:")) this.overlay.innerHTML = renderEarned(kind.slice(7));
     else this.overlay.innerHTML = {
-      chest: () => renderChest(),
-      "boss-intro": () => '<div class="showdown" data-action="skip-intro"><p>Obračun!</p><div data-free></div></div>',
+      chest: () => renderChest(state.round.boss.chests[0], state.round.boss.id),
+      "boss-intro": () => `<div class="showdown" data-action="skip-intro"><p>Obračun!<small>${BOSSES[state.round.boss.id].name}</small></p><div data-free></div></div>`,
       rules: () => renderRules(firstVisit),
       "game-over": () => this.renderGameOver(state),
       "challenge-intro": () => renderChallengeIntro(weekday(state.run.day), state.preview),

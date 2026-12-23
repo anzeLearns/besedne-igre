@@ -5,23 +5,31 @@ import { clamp, damp, ease } from "./tween.js";
 
 export const HOME = new Vector3(2.42, 0, 0.95); // where he stands, beside the gallows
 const SIZE = 0.92;
-const PERCH = new Vector3(0.98, 4.44, 0.02); // Jaka sits on the beam
-const BIRD = 0.78;
 const LOOT = ["Š", "A", "B", "E", "D", "Č", "R", "Ž", "I", "K", "O", "U", "N", "L"];
-const NO_INK = /^(eyes|grin|gasp)/;
+const NO_INK = /^(eyes|grin|gasp|shame)/;
 
-// Črni Brk and his vulture Jaka.
+// What all thieves have in common: they walk in, their pet steals a letter, they
+// take the hat, and in the end their loot flies about. How each of them moves
+// and loses is written in thieves.js, where `traits` says:
+//   tree    which part hangs on which
+//   perch   where the pet sits, and `petSize` and `petTurn`
+//   crown   the part a stolen hat sits on, how high, how big
+//   letterAt  where the letter lies on the tile in the pet's mouth
+//   hidden  parts that are shown only after a defeat
 export class Boss {
   constructor(scene, { lite, tweens, fx, calm }) {
+    Object.assign(this, this.constructor.traits);
     this.tweens = tweens;
     this.fx = fx;
     this.calm = calm;
     this.root = new Group();
     this.root.scale.setScalar(SIZE);
-    this.bird = new Group();
-    this.bird.scale.setScalar(BIRD);
+    this.pet = new Group();
+    this.pet.scale.setScalar(this.petSize);
     this.air = new Group(); // whatever flies about: tiles and a stolen hat
-    this.root.visible = this.bird.visible = false;
+    this.parts = new Group();
+    this.parts.add(this.root, this.pet, this.air);
+    this.parts.visible = false;
     this.mood = "idle";
     this.moodUntil = 0;
     this.worry = 0;
@@ -29,33 +37,36 @@ export class Boss {
     prepareMaterials(scene, lite);
     const n = (this.nodes = {});
     for (const child of [...scene.children]) {
+      child.name = child.name.replace(/^jaka(.*)/, (_, part) => `pet${part}`);
       n[child.name] = child;
       if (!NO_INK.test(child.name)) addInk(child, lite ? 0.021 : 0.018);
     }
-    n.hat.traverse((node) => (node.castShadow = false));
-    const hang = (parent, child) => {
-      child.position.sub(parent.position);
-      parent.add(child);
-    };
-    for (const s of ["L", "R"]) hang(n[`armUp${s}`], n[`armLo${s}`]);
-    for (const name of ["hat", "eyesMad", "eyesWide", "grin", "gasp", "browL", "browR", "mustL", "mustR"]) hang(n.head, n[name]);
-    for (const name of ["head", "armUpL", "armUpR"]) hang(n.body, n[name]);
-    this.root.add(n.legs, n.body, n.sack);
-
-    for (const name of ["jakaTile"]) hang(n.jakaHead, n[name]);
-    for (const name of ["jakaHead", "jakaWingL", "jakaWingR", "jakaLegs"]) hang(n.jaka, n[name]);
-    this.bird.add(n.jaka);
+    for (const name of Object.keys(n)) if (name.startsWith("hat")) n[name].traverse((node) => (node.castShadow = false)); // it would hide the face
+    // From the outermost part inwards, while every position is still the one in the file.
+    const at = Object.fromEntries(Object.entries(n).map(([name, node]) => [name, node.position.clone()]));
+    const tree = { body: ["head", "armUpL", "armUpR"], armUpL: ["armLoL"], armUpR: ["armLoR"], ...this.tree };
+    const hung = new Set();
+    for (const [parent, names] of Object.entries(tree)) {
+      for (const name of names) {
+        n[name].position.copy(at[name]).sub(at[parent]);
+        n[parent].add(n[name]);
+        hung.add(name);
+      }
+    }
+    for (const [name, node] of Object.entries(n)) if (!hung.has(name)) (name.startsWith("pet") ? this.pet : this.root).add(node);
     this.letter = new Mesh(new PlaneGeometry(0.2, 0.235), new MeshBasicMaterial());
-    this.letter.position.set(0, -0.1, 0.035);
-    this.letter.rotation.z = -0.14;
-    n.jakaTile.add(this.letter);
+    this.letter.position.fromArray(this.letterAt.slice(0, 3));
+    this.letter.rotation.z = this.letterAt[3];
+    n.petTile.add(this.letter);
 
     this.home = {};
     for (const [name, node] of Object.entries(n)) this.home[name] = node.position.clone();
-    this.a = { nod: 0, turn: 0, lean: 0, twirl: 0, reach: 0, brow: 0, bounce: 0 };
-    this.flight = 0; // 0: wings folded, 1: flapping
-    this.birdTurn = 0.62;
+    this.owner = new Map(Object.values(n).map((node) => [node, node.parent]));
+    this.a = { nod: 0, turn: 0, twirl: 0, reach: 0, brow: 0, bounce: 0 };
+    this.flight = 0; // 0: the pet sits, 1: it is on its way
+    this.turnOfPet = this.petTurn;
     this.loot = [];
+    this.falling = [];
     this.reset();
   }
 
@@ -67,18 +78,20 @@ export class Boss {
     this.tweens.clear("boss");
     const n = this.nodes;
     for (const [name, node] of Object.entries(n)) {
+      const parent = this.owner.get(node);
+      if (node.parent !== parent) parent.add(node);
       node.position.copy(this.home[name]);
       node.rotation.set(0, 0, 0);
       node.scale.setScalar(1);
       node.visible = true;
     }
-    n.jakaTile.visible = n.eyesWide.visible = n.gasp.visible = false;
-    if (n.mustR.parent !== n.head) n.head.add(n.mustR);
+    for (const name of ["petTile", "eyesWide", ...this.hidden]) n[name].visible = false;
     this.air.clear();
     this.loot = [];
+    this.falling = [];
     this.dropHat();
     this.root.position.copy(HOME);
-    this.bird.position.copy(PERCH);
+    this.pet.position.copy(this.perch);
     this.flight = 0;
     this.worry = 0;
     this.beaten = false;
@@ -93,10 +106,10 @@ export class Boss {
   // ---------------------------------------------------------- entrance and exit
   enter({ instant = false } = {}) {
     this.reset();
-    this.root.visible = this.bird.visible = true;
+    this.parts.visible = true;
     if (instant) return;
     this.root.position.x = HOME.x + 5;
-    this.bird.position.set(PERCH.x + 5, PERCH.y + 3, PERCH.z);
+    this.pet.position.copy(this.perch).add(this.petFrom);
     this.flight = 1;
     this.walking = 1;
     this.tweens.add({
@@ -108,16 +121,16 @@ export class Boss {
         this.setMood("gloat", 1.2, this.now);
       }
     });
-    this.fly([this.bird.position.clone(), new Vector3(2.6, 5.3, 0.6), PERCH], 1.5, 0.5);
+    this.fly([this.pet.position.clone(), this.perch.clone().addScaledVector(this.petFrom, 0.3).add(new Vector3(0, 0.6, 0.5)), this.perch], 1.5, 0.5);
   }
 
   leave() {
     this.tweens.finish("boss");
-    this.root.visible = this.bird.visible = false;
+    this.parts.visible = false;
     this.air.clear();
   }
 
-  // ---------------------------------------------------------- Jaka
+  // ---------------------------------------------------------- the pet
   fly(points, seconds, delay = 0, done) {
     const [a, b, c] = points.map((p) => p.clone());
     const p = new Vector3();
@@ -127,35 +140,35 @@ export class Boss {
         const k = ease.inOut(t);
         this.flight = Math.min(1, Math.sin(Math.PI * Math.min(1, t * 1.02)) * 3);
         p.copy(a).multiplyScalar((1 - k) ** 2).addScaledVector(b, 2 * k * (1 - k)).addScaledVector(c, k * k);
-        const dx = p.x - this.bird.position.x;
-        if (Math.abs(dx) > 0.004) this.birdFacing = Math.sign(dx);
-        this.bird.position.copy(p);
+        const dx = p.x - this.pet.position.x;
+        if (Math.abs(dx) > 0.004) this.petFacing = Math.sign(dx);
+        this.pet.position.copy(p);
       },
       done: () => {
-        this.birdFacing = 0;
+        this.petFacing = 0;
         done?.();
       }
     });
   }
 
-  // Jaka dives at the word (`at`, in the coordinates of the gallows) and comes back with a letter.
+  // It dives at the word (`at`, in the coordinates of the gallows) and comes back with a letter.
   steal(letter, at) {
     this.tweens.finish("boss");
     this.setMood("gloat", 2.6, this.now);
     this.letter.material.map = letterTexture(letter);
     this.letter.material.needsUpdate = true;
-    const from = this.bird.position.clone();
+    const from = this.pet.position.clone();
     this.fly([from, new Vector3((from.x + at.x) / 2, Math.max(from.y, at.y) + 0.9, 1.4), at], 0.7, 0, () => {
-      this.nodes.jakaTile.visible = true;
-      this.fly([at, new Vector3((PERCH.x + at.x) / 2, PERCH.y + 1.1, 1.0), PERCH], 1.0);
+      this.nodes.petTile.visible = true;
+      this.fly([at, new Vector3((this.perch.x + at.x) / 2, this.perch.y + 1.1, 1.0), this.perch], 1.0);
     });
   }
 
   giveBack() {
-    const { jakaTile } = this.nodes;
-    if (!jakaTile.visible) return;
-    jakaTile.visible = false;
-    this.toss([this.letterGiven || "A"], jakaTile.getWorldPosition(new Vector3()), 0.6);
+    const { petTile } = this.nodes;
+    if (!petTile.visible) return;
+    petTile.visible = false;
+    this.toss([this.letterGiven || "A"], petTile.getWorldPosition(new Vector3()), 0.6);
   }
 
   // ---------------------------------------------------------- things that fly
@@ -174,7 +187,7 @@ export class Boss {
     }
   }
 
-  // A hat (a node of the cowboy) sails over to the top of his own.
+  // A hat (a node of the cowboy) sails over to the head of the thief.
   takeHat(hat, from) {
     this.dropHat();
     this.stolenHat = hat;
@@ -185,7 +198,7 @@ export class Boss {
     this.tweens.add({
       tag: "boss", delay: 0.35, duration: 0.85,
       fn: (t) => {
-        this.air.worldToLocal(this.nodes.hat.localToWorld(end.set(0, 1.02, 0)));
+        this.air.worldToLocal(this.nodes[this.crown.on].localToWorld(end.set(0, this.crown.y + 0.02, 0)));
         hat.position.lerpVectors(start, end, ease.inOut(t));
         hat.position.y += Math.sin(Math.PI * t) * 1.0;
         hat.rotation.set(0, t * Math.PI * 4, Math.sin(Math.PI * t) * 0.4);
@@ -198,10 +211,10 @@ export class Boss {
 
   wearHat(hat) {
     this.stolenHat = hat;
-    hat.position.set(0, 1.0, 0);
+    hat.position.set(0, this.crown.y, 0);
     hat.rotation.set(0, 0, -0.09);
-    hat.scale.setScalar(0.92);
-    this.nodes.hat.add(hat);
+    hat.scale.setScalar(this.crown.size);
+    this.nodes[this.crown.on].add(hat);
   }
 
   dropHat() {
@@ -237,38 +250,24 @@ export class Boss {
     this.beaten = true;
     this.setMood("beaten");
     const n = this.nodes;
-    n.eyesMad.visible = n.grin.visible = false;
-    n.eyesWide.visible = n.gasp.visible = true;
-    n.jakaTile.visible = false;
-
-    // the sack bursts
+    n.eyesMad.visible = n.petTile.visible = false;
+    n.eyesWide.visible = true;
     const sack = n.sack.getWorldPosition(new Vector3());
     this.fx.puff(sack, 1.4, 14, true);
     this.toss(LOOT, sack, 1);
-    this.tweens.add({ tag: "boss", duration: 0.45, fn: (t) => n.sack.scale.set(1 + 0.25 * t, Math.max(0.12, 1 - 0.88 * ease.out(t)), 1 + 0.25 * t) });
+    this.collapse();
+  }
 
-    // and half of the famous moustache turns out to be false
-    this.wait(0.45, () => {
-      const m = n.mustR;
-      this.root.attach(m);
-      const from = m.position.clone();
-      this.tweens.add({
-        tag: "boss", duration: 0.75,
-        fn: (t) => {
-          m.position.set(from.x - 0.35 * t, from.y + 0.5 * t - (from.y + 0.42) * t * t, from.z + 0.35 * t);
-          m.rotation.set(-1.35 * t, 0, 0.9 * Math.sin(t * 7) * (1 - t));
-        },
-        done: () => this.fx.puff(m.getWorldPosition(new Vector3()), 0.5, 5, true)
-      });
-    });
-    const away = new Vector3(PERCH.x + 7, PERCH.y + 3.2, 0);
-    this.fly([this.bird.position.clone(), new Vector3(PERCH.x + 2, PERCH.y + 1.8, 1), away], 1.8, 0.8);
+  // A part comes off and falls to the ground.
+  drop(node, v, spin, rest = 0.06) {
+    this.parts.attach(node);
+    this.falling.push({ node, v, spin, rest });
   }
 
   // ---------------------------------------------------------- per frame
   update(dt, now, look) {
     this.now = now;
-    if (!this.root.visible) return;
+    if (!this.parts.visible) return;
     if (now > this.moodUntil) this.setMood("idle");
     const n = this.nodes;
     const a = this.a;
@@ -290,32 +289,24 @@ export class Boss {
     n.body.rotation.z = (this.walking ? Math.sin(now * 11) * 0.06 : slow * 0.012 * calm) + shiver;
     n.body.rotation.x = -0.02 - a.nod * 0.25;
     n.head.rotation.set(a.nod + laugh * 0.05, a.turn, slow * 0.03 * calm + shiver);
-    n.hat.position.y = this.home.hat.y + (this.beaten ? 0.06 + Math.abs(Math.sin(now * 5)) * 0.03 * calm : laugh * 0.03);
     n.browL.position.y = this.home.browL.y + a.brow;
     n.browR.position.y = this.home.browR.y + a.brow;
-    n.grin.scale.set(1, 1 + laugh * 0.35, 1);
-    const twirl = Math.sin(now * 3.2) * 0.07 * a.twirl * calm;
-    n.mustL.rotation.z = twirl + (this.beaten ? -0.4 : 0) + laugh * 0.05;
-    if (n.mustR.parent === n.head) n.mustR.rotation.z = -twirl - laugh * 0.05;
-    n.armUpL.rotation.set(0, 0, laugh * 0.08 + slow * 0.02 * calm + a.reach * 0.5 - (this.beaten ? 0.55 : 0));
-    n.armLoL.rotation.set(Math.sin(now * 3.2) * 0.06 * a.twirl * calm, 0, twirl * 0.9 + a.reach * 0.35);
-    n.armUpR.rotation.set(0, 0, this.beaten ? -0.35 + shiver * 3 : slow * 0.015 * calm);
     n.legs.rotation.x = this.walking ? Math.sin(now * 11) * 0.12 : 0;
+    this.turnOfPet = damp(this.turnOfPet, this.petFacing ? this.petFacing * 1.05 : this.petTurn, 8, dt);
+    this.animate({ dt, now, n, a, calm, gloat, slow, laugh, shiver, f: this.flight });
 
-    // Jaka
-    const flap = Math.sin(now * 21);
-    const f = this.flight;
-    n.jakaWingL.rotation.z = -1.32 * (1 - f) + f * (0.15 + flap * 0.8);
-    n.jakaWingR.rotation.z = -n.jakaWingL.rotation.z;
-    const folded = 0.72 + 0.28 * f;
-    n.jakaWingL.scale.setScalar(folded);
-    n.jakaWingR.scale.setScalar(folded);
-    this.birdTurn = damp(this.birdTurn, this.birdFacing ? this.birdFacing * 1.05 : 0.62, 8, dt);
-    n.jaka.rotation.set(f * 0.45, this.birdTurn, 0);
-    n.jaka.position.y = this.home.jaka.y + f * flap * -0.06;
-    n.jakaHead.rotation.set(-f * 0.4 + Math.sin(now * 2.1) * 0.06, Math.sin(now * 0.7) * 0.35 * (1 - f), laugh * 0.15);
-    n.jakaLegs.rotation.x = f * 0.9;
-
+    for (const { node, v, spin, rest } of this.falling) {
+      v.y -= 11 * dt;
+      node.position.addScaledVector(v, dt);
+      if (node.position.y < rest && v.y < 0) {
+        node.position.y = rest;
+        v.set(v.x * 0.45, -v.y * 0.3, v.z * 0.45);
+        spin.multiplyScalar(0.35);
+      }
+      node.rotation.x += spin.x * dt;
+      node.rotation.y += spin.y * dt;
+      node.rotation.z += spin.z * dt;
+    }
     for (const item of this.loot) {
       const { tile, v, spin } = item;
       item.life -= dt;

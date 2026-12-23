@@ -1,11 +1,12 @@
+import { BOSSES } from "../data/bosses.js";
 import { WORDS_PER_DAY, dayNumber } from "./challenge.js";
 
-// Omara: hats, moustaches and scarves for the cowboy. They change nothing but
-// his looks. Items are earned with the rules below or found in the chest that
-// Črni Brk leaves behind, and everything stays on this device.
+// Omara: hats, moustaches, scarves and toy weapons for the cowboy. They change
+// nothing but his looks. Items are earned with the rules below or found in the
+// chests of the thieves, and everything stays on this device.
 const STORAGE_KEY = "vislice-omara-v1";
 
-export const SLOTS = [["hat", "Klobuki"], ["moustache", "Brki"], ["scarf", "Rute"]];
+export const SLOTS = [["hat", "Klobuki"], ["moustache", "Brki"], ["scarf", "Rute"], ["weapon", "Orožje"]];
 export const RARITIES = {
   common: { label: "Navadno", color: "#2f9c63", ray: "#2fe08a", odds: 0.6, points: 100 },
   rare: { label: "Redko", color: "#3478d4", ray: "#2f8dff", odds: 0.3, points: 200 },
@@ -18,26 +19,46 @@ export const ITEMS = [
   item("hat", "slamnik", "Slamnik", "common", "Niz treh dnevnih izzivov", "bestStreak", 3, "dni"),
   item("hat", "cebelar", "Čebelarski klobuk", "rare", "Niz sedmih dnevnih izzivov", "bestStreak", 7, "dni"),
   item("hat", "polhovka", "Polhovka", "legendary", "Niz tridesetih dnevnih izzivov", "bestStreak", 30, "dni"),
-  item("hat", "brk", "Klobuk Črnega Brka", "rare", "Petkrat premagaj Črnega Brka", "bossWins", 5, "zmag"),
+  item("hat", "strojevodja", "Kapa strojevodje", "common", "Dvakrat premagaj poglavarja Naceta", "naceWins", 2, "zmag"),
+  item("hat", "planinski", "Planinski klobuk", "rare", "Osemkrat premagaj poglavarja Naceta", "naceWins", 8, "zmag"),
+  item("hat", "cilinder", "Nacetov cilinder", "legendary", "Petnajstkrat premagaj poglavarja Naceta", "naceWins", 15, "zmag"),
+  item("hat", "brk", "Grogov klobuk", "rare", "Petkrat premagaj lopova Grogo", "grogaWins", 5, "zmag"),
   item("hat", "krona", "Krona besed", "legendary", "Reši vseh 12 besed dnevnega izziva", "bestDay", WORDS_PER_DAY, "besed"),
   item("hat", "kurent", "Kurentova kapa", "legendary", "Trije dnevni izzivi v pustnem času", "carnivalDays", 3, "dni"),
-  item("moustache", "zavihani", "Zavihani brki", "rare", "Premagaj Črnega Brka brez napake", "bossFlawless", 1, "zmag"),
+  item("moustache", "zavihani", "Zavihani brki", "rare", "Zmagaj v obračunu brez napake", "bossFlawless", 1, "zmag"),
   item("moustache", "mroz", "Mrož", "common", "Pet srebrnih medalj v dnevnem izzivu", "silver", 5, "medalj"),
-  item("moustache", "crni", "Črni brki", "legendary", "Petnajstkrat premagaj Črnega Brka", "bossWins", 15, "zmag"),
+  item("moustache", "crni", "Črni brki", "legendary", "Petnajstkrat premagaj lopova Grogo", "grogaWins", 15, "zmag"),
   item("moustache", "strela", "Strela", "legendary", "Pet zlatih medalj v dnevnem izzivu", "gold", 5, "medalj"),
+  item("moustache", "svincnik", "Svinčnik", "common", "Dvakrat premagaj lopova Grogo", "grogaWins", 2, "zmag"),
+  item("moustache", "podkev", "Podkev", "rare", "Osemkrat premagaj lopova Grogo", "grogaWins", 8, "zmag"),
+  item("moustache", "modrec", "Sivi modrec", "rare", "Skupaj 21 dnevnih izzivov", "days", 21, "dni"),
+  item("moustache", "ledeni", "Ledeni brki", "legendary", "Desetkrat zmagaj v obračunu brez napake", "bossFlawless", 10, "zmag"),
   item("scarf", "pikasta", "Pikasta ruta", "common", "Končaj prvi dnevni izziv", "days", 1, "dni"),
   item("scarf", "lipa", "Lipov list", "rare", "Skupaj 14 dnevnih izzivov", "days", 14, "dni"),
   item("scarf", "metulj", "Metuljček", "common", "Zaključi 5 črk v eni igri", "bestLetters", 5, "črk"),
-  item("scarf", "zlata", "Zlata ruta", "legendary", "Deset zlatih medalj v dnevnem izzivu", "gold", 10, "medalj")
+  item("scarf", "zlata", "Zlata ruta", "legendary", "Deset zlatih medalj v dnevnem izzivu", "gold", 10, "medalj"),
+  item("scarf", "zimski", "Zimski šal", "common", "Dvakrat premagaj roparico Zalo", "zalaWins", 2, "zmag"),
+  item("scarf", "karirasta", "Karirasta ruta", "common", "Pet bronastih medalj v dnevnem izzivu", "bronze", 5, "medalj"),
+  item("scarf", "cipka", "Idrijska čipka", "rare", "Osemkrat premagaj roparico Zalo", "zalaWins", 8, "zmag"),
+  item("scarf", "burja", "Zalin šal", "legendary", "Petnajstkrat premagaj roparico Zalo", "zalaWins", 15, "zmag"),
+  item("weapon", "fraca", "Frača", "common", "Skupaj 12 zmag v obračunih", "bossWins", 12, "zmag"),
+  item("weapon", "zlica", "Lesena žlica", "common", "Zaključi 8 črk v eni igri", "bestLetters", 8, "črk"),
+  item("weapon", "banana", "Banana", "common", "Deset srebrnih medalj v dnevnem izzivu", "silver", 10, "medalj"),
+  item("weapon", "laso", "Laso", "rare", "Skupaj 30 zmag v obračunih", "bossWins", 30, "zmag"),
+  item("weapon", "noz", "Lovski nož", "rare", "Zaključi 12 črk v eni igri", "bestLetters", 12, "črk"),
+  item("weapon", "revolver", "Šerifov revolver", "rare", "Petkrat zmagaj v obračunu brez napake", "bossFlawless", 5, "zmag"),
+  item("weapon", "zlati", "Zlati revolver", "legendary", "Skupaj 60 zmag v obračunih", "bossWins", 60, "zmag"),
+  item("weapon", "kij", "Kij besed", "legendary", "Petnajst zlatih medalj v dnevnem izzivu", "gold", 15, "medalj")
 ];
-export const STARTERS = { hat: "Šerifov klobuk", moustache: "Klasični brki", scarf: "Rdeča ruta" };
+export const STARTERS = { hat: "Šerifov klobuk", moustache: "Klasični brki", scarf: "Rdeča ruta", weapon: "Brez orožja" };
 const byKey = new Map(ITEMS.map((entry) => [entry.key, entry]));
 export const getItem = (key) => byKey.get(key);
 
 // ---------------------------------------------------------------- storage
 const EMPTY = {
   owned: [], fresh: [], outfit: {}, hatGone: false,
-  bossWins: 0, bossFlawless: 0, bestLetters: 0,
+  beaten: [], // since the last chest with weapons
+  bossWins: 0, grogaWins: 0, naceWins: 0, zalaWins: 0, bossFlawless: 0, bestLetters: 0,
   days: 0, lastDay: 0, streak: 0, bestStreak: 0, restDay: 0, bestDay: 0, carnivalDays: 0, bronze: 0, silver: 0, gold: 0
 };
 const whole = (value) => (Number.isFinite(value) && value > 0 ? Math.floor(value) : 0);
@@ -49,6 +70,8 @@ export function readWardrobe(stored) {
   for (const key of Object.keys(EMPTY)) if (typeof EMPTY[key] === "number") w[key] = whole(source[key]);
   for (const key of ["owned", "fresh"]) w[key] = [...new Set(Array.isArray(source[key]) ? source[key] : [])].filter((k) => byKey.has(k));
   w.fresh = w.fresh.filter((key) => w.owned.includes(key));
+  w.beaten = Object.keys(BOSSES).filter((id) => Array.isArray(source.beaten) && source.beaten.includes(id));
+  if (source.grogaWins === undefined) w.grogaWins = w.bossWins; // once he was the only one
   w.hatGone = source.hatGone === true;
   for (const [slot] of SLOTS) if (w.owned.includes(`${slot}_${source.outfit?.[slot]}`)) w.outfit[slot] = source.outfit[slot];
   return w;
@@ -128,13 +151,21 @@ export function currentStreak(w, today = dayNumber()) {
   return gap <= 1 || (gap === 2 && today - 1 - w.restDay >= 7) ? w.streak : 0;
 }
 
-export function finishBoss(w, won, flawless) {
+// A chest with the clothes of the beaten thief, and one with weapons as soon as
+// all three of them have been beaten.
+export function finishBoss(w, id, won, flawless) {
   w.hatGone = !won;
-  if (won) {
-    w.bossWins += 1;
-    if (flawless) w.bossFlawless += 1;
+  if (!won) return { items: [], chests: [] };
+  w.bossWins += 1;
+  w[BOSSES[id].wins] += 1;
+  if (flawless) w.bossFlawless += 1;
+  const chests = [BOSSES[id].slot];
+  if (!w.beaten.includes(id)) w.beaten.push(id);
+  if (w.beaten.length === Object.keys(BOSSES).length) {
+    w.beaten = [];
+    chests.push("weapon");
   }
-  return collect(w);
+  return { items: collect(w), chests };
 }
 
 export function finishLetter(w, letters) {
@@ -144,12 +175,14 @@ export function finishLetter(w, letters) {
 
 // ---------------------------------------------------------------- the chest
 // First the rarity is drawn, then a missing item of it. Nothing comes twice:
-// when a rarity is complete, its prize is points.
-export function openChest(w, random = Math.random) {
+// a complete rarity makes room for the others, and a complete chest gives points.
+export function openChest(w, slot, random = Math.random) {
   let roll = random();
-  const rarity = Object.keys(RARITIES).find((id) => (roll -= RARITIES[id].odds) < 0) || "common";
-  const missing = ITEMS.filter((entry) => entry.rarity === rarity && !w.owned.includes(entry.key));
-  if (!missing.length) return { rarity, points: RARITIES[rarity].points };
+  const drawn = Object.keys(RARITIES).find((id) => (roll -= RARITIES[id].odds) < 0) || "common";
+  const missingOf = (id) => ITEMS.filter((entry) => entry.slot === slot && entry.rarity === id && !w.owned.includes(entry.key));
+  const rarity = [drawn, ...Object.keys(RARITIES)].find((id) => missingOf(id).length);
+  if (!rarity) return { rarity: drawn, points: RARITIES[drawn].points };
+  const missing = missingOf(rarity);
   const prize = missing[Math.floor(random() * missing.length)];
   own(w, prize.key);
   return { rarity, item: prize };
@@ -170,14 +203,16 @@ export function shuffleOutfit(w, random = Math.random) {
   }
 }
 
-// What he really has on: a newspaper hat for as long as Črni Brk keeps his own.
+// What he really has on: a newspaper hat for as long as a thief keeps his own.
 export const outfitOf = (w) => (w.hatGone ? { ...w.outfit, hat: "novice" } : { ...w.outfit });
 
-// Ten cards for the wheel, with the prize somewhere among them.
-export function dealWheel(prize, random = Math.random) {
+// Ten cards for the wheel: the prize, other things of the same kind and some points.
+export function dealWheel(prize, slot, random = Math.random) {
   const shuffled = (list) => list.map((value) => [random(), value]).sort((a, b) => a[0] - b[0]).map(([, value]) => value);
-  const others = (rarity, count) => shuffled(ITEMS.filter((entry) => entry.rarity === rarity && entry !== prize.item)).slice(0, count).map((entry) => ({ rarity, item: entry }));
-  const rest = [...others("common", 3), ...others("rare", 3), ...others("legendary", 3)];
+  const others = shuffled(ITEMS.filter((entry) => entry.slot === slot && entry !== prize.item)).map((entry) => ({ rarity: entry.rarity, item: entry }));
+  const points = ["common", "rare", "legendary"].map((rarity) => ({ rarity, points: RARITIES[rarity].points }));
+  const rest = [...others.slice(0, 9)];
+  for (let i = 0; rest.length < 9; i += 1) rest.push(points[i % points.length]);
   const cards = shuffled([prize, ...rest]);
   return { cards, win: cards.indexOf(prize) };
 }

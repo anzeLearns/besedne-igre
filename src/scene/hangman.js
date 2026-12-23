@@ -23,6 +23,9 @@ const DROP = 0.16; // from his boots to the planks
 const FACE = ["hat", "eyeL", "eyeR", "pupilL", "pupilR", "lidL", "lidR", "browL", "browR", "moustache", "mouth", "smile", "koL", "koR"];
 // Pupils and lids are modelled on a unit ball and take the shape of the eye here.
 const EYE = { L: new Vector3(0.1738, 0.209, 0.115), R: new Vector3(0.1533, 0.1843, 0.115) };
+// Held in the hand: how he raises his upper and lower arm to show it (in radians).
+const HELD = { fraca: [0.35, 0.79], zlica: [0.35, 0.79], kij: [0.35, 0.79], banana: [0.44, 0.96], zlati: [0.44, 0.96], laso: [0.44, 0] };
+const AIMED = ["zlati", "banana"]; // never pointed at anybody, so they are put away for a fight
 const NO_INK = /^(eye|pupil|lid|tufts|ko)/;
 
 export class Hangman {
@@ -115,7 +118,7 @@ export class Hangman {
     this.applyVisibility();
   }
 
-  // `items` are the nodes of wardrobe.glb, `look` is { hat, moustache, scarf };
+  // `items` are the nodes of wardrobe.glb, `look` is { hat, moustache, scarf, weapon };
   // whatever is missing shows what he came with.
   addWardrobe(scene) {
     this.items = {};
@@ -139,6 +142,20 @@ export class Hangman {
       }
       if (item) holder.add(item);
     }
+    // A weapon in the hand needs a closed fist; the others hang on his belt.
+    const { armLoL, torso } = this.nodes;
+    const weapon = this.facing && AIMED.includes(look.weapon) ? null : this.items?.[`weapon_${look.weapon}`];
+    this.held = weapon && HELD[look.weapon];
+    for (const node of Object.values(this.items || {})) if (node === this.items.fist || node.name.startsWith("weapon")) node.removeFromParent();
+    for (const child of armLoL.children) child.visible = !this.held;
+    if (this.held) armLoL.add(this.items.fist);
+    if (weapon) (this.held ? armLoL : torso).add(weapon);
+  }
+
+  // Somebody stands in front of him, or not any more.
+  face(on) {
+    this.facing = on;
+    this.dress(this.outfit);
   }
 
   // The hat he owns, also while somebody else is wearing it.
@@ -151,7 +168,7 @@ export class Hangman {
     return hat;
   }
 
-  // ---------------------------------------------------------- the fight with Črni Brk
+  // ---------------------------------------------------------- the fight
   // The rope gets thinner with every strand (0 to 1) and gives way in the end.
   setStrain(share) {
     this.strain = share;
@@ -452,6 +469,13 @@ export class Hangman {
       torso: [-s.z * 0.35, -s.x * 0.3],
       head: [-s.z * 0.45 + (mood === "ko" ? 0.26 : 0), mood === "ko" ? 0.18 : -this.look.y * 0.12]
     };
+    if (this.held) {
+      // The hand with the weapon stays clear of his head and his body.
+      const [up, lo] = this.held;
+      const show = this.posing ? 1 : Math.max(cheer, flail * 0.8, fear * 0.5);
+      T.armUpL = [Math.max(-0.08, -s.z * 0.8 * (1 - show) + show * (up + slow * 0.02)), 0];
+      T.armLoL = [show * (lo + slow * 0.03 + (cheer + flail) * wave * 0.12), 0];
+    }
     for (const [key, limb] of Object.entries(this.limbs)) {
       const [tz, tx] = T[key];
       const k = key === "head" || key === "torso" ? 60 : 70;

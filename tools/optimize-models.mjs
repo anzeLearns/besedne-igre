@@ -1,5 +1,5 @@
 // Raw Blender GLBs -> quantised + meshopt-compressed GLBs in assets/models.
-// node tools/optimize-models.mjs <dir with hangman.glb, wardrobe.glb, boss.glb, chest.glb> <items dir>
+// node tools/optimize-models.mjs <dir with hangman.glb, wardrobe.glb, the thieves and chests> <items dir>
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { dedup, joinPrimitives, meshopt, prune, simplify, weld } from "@gltf-transform/functions";
@@ -66,7 +66,7 @@ async function run(src, dst, ratio, error, lite = false) {
 }
 
 // Carved models are light already, and their hard planes must not be simplified.
-for (const name of ["hangman", "wardrobe", "boss", "chest"]) {
+for (const name of ["hangman", "wardrobe", "groga", "nace", "zala", "chest-moustache", "chest-hat", "chest-scarf", "chest-weapon"]) {
   if (existsSync(`${models}/${name}.glb`)) await run(`${models}/${name}.glb`, `assets/models/${name}.glb`, 1, 0, true);
 }
 if (items) for (const cat of ["hrana", "zival", "predmet", "drzava", "poklic", "mesto", "izziv"]) {

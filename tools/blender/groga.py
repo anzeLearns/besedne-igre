@@ -1,4 +1,4 @@
-"""Črni Brk, the letter thief, his sack and Jaka the vulture.  python boss.py out.glb
+"""Lopov Groga, his sack and Jaka the vulture.  python groga.py out.glb
 Feet at 0, everybody faces -Y."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -75,7 +75,7 @@ def hat():
     chunk(*loft([r(0, .03), r(.55, .028), r(1, .020), r(1, -.024), r(.55, -.03), r(0, -.03)], closed=True), "#452a63", "leather", .014, .7, .30, 32)
     b = lambda q, z: [(math.cos(a) * q, math.sin(a) * q * .93, z) for a in RING]
     chunk(*loft([b(.34, .035), b(.408, .035), b(.396, .200), b(.34, .200)], closed=True), RED, "matte", .012, .5, .3, 40)
-    for o in tile("Č", .25, .05): xf(o, rot=(0, 9, 20)); xf(o, (.165, -.385, .17))
+    for o in tile("G", .25, .05): xf(o, rot=(0, 9, 20)); xf(o, (.165, -.385, .17))
     for o in ALL[first:]: xf(o, rot=(-9, -3, 0)); xf(o, (0, .02, HB + .80))
 
 

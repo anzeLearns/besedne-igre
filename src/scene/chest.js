@@ -6,7 +6,7 @@ import { addInk, prepareMaterials } from "./look.js";
 import { letterTile } from "./tiles.js";
 import { ease } from "./tween.js";
 
-// The chest Črni Brk leaves behind: three knocks, a wheel of cards and a prize.
+// The chest a thief leaves behind: three knocks, a wheel of cards and a prize.
 // The prize is drawn before the chest opens; the wheel only shows it.
 const CARDS = 10;
 const STEP = (Math.PI * 2) / CARDS;
@@ -78,7 +78,7 @@ function front(card) {
 }
 
 export class Chest {
-  constructor(model, { tweens, lite, calm }) {
+  constructor({ tweens, lite, calm }) {
     this.tweens = tweens;
     this.calm = calm;
     this.scene = new Scene();
@@ -103,16 +103,10 @@ export class Chest {
     ground.receiveShadow = true;
     this.scene.add(ground);
 
-    prepareMaterials(model, lite);
+    this.lite = lite;
+    this.models = {};
     this.box = new Group();
     this.world.add(this.box);
-    this.parts = {};
-    for (const node of [...model.children]) {
-      if (node.name !== "loot") addInk(node, 0.014);
-      node.userData.home = node.position.clone();
-      this.parts[node.name] = node;
-      this.box.add(node);
-    }
 
     this.rays = new Group();
     this.light = new MeshBasicMaterial({ color: "#ffc93c", transparent: true, opacity: 0, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, toneMapped: false });
@@ -146,12 +140,28 @@ export class Chest {
     this.clock = 0;
   }
 
+  // Every kind of prize has a chest of its own; signL and signR are the ornament on its front.
+  add(slot, model) {
+    prepareMaterials(model, this.lite);
+    const parts = {};
+    for (const node of [...model.children]) {
+      if (node.name !== "loot") addInk(node, 0.014);
+      node.userData.home = node.position.clone();
+      parts[node.name] = node;
+    }
+    this.models[slot] = parts;
+    this.box.add(...Object.values(parts));
+  }
+
   // -------------------------------------------------------- one opening
   // `cards` holds ten cards, `win` is the index of the prize. `hooks.label(k)` asks
   // for the text of the button after k knocks, `hooks.spin()` hides it and
   // `hooks.done()` shows the prize and returns the free space for the card.
-  start(cards, win, hooks) {
+  start(slot, cards, win, hooks) {
     this.stop();
+    this.parts = this.models[slot];
+    this.box.clear();
+    this.box.add(...Object.values(this.parts));
     this.run = {};
     this.hooks = hooks;
     this.win = win;
@@ -229,7 +239,7 @@ export class Chest {
     this.taps += 1;
     const k = this.taps;
     const from = this.leak;
-    const { lid, mustL, mustR } = this.parts;
+    const { lid, signL, signR } = this.parts;
     this.state = "busy";
     this.eager = false;
     this.burst(3 * k, 0.9, 2.2 + k * 0.5);
@@ -242,8 +252,8 @@ export class Chest {
       this.box.rotation.z = Math.sin(t * 22) * 0.05 * k * q;
       this.leak = from + (k / 3 - from) * t;
       lid.rotation.x = -0.05 * k * (1 + 0.8 * w);
-      mustL.rotation.z = Math.sin(t * 20) * 0.12 * q;
-      mustR.rotation.z = -mustL.rotation.z;
+      signL.rotation.z = Math.sin(t * 20) * 0.12 * q;
+      signR.rotation.z = -signL.rotation.z;
     }, linear);
     this.state = "idle";
     if (k === 3) this.open();
@@ -253,7 +263,7 @@ export class Chest {
   async open() {
     this.state = "open";
     this.hooks.spin();
-    const { lid, lock, mustL, mustR } = this.parts;
+    const { lid, lock, signL, signR } = this.parts;
     const { win, box, ring } = this;
     await this.tween(0.75, (t) => {
       box.rotation.z = Math.sin(t * 55) * 0.035 * t;
@@ -270,11 +280,11 @@ export class Chest {
       lock.rotation.set(t * 7, 0, -t * 9);
       if (t === 1) lock.visible = false;
     }, linear);
-    const M = mustR.userData.home;
+    const M = signR.userData.home;
     this.tween(1, (t) => {
-      mustR.position.set(M.x + 0.25 * t, Math.max(M.y - 0.52 * t * t, 0.14), M.z + 0.25 * t);
-      mustR.rotation.set(-1.1 * t * t, 0, -0.5 * t);
-      mustL.rotation.z = 0.55 * ease.back(t);
+      signR.position.set(M.x + 0.25 * t, Math.max(M.y - 0.52 * t * t, 0.14), M.z + 0.25 * t);
+      signR.rotation.set(-1.1 * t * t, 0, -0.5 * t);
+      signL.rotation.z = 0.55 * ease.back(t);
     }, linear);
     this.tween(0.7, (t) => (lid.rotation.x = -0.15 - 1.75 * t), ease.back);
     this.tween(0.5, (t) => box.scale.set(0.95 + 0.05 * t + 0.12 * Math.sin(t * Math.PI), 1.05 - 0.05 * t - 0.14 * Math.sin(t * Math.PI), 1));

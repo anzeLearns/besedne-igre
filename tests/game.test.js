@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
+import { BOSSES } from "../src/data/bosses.js";
 import { naCrkoCategories } from "../src/data/na-crko-data.js";
 import { CHALLENGE_MISTAKES } from "../src/game/challenge.js";
 import { advanceState, guessLetter, prepareGame } from "../src/game/na-crko-engine.js";
@@ -20,8 +21,11 @@ const solve = (state) => [...new Set(state.round.answer.replaceAll(" ", ""))].fo
 const fail = (state) => ALPHABET.filter((letter) => !state.round.answer.includes(letter)).forEach((letter) => guessLetter(state, letter));
 
 test("every category has a world, both backgrounds, items and a badge", () => {
-  assert.deepEqual([...naCrkoCategories.map((c) => c.id), "izziv", "obracun"].sort(), Object.keys(WORLDS).sort());
-  for (const file of ["worlds/obracun-L.webp", "worlds/obracun-P.webp", "worlds/obracun-L-depth.webp", "worlds/obracun-P-depth.webp", "icons/cat-obracun.webp"]) assert.ok(existsSync(`assets/${file}`), file);
+  assert.deepEqual([...naCrkoCategories.map((c) => c.id), "izziv", ...Object.values(BOSSES).map(({ world }) => world)].sort(), Object.keys(WORLDS).sort());
+  for (const [id, { world, slot }] of Object.entries(BOSSES)) {
+    const plates = ["L", "L-depth", "P", "P-depth"].map((plate) => `worlds/${world}-${plate}.webp`);
+    for (const file of [...plates, `icons/cat-${id}.webp`, `models/${id}.glb`, `models/chest-${slot}.glb`]) assert.ok(existsSync(`assets/${file}`), file);
+  }
   for (const { id } of naCrkoCategories) {
     for (const file of [`worlds/${id}-L.webp`, `worlds/${id}-P.webp`, `models/items-${id}.glb`, `models/items-${id}-lite.glb`, `icons/cat-${id}.webp`]) {
       assert.ok(existsSync(`assets/${file}`), file);
@@ -61,7 +65,7 @@ test("a perfect player moves through the letters as before", () => {
     }
     assert.equal(state.round.status, "letter-complete");
     advanceState(state);
-    solve(state); // Črni Brk
+    solve(state); // the thief
     assert.equal(state.round.status, "boss-won");
     advanceState(state);
   }
@@ -74,7 +78,7 @@ test("failed words cost lives until the game is over", () => {
   for (let steps = 0; state.round.status !== "game-over" && steps < 200; steps += 1) {
     if (state.round.status === "playing") {
       const { lives } = state.run;
-      const price = state.round.boss ? 0 : 1; // Črni Brk takes only the hat
+      const price = state.round.boss ? 0 : 1; // a thief takes only the hat
       fail(state);
       assert.equal(state.run.lives, lives - price);
     } else {
@@ -113,7 +117,7 @@ test("words get harder through the categories and through the letters", () => {
       advanceState(state);
       if (state.round.status !== "letter-complete") continue;
       advanceState(state);
-      solve(state); // Črni Brk
+      solve(state); // the thief
       advanceState(state);
     }
   }

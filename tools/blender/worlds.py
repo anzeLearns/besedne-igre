@@ -798,7 +798,12 @@ def obracun():
     return dict(fog=("#f07a48", 34, .010, .50), skyfog=0, ev=.12)
 
 
-W_ = dict(obracun=obracun, izziv=izziv, hrana=hrana, zival=zival, predmet=predmet, drzava=drzava, poklic=poklic, mesto=mesto)
+def _own(name):
+    """the towns of the other two bosses live in files of their own"""
+    return lambda: __import__(name).world()
+
+
+W_ = dict(postaja=_own("postaja"), prelaz=_own("prelaz"), obracun=obracun, izziv=izziv, hrana=hrana, zival=zival, predmet=predmet, drzava=drzava, poklic=poklic, mesto=mesto)
 
 
 def render(name, outd, which, scale, samples):

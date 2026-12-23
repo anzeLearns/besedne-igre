@@ -1,12 +1,13 @@
+import { BOSSES, pickBoss } from "../data/bosses.js";
 import { naCrkoCategories } from "../data/na-crko-data.js";
 import { createEmptyEffects, getMaxAnswerLettersForCompletedLetters, getMaxWrongGuessesForCompletedLetters, getTargetLevel, normalizeInput } from "./na-crko-state.js";
 import { lettersOf, wordLevel } from "./word-level.js";
 
-// Črni Brk waits after every finished letter with one more word on it. Every
-// right letter cuts a strand of the rope. He takes no lives, only the hat, and
-// after the first mistake he plays one trick.
+// A thief waits after every finished letter with one more word on it. Every
+// right letter cuts a strand of the rope. A defeat costs no life, only the hat,
+// and after the first mistake the thief plays a trick, later in the game twice.
 export const BOSS_POINTS = 300;
-export const TRICKS = ["thief", "dust", "padlock"];
+const TRICKS_TWICE = 3; // finished letters
 const VOWELS = new Set(["A", "E", "I", "O", "U"]);
 const DUST_LETTERS = 2;
 
@@ -42,6 +43,8 @@ function pickWord({ run }) {
 
 export function startBoss(state) {
   const { word, categoryId } = pickWord(state);
+  const id = state.run.nextBoss;
+  state.run.nextBoss = pickBoss(id);
   Object.assign(state.round, {
     answer: word,
     categoryId,
@@ -52,14 +55,14 @@ export function startBoss(state) {
     maxWrongGuesses: bossMistakes(state.run.completedLettersCount),
     status: "playing",
     pointsAwardedLastStep: 0,
-    boss: { trick: pick(TRICKS), played: false, active: false, stolen: "", dust: 0 }
+    boss: { id, chests: [], trick: BOSSES[id].trick, tricks: state.run.completedLettersCount < TRICKS_TWICE ? 1 : 2, active: false, stolen: "", dust: 0 }
   });
   state.effects = createEmptyEffects();
 }
 
 export const isLocked = ({ round }, letter) => Boolean(round.boss?.active && round.boss.trick === "padlock" && isVowel(letter));
 
-// A trick that would change nothing now gives way to one that does.
+// A trick that would change nothing now is tried again after the next mistake.
 function playTrick(state) {
   const { boss } = state.round;
   const possible = {
@@ -67,10 +70,10 @@ function playTrick(state) {
     dust: hidden(state).length >= DUST_LETTERS,
     padlock: hidden(state).some(isVowel) && hidden(state).some((letter) => !isVowel(letter))
   };
-  if (!possible[boss.trick]) boss.trick = TRICKS.find((trick) => possible[trick]) || boss.trick;
-  if (!possible[boss.trick]) return; // tried again after the next mistake
+  if (!possible[boss.trick]) return;
 
-  boss.played = boss.active = true;
+  boss.tricks -= 1;
+  boss.active = true;
   if (boss.trick === "thief") {
     boss.stolen = pick(found(state));
     state.round.revealedLetters.delete(boss.stolen);
@@ -111,7 +114,7 @@ export function guessBoss(state, rawLetter) {
     round.wrongGuessCount += 1;
     Object.assign(state.effects, { wrongLetter: letter, pulseMistakes: true, bumpStage: true });
     if (round.wrongGuessCount < round.maxWrongGuesses) {
-      if (!boss.played) playTrick(state);
+      if (boss.tricks && !boss.active) playTrick(state);
       return;
     }
     boss.active = false;
