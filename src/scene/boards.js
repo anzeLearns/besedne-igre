@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, InstancedMesh, Object3D, Vector3 } from "../../vendor/three.js";
+import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, InstancedMesh, MeshDepthMaterial, Object3D, Vector3 } from "../../vendor/three.js";
 
 export const MOST = 8;
 export const THICK = 0.06; // from one board to the next
@@ -80,9 +80,12 @@ export class Boards {
     this.dummy = new Object3D();
     this.left = 0;
     this.gap = 0; // how far the pile still has to fall
-    this.wood = new InstancedMesh(plank(), material, MOST);
+    // Materials of their own: one that is shared by a pile and by single things makes
+    // three.js look for its shader anew every time it goes from one to the other.
+    this.wood = new InstancedMesh(plank(), material.clone(), MOST);
+    this.wood.customDepthMaterial = new MeshDepthMaterial();
     this.wood.castShadow = this.wood.receiveShadow = true;
-    this.ink = new InstancedMesh(plank(width * 0.8), ink, MOST);
+    this.ink = new InstancedMesh(plank(width * 0.8), ink.clone(), MOST);
     this.ink.name = "ink";
     this.list = [];
     const color = new Color();

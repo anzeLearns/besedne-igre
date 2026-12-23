@@ -561,7 +561,7 @@ export class Hangman {
     this.mood = "panic";
     this.moodUntil = Infinity;
     this.push(1.4, 0.8, 3.0, -4);
-    this.tweens.add({ tag: "hangman", delay: 0.12, duration: 0.8, fn: (t) => (this.offset.hat = 0.12 * Math.sin(Math.PI * t)) });
+    this.tweens.add({ tag: "hangman", delay: 0.12, duration: 0.8, fn: (t) => (this.offset.hat = 0.05 * Math.sin(Math.PI * t)) });
     this.tweens.add({ tag: "hangman", delay: 1.05, duration: 0.01, fn() {}, done: () => {
       this.ko = true;
       this.mood = "ko";

@@ -77,6 +77,7 @@ export class Outline {
     for (let i = ANGLES; i < wide.length; i += 1) wide[i] = Math.max(wide[i], wide[i - ANGLES] - HEIGHT * 0.8);
     for (let i = wide.length - ANGLES - 1; i >= 0; i -= 1) wide[i] = Math.max(wide[i], wide[i + ANGLES] - HEIGHT * 3);
     this.reach = wide;
+    this.most = Math.max(...wide);
     return this;
   }
 
@@ -94,6 +95,14 @@ export class Outline {
     const r = this.reach;
     return (r[i * ANGLES + a] * (1 - u) + r[i * ANGLES + b] * u) * (1 - v) + (r[(i + 1) * ANGLES + a] * (1 - u) + r[(i + 1) * ANGLES + b] * u) * v;
   }
+}
+
+// How far a point is from the one before it. (Math.hypot is many times slower.)
+function apart(p, i) {
+  const x = p[i] - p[i - 3];
+  const y = p[i + 1] - p[i - 2];
+  const z = p[i + 2] - p[i - 1];
+  return Math.sqrt(x * x + y * y + z * z);
 }
 
 // One rope from the beam to the knot. It is a chain of points that fall, keep their
@@ -117,9 +126,9 @@ export class Rope {
       const out = Math.sqrt(0.63 ** 2 - side ** 2);
       return { r: 0.5 * Math.cos(a) + out, tilt: Math.asin(side / 0.63), shade: q === -60 ? 0.5 : q ? 0.98 : 1.1 };
     });
-    const tube = (rings, sides) => {
+    const tube = (rings, sides, names) => {
       const geometry = new BufferGeometry();
-      for (const name of ["position", "normal"]) geometry.setAttribute(name, new BufferAttribute(new Float32Array(rings * sides * 3), 3).setUsage(DynamicDrawUsage));
+      for (const name of names) geometry.setAttribute(name, new BufferAttribute(new Float32Array(rings * sides * 3), 3).setUsage(DynamicDrawUsage));
       const index = [];
       for (let i = 0; i < rings - 1; i += 1) {
         for (let k = 0; k < sides; k += 1) {
@@ -131,7 +140,7 @@ export class Rope {
       geometry.setIndex(index);
       return geometry;
     };
-    this.tube = tube(RINGS, SIDES);
+    this.tube = tube(RINGS, SIDES, ["position", "normal"]);
     const shades = new Float32Array(RINGS * SIDES * 4); // with an alpha, like the models: they share one shader
     // Twist and strands never change, so every corner is prepared once: [across, along] the frame.
     this.corner = new Float32Array(RINGS * SIDES * 4);
@@ -145,8 +154,7 @@ export class Rope {
       }
     }
     this.tube.setAttribute("color", new BufferAttribute(shades, 4));
-    this.shell = tube(RINGS, OUTLINE);
-    this.shell.deleteAttribute("normal");
+    this.shell = tube(RINGS, OUTLINE, ["position"]);
     this.rim = Array.from({ length: OUTLINE }, (_, k) => [Math.cos((k / OUTLINE) * Math.PI * 2), Math.sin((k / OUTLINE) * Math.PI * 2)].map((v) => v * (RADIUS * 1.13 + width)));
     const mesh = new Mesh(this.tube, material);
     mesh.castShadow = true;
@@ -180,7 +188,7 @@ export class Rope {
   measure() {
     const { p } = this;
     let sum = 0;
-    for (let i = 3; i < p.length; i += 3) sum += Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2], p[i + 2] - p[i - 1]);
+    for (let i = 3; i < p.length; i += 3) sum += apart(p, i);
     return sum;
   }
 
@@ -190,7 +198,7 @@ export class Rope {
     const { p } = this;
     const link = this.rest / (NODES - 1);
     let sum = 0;
-    for (let i = 3; i < p.length; i += 3) sum += clamp(Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2], p[i + 2] - p[i - 1]) / link, 0.97, 1.03);
+    for (let i = 3; i < p.length; i += 3) sum += clamp(apart(p, i) / link, 0.97, 1.03);
     this.rest = Math.max(length, this.rest * (1 + (sum / (NODES - 1) - 1.006) * 0.9));
     this.loose = clamp((length - this.rest * 0.985) * 40, 0, 1);
   }
@@ -198,7 +206,7 @@ export class Rope {
   // `length` is how much rope there is. If that is too short for the way around his
   // hat, it is just as long as it must be: then it is taut.
   update(dt, from, to, length) {
-    this.left = Math.min((this.left || 0) + dt, STEP * 10);
+    this.left = Math.min((this.left || 0) + dt, STEP * 5);
     while (this.left >= STEP) {
       this.left -= STEP;
       this.fit(length);
@@ -248,7 +256,7 @@ export class Rope {
     const x = p[b] - p[a];
     const y = p[b + 1] - p[a + 1];
     const z = p[b + 2] - p[a + 2];
-    const d = Math.hypot(x, y, z) || 1e-6;
+    const d = Math.sqrt(x * x + y * y + z * z) || 1e-6;
     if (only && d > length) return;
     const wa = i === 0 ? 0 : j === last ? 1 : 0.5;
     const wb = j === last ? 0 : i === 0 ? 1 : 0.5;
@@ -271,8 +279,9 @@ export class Rope {
         const x = m[0] * p[i] + m[4] * p[i + 1] + m[8] * p[i + 2] + m[12];
         const y = m[1] * p[i] + m[5] * p[i + 1] + m[9] * p[i + 2] + m[13];
         const z = m[2] * p[i] + m[6] * p[i + 1] + m[10] * p[i + 2] + m[14];
+        const r = Math.sqrt(x * x + z * z);
+        if (r >= outline.most) continue; // nowhere near him
         const reach = outline.at(x, y, z);
-        const r = Math.hypot(x, z);
         if (r >= reach) continue;
         const k = r > 0.02 ? Math.min(reach, r + 0.2) / r : 0;
         const nx = r > 0.02 ? x * k : 0;
@@ -328,7 +337,7 @@ export class Rope {
       let tx = p[a] * ga + p[b] * gb + p[c] * gc + p[d] * gd;
       let ty = p[a + 1] * ga + p[b + 1] * gb + p[c + 1] * gc + p[d + 1] * gd;
       let tz = p[a + 2] * ga + p[b + 2] * gb + p[c + 2] * gc + p[d + 2] * gd;
-      let l = Math.hypot(tx, ty, tz) || 1;
+      let l = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1;
       tx /= l;
       ty /= l;
       tz /= l;
@@ -337,7 +346,7 @@ export class Rope {
       ux -= dot * tx;
       uy -= dot * ty;
       uz -= dot * tz;
-      l = Math.hypot(ux, uy, uz) || 1;
+      l = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1;
       ux /= l;
       uy /= l;
       uz /= l;
