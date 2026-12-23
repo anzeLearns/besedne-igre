@@ -534,7 +534,7 @@ async function keepForOffline() {
   await controlled;
   const urls = new Set(performance.getEntriesByType("resource").map((entry) => entry.name).filter((url) => url.startsWith(location.origin)));
   for (const id of [...naCrkoCategories.map((category) => category.id), "izziv"]) {
-    for (const file of [`worlds/${id}-L.webp`, `worlds/${id}-L-depth.webp`, `worlds/${id}-P.webp`, `worlds/${id}-P-depth.webp`, `models/items-${id}${stage.lite ?? LITE ? "-lite" : ""}.glb`, `icons/cat-${id}.webp`]) {
+    for (const file of [`worlds/${id}-L.webp`, `worlds/${id}-L-depth.webp`, `worlds/${id}-P.webp`, `worlds/${id}-P-depth.webp`, `models/items-${id}.glb`, `icons/cat-${id}.webp`]) {
       urls.add(new URL(asset(file), document.baseURI).href);
     }
   }
@@ -546,7 +546,11 @@ async function keepForOffline() {
   }
   // Read to the end: an unread answer keeps the worker busy, and then a new
   // version cannot take over.
-  for (const url of urls) if (!(await caches.match(url))) await (await fetch(url)).arrayBuffer();
+  for (const url of urls) {
+    if (await caches.match(url)) continue;
+    await (await fetch(url)).arrayBuffer();
+    await new Promise((resolve) => setTimeout(resolve, 60)); // the game comes first
+  }
 }
 
 async function start() {

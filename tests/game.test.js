@@ -27,7 +27,7 @@ test("every category has a world, both backgrounds, items and a badge", () => {
     for (const file of [...plates, `icons/cat-${id}.webp`, `models/${id}.glb`, `models/chest-${slot}.glb`]) assert.ok(existsSync(`assets/${file}`), file);
   }
   for (const { id } of naCrkoCategories) {
-    for (const file of [`worlds/${id}-L.webp`, `worlds/${id}-P.webp`, `models/items-${id}.glb`, `models/items-${id}-lite.glb`, `icons/cat-${id}.webp`]) {
+    for (const file of [`worlds/${id}-L.webp`, `worlds/${id}-P.webp`, `models/items-${id}.glb`, `icons/cat-${id}.webp`]) {
       assert.ok(existsSync(`assets/${file}`), file);
     }
   }

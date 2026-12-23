@@ -27,6 +27,8 @@ const PAN = 0.22;
 const PIXELS = 2.3e6;
 const WEAK_PIXELS = 0.32e6; // without a graphics card
 const SHORTEST = 9.5; // ms between two pictures; screens with 120 or more a second get every other one
+const RESTING = 30; // the same while nobody plays and only the gentle swaying is left
+const PATIENCE = 10000; // ms without a touch, a key or an animation until then
 
 const idle = () => new Promise((resolve) => (window.requestIdleCallback ? requestIdleCallback(resolve, { timeout: 400 }) : setTimeout(resolve, 60)));
 
@@ -42,7 +44,9 @@ export class Stage {
   constructor(canvas, { lite = false, calm = false, full = false } = {}) {
     this.canvas = canvas;
     this.calm = calm;
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    // Nothing shines through the picture, and an opaque one is less work for the browser.
+    const context = full ? undefined : canvas.getContext("webgl2", { alpha: false, antialias: true, powerPreference: "high-performance" });
+    this.renderer = new WebGLRenderer({ canvas, context, antialias: true, powerPreference: "high-performance" });
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
@@ -106,6 +110,7 @@ export class Stage {
       this.pan.tx = (e.clientX / window.innerWidth) * 2 - 1;
       this.pan.ty = (e.clientY / window.innerHeight) * 2 - 1;
     }, { passive: true });
+    for (const type of ["pointermove", "pointerdown", "keydown"]) window.addEventListener(type, () => (this.touched = performance.now()), { passive: true });
     document.addEventListener("visibilitychange", () => this.run(!document.hidden));
     canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.run(false); });
     canvas.addEventListener("webglcontextrestored", () => this.run(true));
@@ -476,7 +481,7 @@ export class Stage {
   loadItems(id) {
     if (!Object.keys(WORLDS[id].items).length) return Promise.resolve({});
     if (!this.itemSets.has(id)) {
-      const promise = gltf.loadAsync(asset(`models/items-${id}${this.lite ? "-lite" : ""}.glb`)).then(({ scene }) => {
+      const promise = gltf.loadAsync(asset(`models/items-${id}.glb`)).then(({ scene }) => {
         prepareMaterials(scene, this.lite);
         return Object.fromEntries([...scene.children].map((child) => {
           // Every item fills the same space, whatever its proportions.
@@ -733,12 +738,20 @@ export class Stage {
   frame(time) {
     if (!this.running) return;
     this.raf = requestAnimationFrame(this.frame);
-    if (time - this.last < SHORTEST) return;
+    this.resting = this.quiet(time);
+    if (time - this.last < (this.resting ? RESTING : SHORTEST)) return;
     const raw = (time - this.last) / 1000;
     this.last = time;
     const dt = clamp(raw, 0, 0.1);
     this.step(dt);
-    this.tune(raw);
+    if (this.resting) this.times = [];
+    else this.tune(raw);
+  }
+
+  quiet(time) {
+    const busy = this.chestOn || this.tweens.list.length || this.items.some((item) => item.hop > 0.02) || (this.hangman && this.hangman.mood !== "idle");
+    if (busy) this.touched = time;
+    return time - (this.touched ||= time) > PATIENCE;
   }
 
   step(dt) {
@@ -769,7 +782,7 @@ export class Stage {
     // The shadow is a second drawing of the model; every other frame is enough.
     this.tick = (this.tick || 0) + 1;
     if (this.chestOn) this.chest.update(dt * this.chest.rate);
-    else if (this.tick % 2) this.renderer.shadowMap.needsUpdate = true;
+    else if (this.tick % 2 || this.resting) this.renderer.shadowMap.needsUpdate = true;
     this.motes.uniforms.time.value = this.calm ? 0 : this.now;
     this.updateCamera();
     for (const node of [this.group, this.floor, this.fx.dust.mesh, this.fx.paper.mesh]) node.visible = !this.chestOn;
