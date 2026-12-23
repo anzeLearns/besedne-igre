@@ -97,10 +97,12 @@ const STAMPS = {
   "worlds/prelaz-L.webp": "45f01833",
   "worlds/prelaz-P-depth.webp": "23e20b7b",
   "worlds/prelaz-P.webp": "82b970a6",
-  "worlds/zival-L-depth.webp": "af839759",
-  "worlds/zival-L.webp": "983c1dc0",
-  "worlds/zival-P-depth.webp": "c8f7f1ab",
-  "worlds/zival-P.webp": "6a830fba"
+  "worlds/zival-L-depth.webp": "1ddb9aab",
+  "worlds/zival-L-things.webp": "7f81cd3a",
+  "worlds/zival-L.webp": "9244d652",
+  "worlds/zival-P-depth.webp": "028e3835",
+  "worlds/zival-P-things.webp": "61da730b",
+  "worlds/zival-P.webp": "34cab25d"
 };
 
 export const asset = (path) => `./assets/${path}${STAMPS[path] ? `?${STAMPS[path]}` : ""}`;
