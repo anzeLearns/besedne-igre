@@ -126,8 +126,8 @@ button:disabled { cursor: default; }
 .hat-button .pic { width: 86%; }
 
 /* pictures of hats, moustaches and scarves: cells of 6 x 3 */
-.pic { display: block; aspect-ratio: 13 / 10; background: url("./assets/icons/items.webp?96081ec5") 0 0 / 700% 600%; }
-.pic.worn { aspect-ratio: 1; background-image: url("./assets/icons/worn.webp?72f891d5"); }
+.pic { display: block; aspect-ratio: 13 / 10; background: url("./assets/icons/items.webp?abcaab5a") 0 0 / 700% 600%; }
+.pic.worn { aspect-ratio: 1; background-image: url("./assets/icons/worn.webp?9096f50e"); }
 
 /* ------------------------------------------------------------- category */
 .category { container-type: inline-size; position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 54px; padding: 8px 12px 8px 8px; border-radius: 16px; background: var(--panel); }

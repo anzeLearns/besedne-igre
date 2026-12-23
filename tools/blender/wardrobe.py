@@ -82,6 +82,14 @@ def fur(rings, col, dark, m_="matte", tips=.07, n=18, seed=1):
     chunk(*loft([band(rings[0][0] - .015, rings[0][1] - .02), band(rings[1][0] - .02, rings[1][1]), band(top[0] - .02, top[1] - .01)]), dark, m_, 0, 0, .2)
 
 
+def roomy(n, out, top=.42):
+    """the front of a low hat bulges a little, so that raised eyebrows stay under it"""
+    for o in ALL[n:]:
+        for v in o.data.vertices:
+            x, y, z = v.co
+            v.co.y -= out * smooth(.10, -.30, y) * smooth(.52, .30, abs(x)) * smooth(top, .12, z)
+
+
 # -------------------------------------------------------------------- hats
 def slamnik():
     n = len(ALL); c = "#e3ad3f"; r = random.Random(4)
@@ -99,7 +107,7 @@ def slamnik():
     for i in (1, 4, 6, 8, 11, 12):                           # loose straws
         a = RING[i] + .1; q = b(1, .0)[i]; chunk(*limb([(q[0] * .93, q[1] * .93, q[2]), (q[0] * 1.10, q[1] * 1.10, q[2] + .035)], [.014, .004], 4), "#f2cc68", "matte", 0, 0, 0)
     chunk(*loft([band(.45, .035), band(.532, .035), band(.516, .140), band(.45, .140)], closed=True), "#2f8a4e", "matte", .012, .45, .3, 40)
-    chunk(*loft([band(.50, -.10), band(.50, .0)]), c, "matte", 0, 0, 0, levels=1); wear(n, (-10, -4, 3))
+    wear(n, (-10, -4, 3))
 
 
 def bee():
@@ -112,7 +120,7 @@ def bee():
 
 
 def cebelar():
-    n = len(ALL); H.felt_hat("#ecdcb6", "#e8a21c")
+    n = len(ALL); H.felt_hat("#ecdcb6", "#e8a21c"); bpy.data.objects.remove(ALL.pop())   # no inner band: it cut through his hair
     hit = onto(ALL[n])
     for u, z in ((-.62, .22), (-.42, .27), (-.22, .22), (-.02, .27), (.18, .22), (.38, .27), (.58, .22), (-.52, .33), (.28, .33), (-.32, .325)):
         p, q = hit((u * .62, -2, z), (0, 1, 0))
@@ -122,7 +130,7 @@ def cebelar():
 
 
 def polhovka():
-    n = len(ALL); fur([(.535, -.03), (.535, .14), (.48, .32), (.33, .45)], "#8a7663", "#4a3b30", tips=.075, seed=3)
+    n = len(ALL); fur([(.535, -.03), (.535, .14), (.48, .32), (.33, .45)], "#8a7663", "#4a3b30", tips=.075, seed=3); roomy(n, .07)
     P = [(.44, .22, .10), (.60, .20, -.02), (.655, .16, -.22), (.66, .12, -.42), (.635, .10, -.60)]
     chunk(*limb(P, [.05, .095, .115, .095, .012], 7), lambda c, nn: rgb("#a18b75") if c[2] > -.3 else rgb("#6a584a"), "matte", .012, .3, .2, 25); wear(n, (-8, -4, 2))
 
@@ -149,7 +157,7 @@ def krona():
 
 
 def kurent():
-    n = len(ALL); fur([(.535, -.04), (.55, .14), (.52, .30), (.43, .46), (.29, .58)], "#f3ecdc", "#b9ab94", tips=.12, n=15, seed=8)
+    n = len(ALL); fur([(.535, -.04), (.55, .14), (.52, .30), (.43, .46), (.29, .58)], "#f3ecdc", "#b9ab94", tips=.12, n=15, seed=8); roomy(n, .11)
     for s in (-1, 1):
         P = [(s * .42, .02, .32), (s * .60, .02, .40), (s * .70, .01, .54), (s * .69, -.01, .68), (s * .60, -.03, .80)]
         chunk(*limb(P, [.105, .098, .082, .058, .012], 7), lambda c, nn: rgb("#d9c08c") if c[2] < .55 else rgb("#a9875a"), "leather", .010, .45, .2, 22)
@@ -178,7 +186,7 @@ def novice():
         for z in zs:
             a, b, c, d = (f((u, -2, v), (0, 1, 0))[0] for u, v in ((x0, z), (x1, z), (x1, z + .016), (x0, z + .016)))
             if a and b and c and d: chunk([tuple(q + Vector((0, -.004, .001))) for q in (a, b, c, d)], [(0, 1, 2, 3)], "#8a8496", "matte", 0, 0, 0, levels=0)
-    chunk(*loft([band(.47, -.10), band(.47, .02)]), "#cfc7b6", "matte", 0, 0, 0, levels=1); wear(n, (-10, -4, 2))
+    wear(n, (-10, -4, 2))
 
 def cuts(V, F, planes):
     """the same surface divided along (point, normal) planes, so that a pattern can follow the faces"""
@@ -212,7 +220,7 @@ def strojevodja():
     for s in (-1, 1): chunk(*slab([(s * x, z) for x, z in ((.05, .05), (.31, .115), (.275, .055), (.295, .025), (.235, .0), (.25, -.04), (.05, -.055))], .035), "#ffc22e", "metal", hi=.6, grad=.2, edge=.007); xf(ALL[-1], (0, y + .015, .055), (0, 0, s * 17))
     for q, d, c, w in ((.130, 0, "#ffc22e", "metal"), (.082, .022, "#c92a22", "matte"), (.030, .038, "#ffc22e", "metal")): chunk(*slab(gon(q, 28), .05, y - .02 - d, .055), c, w, hi=.6, grad=.2, edge=.009 if q > .05 else .005)
     for i in range(4): xf(chunk(*slab([(-.080, -.010), (.080, -.010), (.080, .010), (-.080, .010)], .02), "#ffe9a8", "matte", 0, 0, 0, levels=0), (0, y - .062, .055), (0, 45 * i + 22.5, 0))
-    wear(n, (-4, -4, 3))
+    roomy(n, .075, .34); wear(n, (-4, -4, 3))
 
 
 def edelweiss(R=.13):
@@ -398,6 +406,13 @@ def karirasta():
     chunk(*cuts(*flowed(*_thick(V, [(0, 3, 4, 1), (1, 4, 5, 2), (3, 6, 4), (4, 6, 5)], .04)), g), col, "matte", 0, .35, .35, levels=0)
 
 
+def badge():
+    """his star again, now pinned on top of the lace"""
+    st = star5(.142, .45); k = len(ALL)
+    chunk([(x, .05, z) for x, z in st] + [(x, -.012, z) for x, z in st] + [(0, -.056, 0)], [tuple(range(10))] + [(i, (i + 1) % 10, 10 + (i + 1) % 10, 10 + i) for i in range(10)] + [(10 + i, 10 + (i + 1) % 10, 20) for i in range(10)], "#ffcb45", "metal", hi=.25, grad=.1, edge=.004)
+    for o in ALL[k:]: xf(o, rot=(-14, 10, 28)); xf(o, (.326, -.552, .841))
+
+
 def cipka():
     W, L = "#fffdf6", "#8d83bd"
     def at(s, t, v, off=0):                                  # surface of the collar: t from the front to the side, v from the neck to the edge
@@ -419,6 +434,7 @@ def cipka():
         for t in (.125, .285, .47, .64): patch(t, .16, [(0, .020), (.026, 0), (0, -.020), (-.026, 0)])
         for i in range(m): patch((i + .5) / m, 1.0, [(0, .022), (.018, 0), (0, -.022), (-.018, 0)])
     neck_ring(W)
+    badge()
     k = len(ALL); chunk(*slab(gon(.075, 24, .5, 1.2), .045), "#ffc22e", "metal", hi=.6, grad=.2, edge=.010); chunk(*loft([[(x, y, z) for x, z in gon(q, 8, .5, 1.25)] for q, y in ((.052, -.02), (.047, -.045), (.024, -.058))]), "#d4281f", "eye", hi=.8, grad=.2, edge=.005, fold=15)
     for o in ALL[k:]: xf(o, (0, -.475, 1.025), (-20, 0, 0), 1.1)
 
