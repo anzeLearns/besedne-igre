@@ -10,7 +10,7 @@ export const FRAMES = {
   fight: { left: -1.85, right: 3.6, low: 0, height: 6.45, room: 5.7 },
   wardrobe: { left: -0.98, right: 1.32, low: 0, height: 3.75, room: 2.7 }
 };
-export const PAN = 0.22;
+export const PAN = 0.28;
 
 export const orientationOf = (width, height) => (width / height < 0.86 ? "P" : "L");
 

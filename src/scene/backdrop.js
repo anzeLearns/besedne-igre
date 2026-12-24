@@ -125,7 +125,7 @@ export class Backdrop {
       veil: { value: 0 }
     };
     this.mesh = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
-      uniforms: this.uniforms, defines: { STEPS: 2 }, vertexShader: VERTEX, fragmentShader: FRAGMENT,
+      uniforms: this.uniforms, defines: { STEPS: 3 }, vertexShader: VERTEX, fragmentShader: FRAGMENT,
       depthTest: false, depthWrite: false, toneMapped: false
     }));
     this.mesh.frustumCulled = false;

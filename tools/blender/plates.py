@@ -33,7 +33,9 @@ def finish(im, inv, info, big=1):
     im = 1 - (1 - im) * (1 - np.clip(B, 0, 1))
     im = im + (im - .5) * .05
     q = Image.fromarray((np.clip(inv / 4, 0, 1) * 255).astype(np.uint8))
-    q = q.resize((round(q.width / 4 / big), round(q.height / 4 / big)), Image.BOX).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2))
+    q = q.resize((round(q.width / 4 / big), round(q.height / 4 / big)), Image.BOX)
+    # Thin things (bulbs, chains, twigs) go along with what is behind them, else they would tear when the view moves.
+    q = q.filter(ImageFilter.MinFilter(7)).filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2.5))
     pic = Image.fromarray((np.clip(im, 0, 1) * 255).astype(np.uint8))
     return pic.filter(ImageFilter.UnsharpMask(1.1 * big, 45, 2)), q       # what the denoiser took away of the edges
 

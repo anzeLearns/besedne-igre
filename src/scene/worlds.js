@@ -2,7 +2,7 @@
 // matches them, ambient particles and the things that can stand in the picture
 // (their places are in tools/blender/spots.py).
 
-export const CAMERA = { distance: 17, height: 2.1 };
+export const CAMERA = { distance: 11, height: 2.1 };
 
 // Visible rectangle of each plate on the plane that goes through the stage.
 export const PLATES = {
