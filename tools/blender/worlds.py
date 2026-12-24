@@ -1,8 +1,7 @@
-"""Category worlds: Cycles plates + depth.  python worlds.py out_dir world[,world] [L|P|LP] [scale] [samples] [look|base|things|all|thing+thing|cut|patch:x0,y0,x1,y1]
+"""Category worlds: Cycles plates + depth.  python worlds.py out_dir world[,world] [L|P|LP] [scale] [samples] [look|base|things|all|thing+thing|patch:x0,y0,x1,y1]
 A patch (shares of the picture) is drawn anew and laid into the raw picture that is already there.
-For big screens, landscape only: scale 1.275 and half the samples, first base, then cut (the things, each
-only in its place from spots.js), then plates.py with hd.
-The plates of the game: scale .85 for the worlds with things in them (spots.py), 1 for the others.
+The pictures of the game: L with scale 1.275 and 32 samples, P with .85 and 64, both with everything ("all").
+plates.py makes both sizes of L from the big one.
 
 The camera is level (no pitch) with lens shift, so the game can rebuild exactly
 the same projection for any crop:  camera at (0,-11,2.1), image plane at y=0.
@@ -881,11 +880,9 @@ def render(name, outd, which, scale, samples, what="all"):
             old = Image.open(f"{pre}-depth.png"); old.paste(Image.open(f"{pre}-patch-depth.png").convert(old.mode).crop((x, y, X, Y)), (x, y)); old.save(f"{pre}-depth.png")
         info["rects"][v] = info["rects"].get(v, {})
         for n, o, r in things if what != "look" else []:
-            if what[:5] == "patch" or what not in ("all", "things", "cut") and n not in what.split("+"): continue
-            # whole blocks of 8 pixels, so that the depth map (a quarter of the size) fits as well
-            px = rw / (x1 - x0); a = [max(0, int((r[0] - x0) * px) // 8 * 8), max(0, int((z1 - r[3]) * px) // 8 * 8)]; b = [min(rw // 8 * 8, -(-int((r[1] - x0) * px) // 8) * 8), min(rh // 8 * 8, -(-int((z1 - r[2]) * px) // 8) * 8)]
-            if what == "cut":                              # as on the plate of the usual size, and room for the soft edge
-                k = scale / .85; x, y, w, h = [round(q * k) for q in P.placed()[name][v][n][:4]]; a = [max(0, x - 36), max(0, y - 36)]; b = [min(rw, x + w + 36), min(rh, y + h + 36)]
+            if what[:5] == "patch" or what not in ("all", "things") and n not in what.split("+"): continue
+            # whole blocks of 8 pixels (12 in the big picture), so that the depth map (a quarter of the size) fits as well
+            px = rw / (x1 - x0); n8 = 12 if scale > 1.2 else 8; a = [max(0, int((r[0] - x0) * px) // n8 * n8), max(0, int((z1 - r[3]) * px) // n8 * n8)]; b = [min(rw // n8 * n8, -(-int((r[1] - x0) * px) // n8) * n8), min(rh // n8 * n8, -(-int((z1 - r[2]) * px) // n8) * n8)]
             border(*a, *b)
             o.hide_render = False; shoot(v, f"{outd}/{name}-{v}-{n}"); o.hide_render = True; sc.render.use_border = False; info["rects"][v][n] = [*a, *b]
         for _, o, _ in things: bpy.data.objects.remove(o)

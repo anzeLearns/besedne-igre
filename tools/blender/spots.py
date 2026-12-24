@@ -65,11 +65,6 @@ SPOTS = {
 STAGE = {"L": (-2.45, 2.05, -5.0, .85, -.80), "P": (-1.62, 1.66, -3.95, .75, -.65)}
 
 
-def placed():
-    """what plates.py found: the place of every thing in the pictures and on the sheets"""
-    return json.loads(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../src/scene/spots.js")).read().split("SPOTS = ")[1].rstrip().rstrip(";"))
-
-
 def seen(ob):
     """corners of the box around an object: world and on the stage plane"""
     q = np.array([ob.matrix_world @ Vector(c) for c in ob.bound_box]); f = D / np.maximum(q[:, 1] + D, .5)

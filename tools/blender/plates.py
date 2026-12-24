@@ -4,8 +4,8 @@ Writes the picture and its depth map, and, for worlds with things in them (spots
 with a cutting of each thing: only the pixels that it changes, shadow and glow included. Where
 they belong goes to src/scene/spots.js.
 
-python plates.py src dst world[,world] spots.js hd: the same picture and sheet at 1.5 times the size,
-landscape, with the places and the sheet of the usual size times 1.5. It has no depth maps."""
+A landscape comes from a render that is 1.5 times as large: it is kept as the picture for big
+screens (-hd), and the usual one is made from it, so that nothing changes when one takes over."""
 import sys, json, math, os
 import numpy as np
 from PIL import Image, ImageFilter
@@ -20,7 +20,7 @@ def read(pre):
     return im, a / (65535 if a.max() > 255 else 255) * 4            # colours, D / z
 
 
-def finish(im, inv, info):
+def finish(im, inv, info, big=1):
     fogc, start, k, mx = info["fog"]
     z = 11 / np.maximum(inv, 1e-3) + 6                           # distance behind the stage + 17
     f = np.minimum(mx, 1 - np.exp(-np.maximum(z - start, 0) * k))
@@ -33,8 +33,17 @@ def finish(im, inv, info):
     im = 1 - (1 - im) * (1 - np.clip(B, 0, 1))
     im = im + (im - .5) * .05
     q = Image.fromarray((np.clip(inv / 4, 0, 1) * 255).astype(np.uint8))
-    q = q.resize((q.width // 4, q.height // 4), Image.BOX).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2))
-    return Image.fromarray((np.clip(im, 0, 1) * 255).astype(np.uint8)), q
+    q = q.resize((round(q.width / 4 / big), round(q.height / 4 / big)), Image.BOX).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2))
+    pic = Image.fromarray((np.clip(im, 0, 1) * 255).astype(np.uint8))
+    return pic.filter(ImageFilter.UnsharpMask(1.1 * big, 45, 2)), q       # what the denoiser took away of the edges
+
+
+def half(im, k):
+    """a picture or a cutting at the usual size; the colour of clear pixels does not count"""
+    im = Image.fromarray(im) if isinstance(im, np.ndarray) else im; size = round(im.width / k), round(im.height / k)
+    if im.mode != "RGBA": return im.resize(size, Image.LANCZOS)
+    c = np.asarray(im).astype(np.float32); a = c[..., 3] / 255; to = lambda x: np.asarray(Image.fromarray(x).resize(size, Image.BOX if im.width < 60 else Image.LANCZOS))
+    m = np.clip(to(a), 0, 1); return np.clip(np.dstack([to(c[..., i] * a) / np.maximum(m, 1e-3) for i in range(3)] + [m * 255]) + .5, 0, 255).astype(np.uint8)
 
 
 def cutting(a, b, box, k=1):
@@ -83,45 +92,30 @@ def save(im, path, most):
     print(path, im.size, os.path.getsize(path), "quality", q, flush=True)
 
 
-def big(n, k=1.5):
-    info = json.load(open(f"{src}/{n}.json")); base = read(f"{src}/{n}-L"); pic, _ = finish(*base, info); H, W = base[1].shape
-    save(pic, f"{dst}/{n}-L-hd.webp", 600000); spots = table.get(n, {}).get("L")
-    if not spots: return
-    w, h = Image.open(f"{dst}/{n}-L-things.webp").size; out = np.zeros((round(h * k), round(w * k), 4), np.uint8)
-    for t, (x, y, w, h, u, v, *_) in {t: [int(q * k) for q in r] for t, r in spots.items()}.items():
-        x0, y0, x1, y1 = info["rects"]["L"][t]; one = read(f"{src}/{n}-L-{t}"); im, inv = base[0].copy(), base[1].copy(); s = np.s_[y0:y1, x0:x1]; im[s], inv[s] = one[0][s], one[1][s]
-        c, _ = cutting(pic, finish(im, inv, info)[0], (x0, y0, x1, y1), k); c = c[y - y0:y - y0 + h, x - x0:x - x0 + w].copy(); m = c[..., 3].astype(float); r = np.full((h, w), 9.); yy, xx = np.mgrid[:h, :w]
-        soft = np.ones((h, w))
-        for q, inside, side, ax in ((xx, x > 0, m[:, 0], 0), (w - 1 - xx, x + w < W, m[:, -1], 0), (yy, y > 0, m[0], 1), (h - 1 - yy, y + h < H, m[-1], 1)):
-            if not inside: continue
-            r = np.minimum(r, q)
-            # where light or shadow goes on beyond the place it ends slowly, elsewhere the thing itself may be close to the edge
-            far = np.convolve(np.pad((side > 8).astype(float), 30, "edge"), np.hanning(61) / 30, "valid"); f = np.clip(q / (4 + 36 * np.clip(far * 2, 0, 1)[(slice(None), None) if ax == 0 else (None, slice(None))]), 0, 1); soft *= f * f * (3 - 2 * f)
-        print(n, t, "cut off at the edge of its place:", int(((m > 60) & (r == 0)).sum()), flush=True); c[..., 3] = m * soft; out[v:v + h, u:u + w] = c
-    save(Image.fromarray(out, "RGBA"), f"{dst}/{n}-L-things-hd.webp", 200000)
-
-
-if sys.argv[5:] == ["hd"]:
-    for n in names: big(n)
-    sys.exit()
 for n in names:
     info = json.load(open(f"{src}/{n}.json"))
     for v in "LP":
         if not os.path.exists(f"{src}/{n}-{v}-raw.png"): continue
-        base = read(f"{src}/{n}-{v}"); pic, dep = finish(*base, info)
-        pic.save(f"{dst}/{n}-{v}.webp", quality=84, method=6); dep.save(f"{dst}/{n}-{v}-depth.webp", quality=80)
-        cuts, places = {}, {}
+        base = read(f"{src}/{n}-{v}"); k = 1.5 if base[1].shape[1] > 3000 else 1; b8, b4 = round(8 * k), round(4 * k)
+        pic, dep = finish(*base, info, k); half(pic, k).save(f"{dst}/{n}-{v}.webp", quality=84, method=6); dep.save(f"{dst}/{n}-{v}-depth.webp", quality=80)
+        print(n, v, half(pic, k).size, dep.size, os.path.getsize(f"{dst}/{n}-{v}.webp"))
+        if k > 1: save(pic, f"{dst}/{n}-{v}-hd.webp", 600000)
+        cuts, large, places = {}, {}, {}
         for t, (x0, y0, x1, y1) in info.get("rects", {}).get(v, {}).items():
             one = read(f"{src}/{n}-{v}-{t}"); im, inv = base[0].copy(), base[1].copy(); s = np.s_[y0:y1, x0:x1]; im[s], inv[s] = one[0][s], one[1][s]
-            im, inv = finish(im, inv, info)
-            c, lost = cutting(pic, im, (x0, y0, x1, y1)); q = piece(dep, inv, (x0 // 4, y0 // 4, x1 // 4, y1 // 4))
-            my, mx = np.nonzero(c[..., 3] > 2); a, b = mx.min() // 8 * 8, my.min() // 8 * 8; e, f = -(-(mx.max() + 1) // 8) * 8, -(-(my.max() + 1) // 8) * 8        # no empty margin
-            cuts[t, 0], cuts[t, 1] = c[b:f, a:e], q[b // 4:f // 4, a // 4:e // 4]; places[t] = [int(k) for k in (x0 + a, y0 + b, e - a, f - b)]
+            im, inv = finish(im, inv, info, k)
+            c, lost = cutting(pic, im, (x0, y0, x1, y1), k); q = piece(dep, inv, (x0 // b4, y0 // b4, x1 // b4, y1 // b4))
+            my, mx = np.nonzero(c[..., 3] > 2); a, b = mx.min() // b8 * b8, my.min() // b8 * b8; e, f = -(-(mx.max() + 1) // b8) * b8, -(-(my.max() + 1) // b8) * b8        # no empty margin
+            large[t] = c[b:f, a:e]; cuts[t, 0] = np.asarray(half(large[t], k)) if k > 1 else large[t]; cuts[t, 1] = q[b // b4:f // b4, a // b4:e // b4]; places[t] = [round(i / k) for i in (x0 + a, y0 + b, e - a, f - b)]
             print(n, v, t, places[t], f"(reaches the border: {lost})" if lost else "")
-        if cuts:
-            im, at = sheet(cuts); im.save(f"{dst}/{n}-{v}-things.webp", quality=84, method=6)
-            table.setdefault(n, {})[v] = {t: [*r, *at[t, 0], *at[t, 1]] for t, r in places.items()}
-            print(n, v, im.size, os.path.getsize(f"{dst}/{n}-{v}-things.webp"))
+        if not cuts: continue
+        im, at = sheet(cuts); im.save(f"{dst}/{n}-{v}-things.webp", quality=84, method=6)
+        table.setdefault(n, {})[v] = {t: [*r, *at[t, 0], *at[t, 1]] for t, r in places.items()}
+        print(n, v, im.size, os.path.getsize(f"{dst}/{n}-{v}-things.webp"))
+        if k > 1:                                              # the same places times 1.5
+            out = np.zeros((round(im.height * k), round(im.width * k), 4), np.uint8)
+            for t, c in large.items(): x, y = (round(i * k) for i in at[t, 0]); out[y:y + c.shape[0], x:x + c.shape[1]] = c
+            save(Image.fromarray(out, "RGBA"), f"{dst}/{n}-{v}-things-hd.webp", 200000)
 if table:
     rows = ",\n".join(f'  "{n}": {{\n' + ",\n".join(f'    "{v}": {{\n' + ",\n".join(f'      "{t}": {json.dumps(r)}' for t, r in ts.items()) + "\n    }" for v, ts in vs.items()) + "\n  }" for n, vs in table.items())
     open(SPOTS, "w").write("// Written by tools/blender/plates.py: where the cutting of each thing belongs in the picture\n// (x, y, width, height), and where the cutting and its piece of the depth map are on the\n// sheet of the world. The far ones come first.\nexport const SPOTS = {\n" + rows + "\n};\n")
