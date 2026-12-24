@@ -708,8 +708,9 @@ async function start() {
   observer.observe(view.$("word"));
   window.addEventListener("resize", queueLayout);
 
-  if (sound.on && !navigator.connection?.saveData) sound.fetch().catch(() => {});
   await raiseStage();
+  // The first tap may have asked for it already.
+  if (sound.on && !navigator.connection?.saveData) sound.fetch().catch(() => {});
   loadRest();
 }
 
