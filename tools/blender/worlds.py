@@ -194,244 +194,15 @@ def cobble(x, y, s=1.8):
 
 # =============================================================== worlds
 def hrana():
-    sky("#3fb4ee", "#bfeaf7", "#fff0d8", 1.0, "#7dd3f5")
-    sun(3.3, 42, -38, "#fff0cf", 4)
-    # frosting hills
-    def h(x, y):
-        c = clearing(x, y, 3.8, 9)
-        z = c * (.55 * _n(x, y, .16, 1) + .25 + (.075 * max(0, y - 5)) + 1.4 * max(0, _n(x, y, .06, 4)))
-        return z
-    def col(q):
-        n = fbm(q, .35, 3, 2)
-        c = mix(np.tile(np.array(rgb("#a7dd6a")), (len(q), 1)), rgb("#6fc04a"), np.clip(.5 + n, 0, 1))
-        c = mix(c, rgb("#ffd9e6"), smooth(9, 24, q[:, 1]) * .85)
-        d = np.hypot(q[:, 0] * .8, (q[:, 1] + .6) * .9) + .5 * fbm(q, .8, 2, 6)                           # biscuit clearing
-        return mix(c, rgb("#f0c98c"), smooth(4.2, 3.7, d))
-    terrain(h, col, rough=.75)
-    # biscuits forming a path
-    bis = []
-    for i in range(3):
-        b = lathe([(0, .06), (.34, .06), (.42, .02), (.40, -.06), (0, -.06)], seg=50, sub=5, rough=.8); displace(b, .03, 6, 2, i); paint(b, noisy("#d99a4e", "#b87431", 6))
-        cps = [ell((.045, .045, .035), (.33 * math.sqrt(R.random()) * math.cos(a := R.uniform(0, TAU)), .33 * math.sin(a) * R.random(), .065), "#4a2210", n=14, rough=.3) for _ in range(9)]
-        bis.append(lib_(join([b, *cps])))
-    for i, (x, y) in enumerate(((-2.7, -2.6), (-1.7, -3.1), (-.5, -3.0), (.7, -3.3), (1.9, -2.9), (3.0, -3.2), (4.2, -2.7), (5.4, -3.2), (-1.0, -5.0), (.4, -5.4), (1.6, -5.0), (-.2, -7.6), (1.1, -7.3), (-1.5, -7.0))):
-        inst(bis[i % 3], (x, y, h(x, y)), R.uniform(0, 360), R.uniform(1.0, 1.25))
-    # broccoli trees
-    br = []
-    for k in range(3):
-        st = [tube([(0, 0, 0), (0, 0, .5), (.0, 0, .9)], [.20, .16, .20], "#b9d67a", seg=24, rough=.6)] + [tube([(0, 0, .55), (.28 * math.cos(a), .28 * math.sin(a), .95)], [.11, .12], "#a9cc6a", seg=16) for a in np.linspace(0, TAU, 6)[:-1]]
-        cr = remesh(join([ell(R.uniform(.24, .34), (R.uniform(-.42, .42), R.uniform(-.42, .42), 1.15 + R.uniform(-.12, .30)), n=20) for _ in range(16)]), .035, 2); displace(cr, .16, 7, 2, k); displace(cr, .05, 22, 2, k)
-        paint(cr, vgrad("#1f7a34", "#68c04a", .85, 1.55)); br.append(lib_(join(st + [cr])))
-    for x, y, s in ((-4.6, 3.5, 2.0), (-6.6, 7, 2.6), (-3.6, 9.5, 1.7), (7.4, 4.0, 1.9), (9.4, 7.5, 2.6), (6.2, 10, 1.9), (13, 12, 2.6), (-10, 13, 3), (17, 16, 3)): inst(br[int(abs(x)) % 3], (x, y, h(x, y) - .1), x * 40, s)
-    # ice-cream mountains
-    cols = (("#ffb3cd", "#ff8fb5"), ("#fff1cf", "#ffe0a0"), ("#c8f0d6", "#96dcb4"), ("#a86a42", "#7d4726"))
-    sc = []
-    for k, (a, b) in enumerate(cols):
-        m = remesh(join([ell(1, (0, 0, .2), n=60), ell((1.18, 1.18, .30), (0, 0, -.32), n=60)]), .035, 4); displace(m, .10, 4, 4, k); paint(m, noisy(a, b, 4))
-        sauce = ell((1.10, 1.10, 1.06), (0, 0, .20), n=140, color="#6e3517" if k != 3 else "#fff3df", rough=.28, coat=.4)
-        def cut(q):
-            a_ = np.arctan2(q[:, 1], q[:, 0]); lim = .98 + .15 * np.sin(a_ * 5 + k) + .09 * np.sin(a_ * 9 + 2 * k)
-            f = np.where(q[:, 2] < lim, .86, 1)[:, None]; return np.where(q[:, 2:3] < lim[:, None], q * (.90, .90, 1), q)
-        deform(sauce, cut); ch = ell(.20, (.05, 0, 1.36), "#d5142e", n=30, rough=.15, coat=1); st = tube([(.05, 0, 1.5), (.12, 0, 1.75), (.28, 0, 1.86)], .022, "#4f7a28", seg=8)
-        sc.append(lib_(join([m, sauce, ch, st])))
-    for x, y, z, s, k in ((-9, 34, 1, 5.6, 0), (-1.5, 40, .5, 6.6, 1), (7.5, 36, .5, 5.4, 2), (15, 42, 1, 7.4, 0), (23, 40, 1, 6.2, 3), (-17, 42, 1, 6.6, 3), (31, 46, 1, 7, 1)): inst(sc[k], (x, y, z), x * 33, (s, s, s * 1.05))
-    # landmarks
-    inst(item("burger"), (6.6, 7.4, h(6.6, 7.4) - .1), 20, 3.0)
-    dn = item("donut")
-    inst(dn, (-5.6, 5.2, h(-5.6, 5.2) - .5), 24, 2.4); inst(dn, (3.0, 14, h(3, 14) - .4), -20, 2.6)
-    inst(item("icecream"), (10.6, 11.5, h(10.6, 11.5) - .3), 10, 3.2); inst(item("melon"), (-3.9, 1.7, 0), 30, 1.15); inst(item("melon"), (5.6, 2.2, -.02), -30, 1.3)
-    inst(item("cheese"), (-8.2, 11.5, h(-8, 11.5)), 60, 3.4); inst(item("pizza"), (12.8, 9.5, h(12.8, 9.5)), -14, 2.4)
-    lol = []
-    for a, b in (("#ff5d8f", "#ffffff"), ("#38b6e8", "#fff27a"), ("#8b5cf6", "#ffd6f2")):
-        d = ell((.36, .10, .36), (0, 0, 1.5), n=90, rough=.12, coat=1); paint(d, lambda q, a=a, b=b: mix(np.tile(np.array(rgb(a)), (len(q), 1)), rgb(b), smooth(-.12, .12, np.sin(np.arctan2(q[:, 2] - 1.5, q[:, 0]) * 2 + np.hypot(q[:, 0], q[:, 2] - 1.5) * 32))))
-        lol.append(lib_(join([d, tube([(0, 0, 0), (0, 0, 1.2)], .032, "#ffffff", seg=12)])))
-    for i, (x, y, s) in enumerate(((-3.3, 3.8, 1.3), (-4.2, .4, .95), (3.4, 5.2, 1.35), (8.6, 1.6, 1.4), (7.9, .5, 1.0), (4.6, 8.5, 1.6), (-7.5, 4, 1.7), (-1.8, 10, 1.6))): inst(lol[i % 3], (x, y, h(x, y) - .05), R.uniform(-25, 25), s, 0, R.uniform(-8, 8))
-    cc = tube([(0, 0, 0), (0, 0, .8), (0, 0, 1.35), (.12, 0, 1.62), (.36, 0, 1.66), (.50, 0, 1.45)], .085, seg=24, sub=14, rough=.12, coat=1); q = coords(cc)
-    paint(cc, lambda q: mix(np.tile(np.array(rgb("#ffffff")), (len(q), 1)), rgb("#e63950"), smooth(-.1, .1, np.sin((q[:, 2] - q[:, 0] * .8) * 18 + np.arctan2(q[:, 1], q[:, 0] - .0) * 1)))); cc = lib_(cc)
-    for x, y, r, s in ((-3.1, 2.6, 0, 1.1), (4.3, 3.6, 180, 1.15), (9.6, 3.4, 0, 1.4), (-6.2, 2.2, 180, 1.2), (1.4, 8.2, 0, 1.2)): inst(cc, (x, y, h(x, y) - .05), r, s)
-    st = lib_(join([lathe([(0, .30), (.09, .33), (.21, .27), (.20, .10), (.09, -.08), (0, -.12)], "#e4243a", seg=40, sub=8, rough=.25, coat=.5)] + [ell((.05, .02, .09), (.10 * math.cos(a), .10 * math.sin(a), .33), "#4fa832", n=12, rot=(0, 60, math.degrees(a))) for a in np.linspace(0, TAU, 7)[:-1]]))
-    scatter([st], 16, h, (-6, 12), (-1, 7), (1.0, 1.7), lambda x, y: clearing(x, y, 3.5, 5) > .6, -.10, 14)
-    gd = lib_(join([ell((.13, .13, .10), (0, 0, .07), "#ff7ab0", n=24, rough=.35, coat=.6)])); gd2 = lib_(ell((.13, .13, .10), (0, 0, .07), "#ffd23f", n=24, rough=.35, coat=.6)); gd3 = lib_(ell((.13, .13, .10), (0, 0, .07), "#63c7f2", n=24, rough=.35, coat=.6))
-    scatter([gd, gd2, gd3], 90, h, (-8, 15), (-9, 12), (.45, 1.0), lambda x, y: clearing(x, y, 3.2, 4.6) > .5)
-    g = [tuft(("#63b544", "#b7ea72")) for _ in range(4)]
-    scatter(g, 1500, h, (-9, 16), (-11, 13), (.6, 1.2), lambda x, y: clearing(x, y, 3.6, 5) > .45)
-    fl = [flower(c) for c in ("#ffffff", "#ff8fb5", "#ffd23f")]
-    scatter(fl, 170, h, (-9, 16), (-11, 12), (.9, 1.5), lambda x, y: clearing(x, y, 3.6, 5) > .4)
-    cl = [cloud(i, "#ffffff", "#ffd3e4") for i in range(4)]
-    for i, (x, y, z, s) in enumerate(((-7, 38, 11.3, 3.2), (3, 44, 12.2, 3.8), (12, 40, 10.8, 3.0), (21, 46, 12.6, 4.2), (-1.5, 30, 9.7, 1.7), (28, 42, 10, 3), (-14, 44, 10, 3))): inst(cl[i % 4], (x, y, z), 0, s)
-    return dict(fog=("#cfe9f6", 26, .008, .42), ev=-.12)
+    return __import__("hrana").world()
 
 
 def zival():
-    sky("#04182e", "#1b6a78", "#1b6a78", .55, "#0b3a55")
-    sun(.9, 40, 150, "#9ad8ff", 3)
-    area((-6, -14, 9), (0, 0, 1), 1500, "#6fb7ff", 7)
-    area((9, -10, 8), (4, 2, 1), 700, "#8ff0d8", 6)
-    pond = lambda x, y: math.hypot((x - 5.6) / 3.0, (y - 2.6) / 1.7)
-    def h(x, y):
-        c = clearing(x, y, 3.8, 8)
-        z = c * (.8 * _n(x, y, .18, 3) + .35 + .05 * max(0, y - 4))
-        p = pond(x, y)
-        return z * float(smooth(.9, 1.6, p)) - .45 * float(smooth(1.05, .7, p))
-    def col(q):
-        n = fbm(q, .5, 4, 2)
-        c = mix(np.tile(np.array(rgb("#2c7a4e")), (len(q), 1)), rgb("#123f3c"), np.clip(.5 + n, 0, 1))
-        d = np.hypot(q[:, 0] * .8, (q[:, 1] + .6) * .8) + .8 * fbm(q, .7, 2, 6)
-        return mix(c, rgb("#5e6b52"), .75 * smooth(4.0, 3.0, d))
-    terrain(h, col, rough=.9)
-    wa = lathe([(0, 0), (3.3, 0)], "#0a3c50", seg=60, sharp=True, rough=.03, coat=1); place(wa, (5.6, 2.6, -.10), scale=(1, .62, 1))
-    pad = lib_(place(prism([(0, 0)] + [(.30 * math.cos(a), .30 * math.sin(a)) for a in np.linspace(.25, TAU - .25, 26)], .02, "#2f9a58", bev=.006), rot=(90, 0, 0)))
-    for x, y, s in ((4.6, 1.9, 1.1), (5.4, 2.6, 1.3), (6.5, 2.0, .9), (6.4, 3.1, 1.2), (4.4, 3.0, .8), (7.3, 2.7, 1.1)): inst(pad, (x, y, -.075), x * 90, s)
-    lot = lib_(join([ell((.05, .02, .13), (.09 * k * math.cos(a), .09 * k * math.sin(a), .08), mix(rgb("#ff7ad0"), rgb("#ffd6f5"), k - .4), n=12, rot=(0, 50 * k, math.degrees(a)), emit=.9) for k in (.5, 1) for a in np.linspace(0, TAU, 9)[:-1]] + [ell(.04, (0, 0, .08), "#ffe98a", n=12, emit=3)]))
-    for x, y in ((5.4, 2.6), (6.45, 3.1), (4.62, 1.9)): inst(lot, (x, y, -.06), 0, 1.3)
-    # giant trees: twisting trunks, roots, canopy
-    T = []
-    for k in range(4):
-        r = random.Random(k + 5); o = []
-        P = [(0, 0, -.4), (.15 * r.uniform(-1, 1), .1, 1.6), (.35 * r.uniform(-1, 1), 0, 3.6), (.5 * r.uniform(-1, 1), .1, 6), (.7 * r.uniform(-1, 1), 0, 9)]
-        o.append(tube(P, [.80, .52, .46, .44, .50], seg=36, sub=18, twist=lambda t, a: 1 + .13 * math.sin(a * 5 + t * 7) + .06 * math.sin(a * 11 - t * 9)))
-        for a in np.linspace(0, TAU, 8)[:-1] + r.random():
-            L = r.uniform(1.3, 2.1); o.append(tube([(.3 * math.cos(a), .3 * math.sin(a), 1.1), (.75 * math.cos(a), .75 * math.sin(a), .30), (L * .75 * math.cos(a + .2), L * .75 * math.sin(a + .2), .10), (L * math.cos(a + .1), L * math.sin(a + .1), -.15)], [.26, .22, .14, .05], seg=14, sub=8))
-        for z, s in ((3.3, 1), (4.4, -1), (5.4, 1)): o.append(tube([(0, 0, z), (s * 1.1, -.2, z + .5), (s * 2.3, -.4, z + .7), (s * 3.2, -.5, z + 1.4)], [.26, .18, .12, .05], seg=14, sub=8))
-        t = join(o); displace(t, .10, 2.4, 3, k); paint(t, lambda q: mix(mix(noisy("#31505c", "#152c38", 1.6, 1.2)(q), rgb("#3aa876"), .55 * smooth(.1, .5, fbm(q, 1.1, 3, 4)) * smooth(4.5, 0, q[:, 2])), rgb("#6fd6c8"), .0))
-        T.append(lib_(t))
-    for x, y, s, k in ((-4.5, 3.4, .95, 0), (-2.2, 9.5, 1.0, 1), (2.6, 11.5, 1.05, 2), (9.4, 6.4, 1.15, 3), (6.4, 13, 1.1, 0), (-7.2, 9, 1.2, 2), (12.5, 13, 1.3, 1), (-4.8, 16, 1.2, 3), (.6, 19, 1.3, 0), (9.6, 20, 1.4, 2), (16, 19, 1.4, 3), (-11, 18, 1.4, 1), (4.6, 25, 1.4, 1), (20, 26, 1.5, 0), (-8, 27, 1.5, 2), (14, 29, 1.5, 2), (-1.6, 29, 1.4, 3)): inst(T[k], (x, y, h(x, y) - .1), x * 77, s)
-    lf = remesh(join([ell((.9, .7, .42), (R.uniform(-1.5, 1.5), R.uniform(-.8, .8), R.uniform(-.3, .3)), n=20) for _ in range(12)]), .06, 2); displace(lf, .35, 3.2, 4); displace(lf, .10, 12, 2); paint(lf, vgrad("#0f3f45", "#2f9a72", -.5, .5)); lf = lib_(lf)
-    for x, y, z, s in ((-4.8, 1.0, 5.8, 1.0), (-3.0, 4.5, 6.3, 1.1), (.8, 6, 7.0, 1.0), (3.9, 5, 6.7, 1.1), (7.2, 1.4, 5.9, 1.15), (9.8, 3, 6, 1.1), (-7, 9, 7, 1.4), (5, 12, 8, 1.3), (-1.4, 12, 8.0, 1.3), (12, 12, 8, 1.6), (1.8, 20, 9.8, 1.5), (9, 21, 9.8, 1.8), (-7, 22, 9.8, 1.8)): inst(lf, (x, y, z), x * 57, s)
-    # hanging vines
-    for x, y, z, L in ((-3.35, 1.4, 5.6, 1.7), (-2.75, 2.6, 6.2, 2.3), (3.1, 3.4, 6.2, 1.9), (3.75, 3.5, 6.4, 2.6), (6.0, 1.2, 5.6, 1.4), (7.9, 1.6, 5.7, 2.2), (1.6, 5.5, 6.9, 1.8), (-1.6, 5.4, 6.8, 1.5)):
-        tube([(x, y, z), (x + .1, y, z - L * .5), (x - .05, y, z - L)], .022, "#1f6b50", seg=8)
-        for k in range(int(L * 7)): ell((.06, .015, .10), (x + .06 * math.sin(k * 2), y, z - .14 * k - .1), mix(rgb("#1f7a56"), rgb("#58c68a"), R.random()), n=10, rot=(0, 30 * (-1) ** k, k * 70))
-        if L > 1.6: ell(.07, (x - .05, y, z - L - .06), "#8affd6", n=16, emit=6); light((x - .05, y - .15, z - L - .1), 9, "#7dffd2", .1)
-    # glowing mushrooms
-    M = []
-    for c1, c2, g in (("#ff5fc4", "#ffb8ec", "#ff8adf"), ("#38e1ff", "#c3fbff", "#6ff0ff"), ("#9d6bff", "#e0ccff", "#b894ff"), ("#ffab3d", "#ffe3a0", "#ffc562")):
-        cap = lathe([(0, .98), (.20, .94), (.42, .76), (.50, .58), (.47, .53), (.30, .58), (0, .62)], c1, seg=60, sub=9, rough=.3, coat=.4, emit=.55)
-        gl = lathe([(.05, .60), (.28, .575), (.45, .54)], g, seg=60, sub=4, emit=3.2); deform(gl, lambda q: q * np.column_stack([np.ones(len(q)), np.ones(len(q)), 1 - .02 * np.sin(np.arctan2(q[:, 1], q[:, 0]) * 30)]))
-        s = tube([(0, 0, -.05), (.02, 0, .25), (0, 0, .62)], [.13, .085, .075], "#d9f3ea", seg=20, emit=.35)
-        d = []
-        for _ in range(13):
-            a, t = R.uniform(0, TAU), R.uniform(.15, .9); rr = .47 * math.sin(t * 1.4); d.append(ell((.045, .045, .02), (rr * math.cos(a), rr * math.sin(a), .98 - .44 * (rr / .5) ** 2.2), c2, n=12, emit=2.0, rot=(0, math.degrees(rr * 1.6), math.degrees(a))))
-        M.append((lib_(join([cap, gl, s, *d])), g))
-    for x, y, s, k in ((-3.35, 1.3, 1.25, 0), (-3.75, .2, .75, 0), (-2.75, 2.5, .8, 1), (3.0, 3.3, 1.5, 2), (3.75, 2.6, .8, 2), (2.35, 4.2, .85, 1), (7.8, -.1, 1.2, 1), (8.4, -.9, .7, 1), (6.9, -.9, .6, 3), (8.1, 5.0, 2.0, 0), (-1.2, 7, 1.3, 1), (5.2, 7.5, 2.1, 1), (-5.4, 6.2, 2, 2), (.6, 8.4, 1.0, 3), (11.5, 8.5, 2.6, 2), (3.4, 9.5, 1.2, 0), (-2.35, -3.6, .55, 1), (2.5, -4.0, .6, 0), (-2.0, -5.8, .55, 2), (2.0, -6.6, .5, 1), (4.2, -1.9, .65, 3), (5.2, -2.3, .5, 0)):
-        o, g = M[k]; z = h(x, y); inst(o, (x, y, z), x * 30, s, 0, R.uniform(-9, 9)); light((x, y - .3 * s, z + .42 * s), 26 * s * s, g, .15 * s)
-    # ferns and bioluminescent flowers
-    F = []
-    for k in range(3):
-        o = []
-        for a in np.linspace(0, TAU, 9)[:-1] + k:
-            L = R.uniform(.6, .95); pts = [np.array((math.cos(a) * L * t, math.sin(a) * L * t, .62 * math.sin(t * 2.3) * L)) for t in np.linspace(0, 1, 13)]
-            o.append(tube(pts, [.012] * 12 + [.003], "#2b8c5e", seg=6, sub=2))
-            for i in range(2, 13):
-                w = .17 * math.sin(math.pi * (i / 13) ** .7) + .02
-                for s in (-1, 1): o.append(ell((w * .5, .022, .006), pts[i] + np.array((-math.sin(a), math.cos(a), -.1)) * s * w * .5, mix(rgb("#1e7452"), rgb("#5ed391"), R.random()), n=8, rot=(0, 0, math.degrees(a) + 90 + s * 20)))
-        F.append(lib_(join(o)))
-    ok = lambda x, y: clearing(x, y, 3.0, 4.4) > .5 and pond(x, y) > 1.2
-    scatter(F, 95, h, (-9, 16), (-8, 14), (.8, 1.7), ok)
-    G = [tuft(("#1c6a4c", "#4fc58a"), h=.38) for _ in range(4)]
-    scatter(G, 1500, h, (-9, 17), (-12, 14), (.7, 1.5), lambda x, y: clearing(x, y, 2.8, 4.2) > .35 and pond(x, y) > 1.05)
-    fl = [flower(c, "#ffffff", .30, 2.4) for c in ("#59e7ff", "#ff7be0", "#a98bff")]
-    scatter(fl, 150, h, (-9, 16), (-11, 12), (.9, 1.7), ok)
-    scatter(rocks("#4b6f74", "#24434d"), 26, h, (-8, 14), (-9, 9), (.6, 2.2), lambda x, y: ok(x, y) or .98 < pond(x, y) < 1.25, .05)
-    # eyes in the dark
-    for x, y, z in ((-5.2, 7.2, 3.0), (4.6, 10.4, 3.4), (7.4, 9.4, 1.6), (-1.0, 9.0, 3.9), (10.4, 9.6, 3.6)):
-        for s in (-1, 1): ell((.07, .03, .085), (x + s * .11, y, z), "#ffe35a", n=16, emit=5); ell((.022, .02, .06), (x + s * .11, y - .028, z), "#10100a", n=10)
-    # an old tree with a bough over the clearing, and a puddle with one lily pad
-    old = join([tube([(0, 0, -.3), (.10, 0, 1.4), (-.06, 0, 3.0), (.15, 0, 5.4), (.3, 0, 8.5)], [.62, .42, .40, .38, .44], seg=36, sub=16, twist=lambda t, a: 1 + .13 * math.sin(a * 5 + t * 7) + .06 * math.sin(a * 11 - t * 9)),
-                tube([(.0, 0, 2.15), (-.75, -.25, 2.52), (-1.6, -.38, 2.62), (-2.25, -.40, 2.98), (-2.5, -.42, 3.35)], [.26, .17, .135, .09, .03], seg=18, sub=10), tube([(-1.9, -.40, 2.76), (-2.45, -.52, 2.66), (-2.8, -.6, 2.78)], [.075, .05, .012], seg=10, sub=6)]
-               + [tube([(.3 * math.cos(a), .3 * math.sin(a), .8), (.7 * math.cos(a), .7 * math.sin(a), .22), (1.4 * math.cos(a + .2), 1.4 * math.sin(a + .2), -.15)], [.22, .17, .04], seg=14, sub=8) for a in np.linspace(.4, TAU + .4, 7)[:-1]])
-    displace(old, .07, 2.4, 3, 9); paint(old, lambda q: mix(noisy("#35566a", "#182f3c", 1.6, 1.2)(q), rgb("#3aa876"), .6 * smooth(.05, .45, fbm(q, 1.1, 3, 4)))); place(old, (4.05, 6.0, h(4.05, 6)))
-    pud = grid(lambda u, v: ((.86 + .10 * math.sin(3 * u * TAU + 1)) * v * math.cos(u * TAU), (.60 + .06 * math.sin(2 * u * TAU)) * v * math.sin(u * TAU), .012 + .02 * smooth(.9, 1, v) * (1 - v) * 10), 70, 10, color="#2b93a8", rough=.05, coat=1, emit=.10); place(pud, (1.98, 2.2, 0))
-    rim = tube([((.89 + .10 * math.sin(3 * a + 1)) * math.cos(a), (.63 + .06 * math.sin(2 * a)) * math.sin(a), .0) for a in np.linspace(0, TAU, 40)[:-1]], .05, "#33564a", closed=True, seg=10, sub=2, rough=.9); displace(rim, .03, 5, 3); place(rim, (1.98, 2.2, 0)); inst(pad, (2.36, 2.1, .03), 200, .95)
-    # moon with halo
-    ell(4.0, (3.2, 90, 15.5), "#e8f7ff", n=60, emit=3.0); light((0, 30, 12), 5200, "#9fdcff", 3)
-    for i in range(240):
-        x, y = R.uniform(-9, 17), R.uniform(-3, 18); ell(R.uniform(.010, .022), (x, y, R.uniform(.3, 5)), R.choice(["#fff59a", "#b4ffda", "#fff59a"]), n=8, emit=9)
-    return dict(fog=("#1f7480", 18, .036, .80), skyfog=.55, ev=.45)
+    return __import__("zival").world()
 
 
 def predmet():
-    sky("#e8dcc8", "#fff0d8", None, .55)
-    sun(3.0, 30, 118, "#ffd9a0", 2)
-    area((-4, -13, 9), (1, 2, 1), 620, "#ffe3c0", 7)
-    # desk planks
-    B = []
-    for i, y in enumerate(np.arange(-15, 15, 2.5)):
-        b = box((64, 2.47, .4), bev=.03, rough=.32, coat=.35)
-        bpy.data.objects.remove(b)
-        g = grid(lambda u, v, y=y: (-24 + 58 * u, y + 2.46 * v, -.012 * (math.exp(-(v * 60)) + math.exp(-((1 - v) * 60))) * 6), 500, 44, rough=.34, coat=.35)
-        paint(g, lambda q, i=i: (lambda n: mix(mix(np.tile(np.array(rgb("#c98548")), (len(q), 1)), rgb("#8a4f26"), .75 * smooth(.35, .9, np.abs(np.sin(n * 9)))), rgb("#e0a566"), .4 * smooth(.2, .0, np.abs(np.sin(n * 9)))) * (.86 + .22 * ((i * 37) % 10) / 10))(fbm(q * (.10, 1.3, 1), 1.0, 4, i)))
-    H = lambda x, y: 0
-    # wall and window
-    wl = grid(lambda u, v: (-40 + 90 * u, 17.5, -1 + 26 * v), 300, 60, rough=.9)
-    paint(wl, lambda q: mix(mix(np.tile(np.array(rgb("#3f8f8a")), (len(q), 1)), rgb("#357c7a"), smooth(-.2, .2, np.sin(q[:, 0] * 2.6))), rgb("#ffd98a"), .45 * smooth(.10, .07, np.hypot((q[:, 0] * .415) % 1 - .5, (q[:, 2] * .45 + .5 * (np.floor(q[:, 0] * .415) % 2)) % 1 - .5))))
-    for x0, w in ((-2.6, 7.6), (11.5, 7.6)):
-        z0, z1 = 2.4, 12.5
-        gl = grid(lambda u, v: (x0 - w / 2 + w * u, 17.35, z0 + (z1 - z0) * v), 20, 30, rough=.5, emit=1.5); paint(gl, vgrad("#ffe9b8", "#8fd3f0", z0 + 1, z1 - 2))
-        gl.data.materials[0] = material(rough=.5, emit=.75)
-        for k, (r, zz, c) in enumerate(((3.2, z0 - 1.0, "#8fcf7a"), (2.6, z0 - .9, "#6bbd6e"))):
-            q = ell((r, .02, r * .75), (x0 + (-1.5 if k else 1.4), 17.30 - k * .02, zz), c, n=50, emit=.9)
-        fr = dict(color="#fff6e6", rough=.45, coat=.2)
-        for x in (x0 - w / 2, x0, x0 + w / 2): box((.34 if x != x0 else .22, .5, z1 - z0 + .3), (x, 17.2, (z0 + z1) / 2), bev=.05, **fr)
-        for z in (z0, (z0 + z1) / 2 - .6, z1): box((w + .4, .5, .30 if z != z0 else .4), (x0, 17.2, z), bev=.05, **fr)
-        box((w + 1.4, 1.5, .28), (x0, 16.8, z0 - .3), bev=.08, **fr)
-        area((x0, 16.4, 7), (x0 + 2, 0, 0), 420, "#ffe6bc", 6)
-        for s in (-1, 1):
-            cu = grid(lambda u, v, s=s: (x0 + s * (w / 2 + 1.3 - 2.0 * u * (1 - .5 * math.sin(math.pi * min(1, v * 1.2)))), 16.6 + .22 * math.sin(u * 34), .4 + 13 * v), 90, 40, rough=.9); paint(cu, vgrad("#d9503a", "#f0745a", 0, 12)); modify(cu, "SOLIDIFY", thickness=.04)
-    # plant pots on the sill
-    for x, s in ((-4.4, 1), (-1.0, .8), (10.2, 1), (13.4, .9)):
-        lathe([(0, 0), (.42, 0), (.55, .8), (.62, .82), (.62, 1.0), (.5, 1.0), (.48, .85), (0, .85)], "#d9693f", seg=50, sharp=True, loc=(x, 16.7, 2.22), rough=.7)
-        for a in np.linspace(0, TAU, 15)[:-1]:
-            l = R.uniform(.9, 1.5) * s; f = grid(lambda u, v: ((.1 + l * .8 * v) * math.cos(a) - (u - .5) * .5 * math.sin(math.pi * v ** .8) * math.sin(a), (.1 + l * .8 * v) * math.sin(a) * .6 + (u - .5) * .5 * math.sin(math.pi * v ** .8) * math.cos(a), .9 + l * 1.3 * math.sin(v * 1.9) + .1 * abs(u - .5)), 8, 16, color=mix(rgb("#2f8f4a"), rgb("#7cc95a"), R.random()), rough=.4, loc=(x, 16.7, 2.22)); modify(f, "SOLIDIFY", thickness=.015)
-    # shelf with books between the windows
-    sh = [box((6.2, 1.6, .22), (4.45, 16.6, z), "#8a5130", bev=.05, rough=.5) for z in (4.4, 8.6)]
-    pal = ["#e4572e", "#2f6fd6", "#f3b61f", "#2fae66", "#8b5cf6", "#e63969", "#f7ecd2", "#1f8a8a"]
-    for z in (4.51, 8.71):
-        x = 1.7
-        while x < 6.9:
-            w, hh = R.uniform(.28, .55), R.uniform(1.9, 3.0); c = R.choice(pal); t = R.random() < .12
-            b = box((w, 1.1, hh), (x + w / 2, 16.5, z + hh / 2), c, bev=.05, rough=.5); [box((w + .012, .02, .06), (x + w / 2, 15.95, z + hh * k), "#ffe08a", bev=.004, seg=1, rough=.3, metal=.8) for k in (.2, .8)]; x += w + .03
-    # towers of books
-    bk = []
-    for c in pal:
-        w, d, hh = 3.0, 2.1, .52; g = [box((w, d, .07), (0, 0, z), c, bev=.03, rough=.45) for z in (.035, hh - .035)] + [box((.07, d, hh - .01), (-w / 2 + .03, 0, hh / 2), c, bev=.03, rough=.45)]
-        pg = box((w - .12, d - .16, hh - .14), (.02, 0, hh / 2), bev=.01, dens=.05, rough=.9); paint(pg, lambda q: mix(np.tile(np.array(rgb("#fff4da")), (len(q), 1)), rgb("#cbb68c"), .8 * (np.sin(q[:, 2] * 130) > .2))); g.append(pg)
-        g += [box((.012, .06, hh * .7), (-w / 2 - .008, y, hh / 2), "#ffe08a", bev=.002, seg=1, rough=.3, metal=.8) for y in (-.7, .7)]; bk.append(lib_(join(g)))
-    for x, y, n, s in ((-5.6, 5.2, 6, 1.0), (10.2, 6.6, 7, 1.15), (6.0, 9.5, 4, 1.1), (1.0, 11.5, 3, 1.1)):
-        for i in range(n): inst(bk[(i * 3 + int(abs(x))) % 8], (x + R.uniform(-.2, .2), y, i * .52 * s), 200 + R.uniform(-14, 14), s)
-    inst(item("clock"), (5.6, 9.2, 4 * .52 * 1.1), 12, 3.2); inst(item("cup"), (8.0, 2.6, 0), 24, 2.3); inst(item("ball"), (-4.2, 1.7, 0), 0, 1.5); inst(item("bulb"), (-5.4, 4.9, 3.12), 0, 1.5)
-    # pencil pot
-    lathe([(0, 0), (.85, 0), (.90, .05), (.90, 2.0), (.84, 2.02), (.80, 1.9), (.80, .1)], "#2f6fd6", seg=70, sharp=True, loc=(-2.6, 7.2, 0), rough=.35, coat=.5)
-    for z in (.35, 1.65): ring(.905, .035, "#ffd23f", n=30, seg=10, rough=.3).data.transform(Matrix.Translation((-2.6, 7.2, z)))
-    pn = item("pencil")
-    pcl = []
-    for c in ("#e63946", "#2fae66", "#ffb81c", "#8b5cf6", "#ff7f3f", "#38b6e8"):
-        hx = place(prism([(.12 * math.cos(a), .12 * math.sin(a)) for a in np.linspace(0, TAU, 7)[:-1]], 3.0, c, bev=.012, rough=.3, coat=.4), rot=(90, 0, 0), loc=(0, 0, 1.5)); cn = lathe([(.115, 3.0), (.04, 3.32)], "#f0cc98", seg=30, sharp=True); tp = lathe([(.045, 3.30), (0, 3.45)], c, seg=20, sharp=True); pcl.append(lib_(join([hx, cn, tp])))
-    for i, a in enumerate(np.linspace(0, TAU, 7)[:-1]): inst(pcl[i], (-2.6 + .4 * math.cos(a), 7.2 + .4 * math.sin(a), .1), 0, 1, -9 * math.sin(a), 9 * math.cos(a))
-    inst(pcl[0], (-3.35, -2.0, .11), 0, .8, 90, 0).rotation_euler = (math.radians(90), 0, math.radians(172)); inst(pcl[5], (6.0, -3.4, .11), 0, .8).rotation_euler = (math.radians(90), 0, math.radians(-78))
-    # ruler, blocks, buttons, clips, spool
-    rl = box((9, 1.0, .06), color="#ffcf4d", bev=.02, dens=.05, rough=.3, coat=.4); paint(rl, lambda q: mix(np.tile(np.array(rgb("#ffcf4d")), (len(q), 1)), rgb("#5a3310"), (q[:, 2] > .02) * (np.abs((q[:, 0] * 5) % 1 - .5) > .42) * (q[:, 1] > np.where(np.abs(q[:, 0] % 1 - .5) > .42, .05, .25)))); place(rl, (6.9, -.9, .03), (0, 0, -7))
-    def block(ch, c, loc, rz, s):
-        b = [box((1, 1, 1), color="#f2cf98", bev=.07, rough=.5)]
-        for k in range(4):
-            cu = bpy.data.curves.new("t", "FONT"); cu.body = ch; cu.size = .85; cu.extrude = .025; cu.align_x = "CENTER"; cu.align_y = "CENTER"; t = bpy.data.objects.new("t", cu); bpy.context.collection.objects.link(t)
-            me = bpy.data.meshes.new_from_object(t.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(t); o = bpy.data.objects.new("t", me); bpy.context.collection.objects.link(o); me.materials.clear(); me.materials.append(material(rough=.4)); paint(o, c)
-            place(o, (0, -.505, 0), (90, 0, 0)); fr = prism([(-.43, -.43), (.43, -.43), (.43, .43), (-.43, .43)], .02, c, bev=.004, holes=[[(-.38, -.38), (.38, -.38), (.38, .38), (-.38, .38)]], loc=(0, -.503, 0)); b += [place(o, rot=(0, 0, 90 * k)), place(fr, rot=(0, 0, 90 * k))]
-        o = join(b); place(o, (0, 0, .5)); place(o, loc, (0, 0, rz), s)
-    block("A", "#e63946", (3.7, 4.0, 0), 18, 1.25); block("B", "#2f6fd6", (5.1, 4.5, 0), -14, 1.25); block("C", "#2fae66", (4.4, 4.3, 1.25), 4, 1.2); block("Č", "#ff8a1f", (-3.6, 3.6, 0), 24, 1.05)
-    bt = []
-    for c in ("#e63969", "#38b6e8", "#ffd23f", "#2fae66", "#f7ecd2"):
-        b = lathe([(0, .05), (.20, .05), (.26, .10), (.32, .09), (.34, .03), (.30, 0), (0, 0)], c, seg=50, sub=5, rough=.25, coat=.6); bt.append(lib_(join([b] + [ell((.04, .04, .012), (.08 * a, .08 * d, .055), mix(rgb(c), (0, 0, 0), .8), n=14) for a in (-1, 1) for d in (-1, 1)])))
-    scatter(bt, 24, H, (-4, 10), (-9, 5), (.7, 1.25), lambda x, y: clearing(x, y, 2.9, 4) > .6)
-    cp = lib_(tube([(-.30, .06, .02), (.22, .06, .02), (.30, 0, .02), (.22, -.07, .02), (-.22, -.07, .02), (-.28, -.01, .02), (-.22, .03, .02), (.12, .03, .02)], .018, "#d3dae1", seg=10, sub=8, rough=.2, metal=1)); scatter([cp], 16, H, (-4, 10), (-9, 5), (.9, 1.3), lambda x, y: clearing(x, y, 2.8, 4) > .6)
-    # desk lamp
-    lathe([(0, 0), (1.0, 0), (1.05, .10), (.9, .22), (.12, .32), (0, .32)], "#ffb52e", seg=60, sub=5, loc=(12.6, 5.0, 0), rough=.3, coat=.5); tube([(12.6, 5, .3), (13.4, 5, 3.4)], .09, "#ffb52e", sub=2); tube([(13.4, 5, 3.4), (11.0, 4.6, 5.9)], .09, "#ffb52e", sub=2)
-    ld = lathe([(0, .5), (.25, .48), (.5, .25), (1.05, -.65), (1.0, -.65), (.45, .18), (0, .3)], "#ffb52e", seg=60, sub=6, rough=.3, coat=.5); place(ld, (10.8, 4.5, 5.6), (0, 24, 0)); ell(.33, (10.65, 4.45, 5.15), "#fff0c0", emit=7, n=30); light((10.6, 4.3, 4.6), 380, "#ffd58a", .5)
-    # dust motes
-    for _ in range(140): ell(R.uniform(.008, .02), (R.uniform(-5, 12), R.uniform(-4, 12), R.uniform(.5, 7)), "#fff2c8", n=8, emit=2.5)
-    inst(item("key"), (3.1, -2.6, .10), 0, .95).rotation_euler = (math.radians(90), 0, math.radians(50))
-    X = lambda x, y: x * (y + D) / D; tube([(X(1.60, 16.3), 16.6, 4.06), (X(1.60, 16.3), 16.0, 4.06), (X(1.60, 16.3), 15.92, 4.2)], .05, "#e0a83c", seg=12, rough=.3, metal=.9)  # a hook for the key
-    return dict(fog=("#ffe2b8", 24, .012, .16), ev=.05)
+    return __import__("predmet").world()
 
 
 def isle(seed, r=1.0, c1="#8fd15a", c2="#5fae45"):
@@ -858,8 +629,10 @@ def render(name, outd, which, scale, samples, what="all"):
         """the picture and its depth: (D / z) / 4, sky = 0"""
         sc.cycles.samples = samples; sc.cycles.use_denoising = True; sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - High Contrast"; sc.view_settings.exposure = info.get("ev", .25); vl.material_override = None
         sc.render.image_settings.color_depth = "8"; sc.render.filepath = f"{pre}-raw.png"; bpy.ops.render.render(write_still=True)
-        sc.cycles.samples = 4; sc.cycles.use_denoising = False; sc.view_settings.view_transform = "Raw"; sc.view_settings.look = "None"; sc.view_settings.exposure = 0; vl.material_override = dm; old = sc.world; sc.world = None
+        sc.cycles.samples = 4; sc.cycles.use_denoising = False; sc.view_settings.view_transform = "Raw"; sc.view_settings.look = "None"; sc.view_settings.exposure = 0; vl.material_override = dm; old = sc.world; sc.world = None; veils = [o for o in sc.objects if o.name[:4] == "veil" and not o.hide_render]          # mist and beams have no depth
+        for o in veils: o.hide_render = True
         sc.render.image_settings.color_depth = "16"; sc.render.filepath = f"{pre}-depth.png"; bpy.ops.render.render(write_still=True); sc.world = old
+        for o in veils: o.hide_render = False
         print("PLATE", pre, flush=True)
 
     def border(x, y, X, Y): sc.render.use_border = True; sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = x / rw, X / rw, 1 - Y / rh, 1 - y / rh
