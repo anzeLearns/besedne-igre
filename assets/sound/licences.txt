@@ -1,0 +1,67 @@
+THE SOUNDS OF THE GAME
+
+vestern.mp3, risanka.mp3 and nezno.mp3 were composed and mixed for this game with tools/sound/build.py.
+The jaw harp, the springs, the tink of the nail and the echo of the room are computed in that script.
+Everything else is made of the free instruments and recordings below. All of them may be used in a
+commercial game. Only the first one asks for its notice to be kept; the others are named out of thanks.
+
+
+1. FluidR3 GM soundfont - MIT licence
+   Banjo, guitars, harmonica, whistle, fiddle, honky-tonk piano, xylophone, kalimba, vibraphone, music box,
+   muted trumpet, timpani roll, small percussion.
+   Author: Frank Wen. Source: Ubuntu package fluid-soundfont-gm 3.1-5.3,
+   https://packages.ubuntu.com/source/fluid-soundfont
+
+Copyright (c) 2000-2002, 2008 Frank Wen
+Copyright (c) 2008 Toby Smithe
+
+"Fluid was constructed in part from samples found in the public domain that I edited/cleaned/remixed/programmed
+and largely from recordings of my own and in conjunction with the people below who helped along the way:"
+Suren M. Seron, Scott Hanan, Steve Aupperle, Chris Gillman, Alex Taubr, Chris Prola, Andrew Klenk,
+Winfried Hubbe, Dylan, Tim, Gort, Uros Katic, Ethan Winer (http://www.ethanwiner.com)
+
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without
+restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+
+2. VSCO 2 Community Edition and VCSL - CC0 1.0 (public domain)
+   Violins and cellos (plucked), marimba, harp, glockenspiel, bassoon, clarinet, tuba, trumpet, trombone, timpani; woodblock.
+   Author: Versilian Studios / Sam Gossner and contributors.
+   https://github.com/sgossner/VSCO-2-CE , https://github.com/sgossner/VCSL
+   Taken from the npm packages tiny-orchestra 0.2.0 and @minicut/music-samples-1 1.0.0.
+
+3. SFX Kit - CC0 1.0 (public domain)
+   Paper, fabric, wood, card, book, box, zip, pops, shimmers, one swish, party popper.
+   Author: Wyzowl. https://github.com/wyzowl/sfx-kit
+   Taken from the npm packages @fastmotion/sfx 0.7.0 and media-cut-workbench-sounds-sfx 0.1.0.
+
+4. Impact Sounds, RPG Audio, Interface Sounds, UI Audio - CC0 1.0 (public domain)
+   Knocks and steps on wood, a soft thud, coins, doors, ticks and a click.
+   Author: Kenney. https://kenney.nl
+   Taken from the npm package media-cut-workbench-sounds-sfx 0.1.0.
+
+5. Slide Whistle (Aug 2021), Micro Pack - Organic Wooshes, Micro Pack - CaptSubtle - Melon,
+   Pill Bottles (Jun 2021) - CC0 1.0 (public domain)
+   Slide whistle, swishes, a hollow bonk, a cork.
+   Author: Ben Burnes. https://gumroad.com/ben_burnes
+   Taken from the npm package media-cut-workbench-sounds-sfx 0.1.0.
+
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/

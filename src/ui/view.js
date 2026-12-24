@@ -36,6 +36,9 @@ const TEMPLATE = `
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c1 8 4 11 12 12-8 1-11 4-12 12-1-8-4-11-12-12 8-1 11-4 12-12Z"/></svg>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c1 8 4 11 12 12-8 1-11 4-12 12-1-8-4-11-12-12 8-1 11-4 12-12Z"/></svg>
       </button>
+      <button class="round-button sound-button" type="button" role="switch" data-action="toggle-sound" aria-label="Zvok" data-sound-button>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9Z"/><path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.6 5.6a9 9 0 0 1 0 12.8"/><path class="cross" d="m16.5 9.5 5 5m0-5-5 5"/></svg>
+      </button>
       <button class="round-button" type="button" data-action="open-intro" aria-label="Odpri pravila igre" title="Pravila">?</button>
     </header>
 
@@ -420,6 +423,13 @@ export class View {
         button.classList.add("counting");
       }
     }
+  }
+
+  setSound({ on, set }) {
+    const button = this.$("sound-button");
+    button.setAttribute("aria-checked", on);
+    button.title = on ? "Izklopi zvok" : "Vklopi zvok";
+    for (const choice of this.overlay.querySelectorAll("[data-sound]")) choice.setAttribute("aria-pressed", choice.dataset.sound === (on ? set : ""));
   }
 
   showOverlay(kind, state, firstVisit) {

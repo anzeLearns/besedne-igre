@@ -1,6 +1,7 @@
 import { asset } from "../assets.js";
 import { WORDS_PER_DAY } from "../game/challenge.js";
 import { MAX_MISTAKES } from "../game/na-crko-state.js";
+import { SETS } from "./sound.js";
 
 const card = (image, title, items) => `
   <article class="rule">
@@ -23,6 +24,10 @@ export function renderRules(firstVisit) {
             <p class="sheet-lead">Ugibaj besede po kategorijah in preživi čim dlje.</p>
           </div>
         </header>
+        <div class="sounds" role="group" aria-labelledby="sounds-title">
+          <h3 id="sounds-title">Zvok</h3>
+          ${[...SETS, ["", "Brez"]].map(([id, name]) => `<button type="button" data-action="choose-sound" data-sound="${id}">${name}</button>`).join("")}
+        </div>
         <div class="rules">
           ${card("cat-predmet", "Kako igraš?", [
             "Dobiš črko in kategorijo. Beseda se začne na prikazano črko.",

@@ -13,6 +13,7 @@ import { ALPHABET, createGameState, normalizeInput } from "./game/na-crko-state.
 import { loadIntroSeen, resetProfile, saveIntroSeen } from "./game/na-crko-storage.js";
 import { isNative, setupNative } from "./native.js";
 import { Picture, StillStage } from "./ui/fallback.js";
+import { SETS, Sound } from "./ui/sound.js";
 import { View } from "./ui/view.js";
 import { wheelCards } from "./ui/wardrobe.js";
 
@@ -33,6 +34,7 @@ const canvas = document.querySelector("#scene");
 const normal = createGameState(resetProfile());
 let state = normal; // the normal game or the daily challenge
 const view = new View(root);
+const sound = new Sound();
 
 let introSeen = loadIntroSeen();
 let introOpen = !introSeen;
@@ -76,6 +78,7 @@ function render() {
   view.showOverlay(overlayKind(), state, !introSeen);
   view.setNextChallenge(msToNextDay());
   view.setWardrobe(wardrobe);
+  view.setSound(sound);
 }
 
 // In a fight he stands on as many boards as there are mistakes left.
@@ -153,6 +156,7 @@ function advance() {
   if (state.round.status === "letter-complete") {
     earn(finishLetter(wardrobe, state.run.completedLettersCount));
     stage.react("complete");
+    sound.play("complete");
     renderWithEffects();
     return;
   }
@@ -163,6 +167,7 @@ function advance() {
     locked = true;
     window.clearTimeout(lockTimer);
     lockTimer = window.setTimeout(() => (locked = false), CATEGORY_CHANGE_LOCK);
+    sound.play("whoosh");
   }
   enterRound();
 }
@@ -204,6 +209,7 @@ function showdown() {
   screen = "boss-intro";
   enterRound();
   stage.glide(view.stageRect(), 0.6);
+  sound.play("boss");
   introTimer = window.setTimeout(ACTIONS["skip-intro"], SHOWDOWN);
 }
 
@@ -214,18 +220,26 @@ function afterBossMove(stolen) {
   if (effects.trick === "thief") {
     stage.steal(boss.stolen, ...view.tileCentre(boss.stolen));
   }
-  if (effects.trick) view.shout(shout);
-  if (stolen && !boss.stolen) stage.giveBack();
+  if (effects.trick) {
+    view.shout(shout);
+    sound.play("steal", { wait: 0.3 });
+  }
+  if (stolen && !boss.stolen) {
+    stage.giveBack();
+    sound.play("back", { wait: 0.15 });
+  }
 
   if (round.status === "boss-won") {
     const { items, chests } = finishBoss(wardrobe, boss.id, true, boss.flawless);
     boss.chests = chests;
     earn(items);
     stage.winFight(outfitOf(wardrobe));
+    sound.play("beaten", { wait: 0.2 });
     view.shout(`${wardrobe.who === "kavbojka" ? "Rešena" : "Rešen"}!<small>+${round.pointsAwardedLastStep}</small>`, "big", 3.2);
   } else if (round.status === "boss-lost") {
     earn(finishBoss(wardrobe, boss.id, false).items);
     stage.loseFight(outfitOf(wardrobe));
+    sound.play("lost", { wait: 0.2 });
     view.shout("Moj klobuk!", "bubble", 3.6);
   }
 }
@@ -240,7 +254,10 @@ function earn(items) {
 function showNews(next) {
   afterNews = next;
   newsOpen = news.length > 0;
-  if (newsOpen) return render();
+  if (newsOpen) {
+    sound.play("earned");
+    return render();
+  }
   afterNews = null;
   next();
 }
@@ -268,10 +285,22 @@ async function openChest() {
   screen = "chest";
   render();
   const { cards, win } = dealWheel(prize, slot);
+  let shown = false;
   const hooks = {
-    label: (k) => view.setKnocks(k),
-    spin: () => view.setKnocks(-1),
-    done: () => view.showPrize(prize)
+    label(k) {
+      view.setKnocks(k);
+      if (k) sound.play("knock", { step: k - 1 });
+    },
+    spin() {
+      view.setKnocks(-1);
+      sound.play("open");
+    },
+    tick: () => sound.play("tick", { volume: 0.6 }),
+    done() {
+      if (!shown) sound.play(prize.item && prize.item.rarity !== "common" ? "rare" : "prize");
+      shown = true; // it is asked again when the window changes
+      return view.showPrize(prize);
+    }
   };
   try {
     await stage.openChest(slot, wheelCards(cards, await loadAtlas()), win, hooks);
@@ -312,6 +341,7 @@ function afterMove(stolen = "") {
   const { correctLetter, wrongLetter } = state.effects;
   syncStage();
   if (state.round.boss) afterBossMove(stolen);
+  soundOfMove();
   if (status === "word-solved") stage.react("solved");
   else if (status === "game-over" && correctLetter) stage.react("complete");
   else if (wrongLetter) stage.react("wrong");
@@ -326,8 +356,19 @@ function afterMove(stolen = "") {
   }
 }
 
+// The letter itself and, a moment later, what came of it.
+function soundOfMove() {
+  const { round, effects } = state;
+  if (effects.lockedLetter) sound.play("blocked");
+  else if (effects.wrongLetter) sound.play("wrong");
+  else if (effects.correctLetter) sound.play("correct", { step: round.revealedLetters.size - 2 });
+  if (round.status === "word-solved" || (round.status === "game-over" && effects.correctLetter)) sound.play("solved", { wait: 0.22 });
+  else if (round.status === "word-failed" || round.status === "game-over") sound.play("failed", { wait: 0.35 });
+}
+
 function showGameOver() {
   showNews(() => {
+    sound.play("over");
     if (state === normal) gameOverShown = true;
     else challengeOverShown = true;
     render();
@@ -372,17 +413,30 @@ function openChallenge() {
 }
 
 const ACTIONS = {
+  "toggle-sound"() {
+    sound.toggle();
+    sound.play("button");
+    render();
+  },
+  "choose-sound"({ sound: set }) {
+    if (set) sound.choose(set);
+    else sound.toggle(false);
+    render();
+  },
   "open-intro"() {
     stopAutoAdvance();
+    sound.play("panel");
     introOpen = true;
     render();
   },
   "dismiss-intro"() {
+    sound.play("close");
     introOpen = false;
     render();
     startAutoAdvance();
   },
   "accept-intro"() {
+    sound.play("button");
     introSeen = true;
     introOpen = false;
     saveIntroSeen(true);
@@ -390,15 +444,18 @@ const ACTIONS = {
     startAutoAdvance();
   },
   "toggle-mode"() {
+    sound.play("whoosh");
     if (state === normal) openChallenge();
     else switchTo(normal);
   },
   "start-challenge"() {
+    sound.play("button");
     challengeOverShown = false;
     switchTo(startChallenge());
   },
   restart() {
     if (state !== normal) return;
+    sound.play("button");
     window.clearTimeout(gameOverTimer);
     gameOverShown = false;
     prepareGame(state, ALPHABET);
@@ -415,6 +472,7 @@ const ACTIONS = {
   "open-wardrobe"() {
     if (overlayKind()) return;
     stopAutoAdvance();
+    sound.play("panel");
     screen = "wardrobe";
     const slots = slotsOf(wardrobe.who).map(([slot]) => slot);
     tab = slots.find((slot) => wardrobe.fresh.some((key) => key.startsWith(slot))) || (slots.includes(tab) ? tab : slots[0]);
@@ -425,6 +483,7 @@ const ACTIONS = {
     layout();
   },
   "close-wardrobe"() {
+    sound.play("close");
     screen = "";
     render();
     stage.pose(false);
@@ -432,6 +491,7 @@ const ACTIONS = {
     startAutoAdvance();
   },
   tab({ tab: next }) {
+    sound.play("button");
     tab = next;
     drawWardrobe();
     markSeen();
@@ -439,6 +499,7 @@ const ACTIONS = {
   },
   who({ who }) {
     if (wardrobe.who === who) return;
+    sound.play("wear");
     wardrobe.who = who;
     if (tab === "moustache" || tab === "hair") tab = who === "kavbojka" ? "hair" : "moustache";
     saveWardrobe(wardrobe);
@@ -449,12 +510,14 @@ const ACTIONS = {
     render();
   },
   wear({ item }) {
+    sound.play("wear");
     putOn(`${tab}_${item}`);
     stage.cheer();
     drawWardrobe();
     render();
   },
   mix() {
+    sound.play("wear");
     shuffleOutfit(wardrobe);
     saveWardrobe(wardrobe);
     stage.setOutfit(outfitOf(wardrobe));
@@ -463,22 +526,27 @@ const ACTIONS = {
     render();
   },
   "wear-earned"() {
+    sound.play("wear");
     putOn(news[0]);
     nextNews();
   },
   "store-earned"() {
+    sound.play("close");
     nextNews();
   },
   knock() {
     stage.tap();
   },
   "wear-prize"() {
+    sound.play("wear");
     putOn(prize.item.key);
     closeChest();
   },
   "close-chest": closeChest,
   advance() {
-    if (!overlayKind() && !locked) advance();
+    if (overlayKind() || locked) return;
+    sound.play("button");
+    advance();
   }
 };
 
@@ -587,7 +655,7 @@ async function keepForOffline() {
     ...["L", "L-depth", "P", "P-depth"].map((plate) => `worlds/${world}-${plate}.webp`), `models/${id}${stage.weak ? "-low" : ""}.glb`, `models/chest-${slot}.glb`, `icons/cat-${id}.webp`
   ]);
   const her = [`models/heroine${stage.weak ? "-low" : ""}.glb`, "icons/kavboj.webp", "icons/kavbojka.webp"];
-  for (const file of [...fights, ...her, "models/chest-weapon.glb", "icons/items.webp", "icons/worn.webp"]) {
+  for (const file of [...fights, ...her, ...SETS.map(([id]) => `sound/${id}.mp3`), "models/chest-weapon.glb", "icons/items.webp", "icons/worn.webp"]) {
     urls.add(new URL(asset(file), document.baseURI).href);
   }
   // Read to the end: an unread answer keeps the worker busy, and then a new
@@ -640,6 +708,7 @@ async function start() {
   observer.observe(view.$("word"));
   window.addEventListener("resize", queueLayout);
 
+  if (sound.on && !navigator.connection?.saveData) sound.fetch().catch(() => {});
   await raiseStage();
   loadRest();
 }

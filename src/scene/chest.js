@@ -300,7 +300,12 @@ export class Chest {
       ring.scale.setScalar(Math.max(t, 0.01));
       ring.position.y = 0.9 + 1.62 * t;
     }, ease.back);
-    await this.tween(5, (t) => (this.spin = begin + (end - begin) * t), wheel);
+    let place = Math.round(begin / STEP);
+    await this.tween(5, (t) => {
+      this.spin = begin + (end - begin) * t;
+      if (place === (place = Math.round(this.spin / STEP))) return;
+      this.hooks.tick?.(); // another card is in front
+    }, wheel);
     this.rate = 1;
     this.state = "show";
     await this.tween(0.35, (t) => (this.spin = end + (goal - end) * t), ease.inOut);

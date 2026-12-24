@@ -108,6 +108,11 @@ button:disabled { cursor: default; }
   font: 400 21px/1 var(--display); color: var(--ink);
   background: var(--tile-face); box-shadow: 0 3px 0 var(--tile-edge);
 }
+.sound-button { display: grid; place-items: center; }
+.sound-button svg { width: 62%; fill: currentColor; }
+.sound-button :is(.waves, .cross) { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+.sound-button[aria-checked="true"] .cross, .sound-button[aria-checked="false"] .waves { display: none; }
+.sound-button[aria-checked="false"] .cross { stroke: var(--bad); }
 .mode-button {
   position: relative; flex: none; display: inline-flex; align-items: center; gap: 8px; height: 42px; min-width: 42px; padding: 0 4px; border-radius: 99px;
   font-weight: 900; font-size: 16px; color: var(--ink); background: var(--tile-face); box-shadow: 0 3px 0 var(--tile-edge); white-space: nowrap;
@@ -338,6 +343,11 @@ body:not(.staged) .wardrobe-view::after { content: ""; position: absolute; left:
 .sheet-head h2 span { display: block; color: var(--bad); }
 .sheet-lead { margin-top: 9px; }
 .close { position: absolute; right: 14px; top: 14px; }
+.sounds { display: grid; grid-template-columns: repeat(4, minmax(0, 8em)); gap: 7px; align-items: center; margin-top: 14px; }
+.sounds h3 { grid-column: 1 / -1; font: 400 19px/1.2 var(--display); }
+.sounds button { min-height: 42px; border-radius: 14px; font: 400 clamp(13px, 3.9vw, 16px)/1 var(--display); background: #ecdfce; }
+.sounds [aria-pressed="true"] { color: #fff; background: var(--good); box-shadow: 0 3px 0 var(--good-edge); }
+@media (max-width: 359px) { .sounds { grid-template-columns: 1fr 1fr; } }
 .rules { display: grid; gap: 14px; margin: 16px 0 20px; }
 .rule { display: flex; gap: 13px; align-items: flex-start; }
 .rule > img { width: 52px; height: 52px; object-fit: contain; flex: none; }
