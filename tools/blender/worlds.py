@@ -487,75 +487,9 @@ def drzava():
     return dict(fog=("#ffb394", 22, .013, .72))
 
 
-def cobbles(q, a, b, gap, s=1.5):
-    d = np.empty(len(q)); c = np.empty(len(q))
-    for i, (x, y, z) in enumerate(q): d[i], c[i] = cobble(x, y, s)
-    k = mix(np.tile(np.array(rgb(a)), (len(q), 1)), rgb(b), np.clip(np.abs(c) % 1, 0, 1)); return mix(k, rgb(gap), smooth(.13, .04, d)), d
-
-
-def paved(a, b, gap, s=1.5, yb=9):
-    g = terrain(lambda x, y: 0, "#888", -14, 24, -13, yb, 760, 640, rough=.7); q = coords(g); c, d = cobbles(q, a, b, gap, s); paint(g, lambda _: c); q[:, 2] -= .055 * smooth(.20, .02, d); set_coords(g, q); return g
-
-
 def poklic():
-    sky("#2aa5c9", "#c9f0ea", "#ffe7bf", 1.0, "#7ad3df")
-    sun(4.2, 38, -44, "#ffeecd", 3)
-    paved("#e0b98a", "#c99561", "#8f6240", 1.35, 24)
-    H = lambda x, y: 0
-    def shop(x, y, rz, s, wall, roof, aw, sign, fl=2, ss=1.0):
-        o = lib_(house(wall, roof, aw, fl, .62, .5)); inst(o, (x, y, 0), rz, s)
-        g = []; n = 12
-        for k in range(n): g.append(grid(lambda u, v, k=k: (-.31 + .62 * (k + u) / n, -.25 - .16 * v, .225 - .07 * v - .006 * math.sin(u * math.pi) * -1), 4, 8, color=aw if k % 2 else "#fff8ea", rough=.7))
-        a = lib_(join(g)); modify(a, "SOLIDIFY", thickness=.006); inst(a, (x, y, 0), rz, s)
-        a_ = math.radians(rz); z = (.22 * fl + .30) * s; it = inst(item(sign), (x, y, z), rz, s * .38 * ss)
-    shop(-4.9, 5.6, 26, 4.6, "#ffd9a0", "#b8452c", "#e63946", "chefhat", 2); shop(-1.6, 9.8, 8, 4.8, "#a9ddd0", "#7a4a8f", "#ff8a1f", "palette", 2); shop(2.6, 10.4, -3, 5.2, "#ffb59c", "#2f6f8f", "#2f86eb", "camera", 3); shop(7.0, 9.6, -12, 5.2, "#fff0c9", "#c8502e", "#2fae66", "scissors", 2); shop(11.4, 7.4, -24, 5.6, "#c4d8f5", "#8a3f2a", "#e63969", "stetho", 3)
-    shop(15.8, 12, -20, 6, "#ffd9a0", "#2f7a6b", "#ff8a1f", "firehat", 2); shop(-8.6, 11, 30, 6, "#d7c4f2", "#b8452c", "#2fae66", "camera", 3)
-    # fire station with engine
-    R_ = "#d8362c"
-    e = [box((2.1, .95, .70), (.25, 0, .72), R_, bev=.09, seg=5, rough=.25, coat=.6), box((.85, .97, .98), (-1.15, 0, .86), R_, bev=.13, seg=5, rough=.25, coat=.6), box((3.1, .98, .10), (-.12, 0, .46), "#ffffff", bev=.03), box((.60, 1.0, .36), (-1.18, 0, 1.08), "#bfe9ff", bev=.05, rough=.08, coat=1), box((.05, .80, .38), (-1.58, 0, 1.08), "#bfe9ff", bev=.02, rough=.08, coat=1)]
-    e += [tube([(-.75, y, 1.22), (1.55, y, 1.32)], .035, "#e3e8ed", rough=.25, metal=.9, sub=2) for y in (-.18, .18)] + [tube([(x, -.18, 1.245 + (x + .4) * .04), (x, .18, 1.245 + (x + .4) * .04)], .022, "#e3e8ed", rough=.25, metal=.9, sub=1) for x in np.linspace(-.6, 1.45, 11)]
-    e += [ell((.11, .11, .10), (-1.15, y, 1.39), c, n=24, emit=2.0) for y, c in ((-.2, "#4aa8ff"), (.2, "#4aa8ff"))] + [box((.42, .02, .34), (x, -.485, .74), "#e3e8ed", bev=.02, rough=.3, metal=.8) for x in (-.35, .20, .75)]
-    for x in (-1.05, .80):
-        for y in (-.44, .44): w = lathe([(0, .06), (.12, .06), (.14, .09), (.25, .09), (.28, .05), (.28, -.07), (0, -.07)], seg=50, sub=3, rough=.5); paint(w, lambda q: mix(np.tile(np.array(rgb("#26282e")), (len(q), 1)), rgb("#eef1f4"), np.hypot(q[:, 0], q[:, 1]) < .15)); place(w, (x, y, .30), (90 if y < 0 else -90, 0, 0)); e.append(w)
-    e += [ell((.03, .09, .09), (-1.60, y, .60), "#fff3c0", n=20, emit=1.5) for y in (-.32, .32)]
-    place(join(e), (6.6, 3.6, 0), (0, 0, 16), 1.25)
-    # tower crane
-    Y = "#ffb81c"
-    def truss(p, q, w, n, c=Y):
-        p, q = np.array(p, float), np.array(q, float); d = (q - p) / np.linalg.norm(q - p); a = np.cross(d, (0, 1, 0)); a /= np.linalg.norm(a); b = np.cross(d, a); o = []
-        cs = [a * sx * w / 2 + b * sy * w / 2 for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-        for c_ in cs: o.append(tube([p + c_, q + c_], w * .075, c, seg=8, sub=1, rough=.4))
-        for i in range(n):
-            t0, t1 = p + (q - p) * i / n, p + (q - p) * (i + 1) / n
-            for k in range(4): o.append(tube([t0 + cs[k], t1 + cs[(k + 1) % 4]], w * .05, c, seg=6, sub=1, rough=.4)); o.append(tube([t1 + cs[k], t1 + cs[(k + 1) % 4]], w * .05, c, seg=6, sub=1, rough=.4))
-        return o
-    truss((-2.6, 21, 0), (-2.6, 21, 9.0), .8, 11); truss((-6.6, 21, 9.4), (6.2, 21, 9.4), .7, 18); tube([(-2.6, 21, 9.6), (-2.6, 21, 11.2)], .12, Y); [tube([(-2.6, 21, 11.1), (x, 21, 9.7)], .035, "#39404a", seg=6, sub=1) for x in (-6, 2.4, 5.6)]
-    box((1.0, .9, 1.0), (-2.0, 20.6, 8.8), "#ff8a1f", bev=.1); box((1.4, .9, 1.0), (-6.0, 21, 8.8), "#8d97a3", bev=.08); tube([(3.6, 21, 9.1), (3.6, 21, 6.9)], .03, "#39404a", seg=6, sub=1); inst(item("hammer"), (3.6, 21, 5.4), 0, 1.7)
-    # building under construction + scaffold
-    for f in range(4):
-        box((4.6, 2.6, .18), (13.4, 22, .2 + f * 2.0), "#d9d2c4", bev=.02); [box((.22, .22, 2.0), (13.4 + x, 22 + y, 1.2 + f * 2), "#c4bcab", bev=.02) for x in (-2.1, 0, 2.1) for y in (-1.1, 1.1) if f < 3]
-    # skyline
-    for i in range(24):
-        y = R.uniform(27, 46); x = R.uniform(-4.2, 9.2) * (y + D) / D; w, hh = R.uniform(1.8, 3.4), R.uniform(3.0, 7.6) * (.8 + y * .008); c = R.choice(["#8ecfd0", "#a5dcd2", "#ffd2a8", "#f7b79c", "#b9c9e8"]); box((w, 2, hh), (x, y, hh / 2), c, bev=.06, rough=.8)
-        for a in np.arange(-w / 2 + .35, w / 2 - .2, .5):
-            for z in np.arange(.8, hh - .4, .7): box((.26, .05, .38), (x + a, y - 1.0, z), "#fff4cf" if R.random() < .5 else "#6fa8bd", bev=0, seg=1, rough=.3)
-    # street props
-    cone = lib_(join([box((.42, .42, .05), (0, 0, .025), "#ff7a1a", bev=.02), lathe([(.16, .04), (.035, .60), (0, .61)], "#ff7a1a", seg=40, sharp=True, rough=.5), lathe([(.118, .22), (.082, .38)], "#ffffff", seg=40, sharp=True, rough=.5)]))
-    for x, y, s in ((3.6, 2.0, 1.1), (4.4, .9, 1.0), (-3.5, 1.4, 1.1), (9.0, .4, 1.1)): inst(cone, (x, y, 0), x * 20, s)
-    cr = [box((1, .8, .05), (0, 0, .03), "#c98a4a", bev=.01)] + [box((1, .05, .16), (0, s * .39, .15 + k * .2), "#d99a55", bev=.012) for s in (-1, 1) for k in range(3)] + [box((.05, .8, .16), (s * .49, 0, .15 + k * .2), "#d99a55", bev=.012) for s in (-1, 1) for k in range(3)] + [box((.08, .08, .70), (a * .47, b * .37, .35), "#a86a34", bev=.012) for a in (-1, 1) for b in (-1, 1)]
-    cr = lib_(join(cr)); inst(cr, (-3.7, 2.9, 0), 20, 1.2); inst(cr, (-2.12, 2.5, 0), -8, .9); inst(cr, (4.3, 4.0, 0), -20, 1.2); inst(item("hammer"), (4.3, 3.9, .55), 0, 1.1); inst(cr, (9.6, 2.2, 0), 10, 1.3); inst(item("camera"), (9.6, 2.1, .86), 14, 1.1)
-    tb = [box((1.62, .62, .07), (0, 0, .60), "#d99a55", bev=.02, rough=.6)] + [box((.07, .60, .07), (s * .62, 0, .54), "#a86a34", bev=.015) for s in (-1, 1)] + [box((.07, .07, .62), (s * .62, t * .20, .29), "#a86a34", rot=(t * 11, 0, 0), bev=.015) for s in (-1, 1) for t in (-1, 1)]
-    place(join(tb), (1.97, 3.0, 0), (0, 0, -3), (1, 1, 1))
-    lp = item("lamp"); [inst(lp, (x, y, 0), 0, s) for x, y, s in ((-2.9, 5.4, 2.6), (4.7, 6.6, 2.7), (9.3, 5.0, 2.7))]
-    pt = [lathe([(0, 0), (.28, 0), (.36, .40), (.40, .42), (.36, .46), (0, .42)], "#d9693f", seg=40, sharp=True, rough=.7)] + [tree(1.0, ("#2f8f4a", "#8fd15a"), 4)]; place(pt[1], (0, 0, .35)); pt = lib_(join(pt)); [inst(pt, (x, y, 0), x * 50, s) for x, y, s in ((-3.3, 6.0, 1.3), (.2, 7.6, 1.5), (4.9, 7.4, 1.5), (9.0, 6.4, 1.6), (8.3, 1.0, 1.2))]
-    # bunting
-    cols = ["#e63946", "#ffd23f", "#2fae66", "#38b6e8", "#ff8a1f"]
-    for (a, b, sg) in (((-4.4, 4.6, 5.0), (3.2, 7.4, 5.6), .9), ((3.2, 7.4, 5.6), (10.6, 5.0, 5.2), .9)):
-        P = lambda t: np.array(a) * (1 - t) + np.array(b) * t - np.array((0, 0, 4 * sg * t * (1 - t))); tube([P(t) for t in np.linspace(0, 1, 12)], .014, "#ffffff", seg=6)
-        for k in range(22): p = P((k + .5) / 22); prism([(-.13, 0), (.13, 0), (0, -.30)], .012, cols[k % 5], bev=.002, loc=tuple(p))
-    C = [cloud(i, "#ffffff", "#cfeaf0") for i in range(3)]; [inst(C[i % 3], p[:3], 0, p[3]) for i, p in enumerate(((-9, 50, 12.4, 3), (5, 56, 14.6, 3.4), (15, 52, 12, 3), (26, 56, 13.6, 4), (-2, 60, 11.5, 2.6)))]
-    g = [tuft(("#5fae45", "#b7ea72"), h=.2) for _ in range(3)]; scatter(g, 90, H, (-4, 12), (-9, 7), (.6, 1), lambda x, y: clearing(x, y, 3, 4) > .6)
-    return dict(fog=("#bfe9ec", 27, .014, .55), ev=-.18)
+    """the square of the craftsmen lives in a file of its own"""
+    return __import__("poklic").world()
 
 
 def mesto():

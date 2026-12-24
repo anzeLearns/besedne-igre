@@ -83,7 +83,7 @@ class Kit:
 
     def beam(s, p, q, w, t, col, out=(0, -1, 0), **k):
         """timber from p to q, w wide, t thick towards `out`"""
-        p, q = A(p, float), A(q, float); d = q - p; L = np.linalg.norm(d); d /= L; o = A(out, float); o = o - d * o.dot(d); o /= np.linalg.norm(o); m = Matrix(np.column_stack([d, -o, np.cross(d, -o)]).tolist())
+        p, q = A(p, float), A(q, float); d = q - p; L = np.linalg.norm(d); d = d / L; o = A(out, float); o = o - d * o.dot(d); o /= np.linalg.norm(o); m = Matrix(np.column_stack([d, -o, np.cross(d, -o)]).tolist())
         old = s.M; s.M = old @ (Matrix.Translation(Vector((p + q) / 2)) @ m.to_4x4()); s.box((L, t, w), (0, 0, 0), col, **{"mat": "wood", **k}); s.M = old
 
     def prism(s, poly, d, loc=(0, 0, 0), col="#ccc", mat="wall", rot=None, side=None, j=.03, grad=.0):
@@ -215,14 +215,14 @@ def grass(k, P, cols, h=.30, w=.022, n=7):
 
 
 # ---------------------------------------------------------------- ground
-def paving(k, inside, x0, x1, y0, y1, cols, w=.42, d=.30, arc=.42, span=3.0, gap=.024, h=.03, wear=None, mat="stone", far=1.0, seed=1):
+def paving(k, inside, x0, x1, y0, y1, cols, w=.42, d=.30, arc=.42, span=3.0, gap=.024, h=.03, wear=None, mat="stone", far=1.0, seed=1, flat=1.0):
     """setts in flat arcs, as on old squares. inside(x, y) -> bool array; far: how much bigger they get with the distance"""
     r = np.random.default_rng(seed); P = []; y = y0; j = 0
     while y < y1:
         f = 1 + max(0, y - 4) * .05 * far; dd, ww = d * f, w * f; n = int((x1 - x0) / ww) + 2; cut = x0 - ww * r.random() + np.cumsum(ww * r.uniform(.72, 1.28, n + 1)); P.append(np.stack([cut[:-1], cut[1:], np.full(n, y), np.full(n, y + dd)], 1)); y += dd; j += 1
     Q = np.vstack(P); m = len(Q); g = gap / 2; up = lambda x, yy: yy + arc * (1 - ((x - x0) % span / span * 2 - 1) ** 2); q = lambda: r.uniform(-.012, .012, m)
-    a, b, c, e = Q[:, 0] + g, Q[:, 1] - g, Q[:, 2] + g, Q[:, 3] - g; ok = inside((a + b) / 2, up((a + b) / 2, (c + e) / 2)); H = r.uniform(-.010, .006, m); bv = .020; V = []
-    for x, yy, z in ((a, c, -h), (b, c, -h), (b, e, -h), (a, e, -h), (a + bv, c + bv, 0), (b - bv, c + bv, 0), (b - bv, e - bv, 0), (a + bv, e - bv, 0)): V.append(np.stack([x + q(), up(x, yy) + q(), H + z + (r.uniform(-.004, .004, m) if z == 0 else 0)], 1))
+    a, b, c, e = Q[:, 0] + g, Q[:, 1] - g, Q[:, 2] + g, Q[:, 3] - g; ok = inside((a + b) / 2, up((a + b) / 2, (c + e) / 2)); H = r.uniform(-.010, .006, m) * flat; bv = .012 + .008 * flat; V = []
+    for x, yy, z in ((a, c, -h), (b, c, -h), (b, e, -h), (a, e, -h), (a + bv, c + bv, 0), (b - bv, c + bv, 0), (b - bv, e - bv, 0), (a + bv, e - bv, 0)): V.append(np.stack([x + q(), up(x, yy) + q(), H + z + (r.uniform(-.004, .004, m) * flat if z == 0 else 0)], 1))
     V = np.stack(V, 1)[ok]; m = len(V); F = A([(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]); G = F[None] + (np.arange(m) * 8)[:, None, None]; ctr = V.mean(1); cs = A([lin(c) for c in cols]); t = np.clip(.5 + .55 * fbm(ctr * (.45, .45, 1), 1, 2, seed) + r.normal(0, .22, m), 0, .999) * (len(cs) - 1); i = t.astype(int)
     C = cs[i] * (1 - (t - i))[:, None] + cs[np.minimum(i + 1, len(cs) - 1)] * (t - i)[:, None]; C *= r.uniform(.9, 1.08, (m, 1))
     if wear: C = wear(ctr, C)
@@ -452,7 +452,7 @@ def patch(k, x, z, w=.8, h=.6, col="#b5654a", y=0.0):
         for i in range(m): k.box((.195, .03, .08), (x - m * .105 + i * .21 + (.10 if q % 2 else 0), y - .008, z + (q - n / 2) * .10), col, bev=.010, j=.20)
 
 
-def casa(k, w=2.8, d=3.0, floors=3, wall="#f0c89a", roof_="#a5472f", trim="#f3e7d2", shut="#2f7d6b", front="gable", timber=None, base="door", fh=1.5, lit=.6, box=.6, jet=0.0, n=None, rh=None, seed=1, wood="#6b4430", aw=None, dormer=0, chim=True, far=False, side=True, quoins=False, warm=("#ffb347", "#ffe2a0"), day=("#3f7f96", "#a9dbe0"), flowers=("#ff5a6e", "#ff93a8", "#fff0ea"), bricks=0, hood=False, doorcol="#6d4028", arch=False, balcony=None, steps=1, sidedoor=0):
+def casa(k, w=2.8, d=3.0, floors=3, wall="#f0c89a", roof_="#a5472f", trim="#f3e7d2", shut="#2f7d6b", front="gable", timber=None, base="door", fh=1.5, lit=.6, box=.6, jet=0.0, n=None, rh=None, seed=1, wood="#6b4430", aw=None, dormer=0, chim=True, far=False, side=True, quoins=False, warm=("#ffb347", "#ffe2a0"), day=("#3f7f96", "#a9dbe0"), flowers=("#ff5a6e", "#ff93a8", "#fff0ea"), bricks=0, hood=False, doorcol="#6d4028", arch=False, balcony=None, steps=1, airy=False):
     """old town house on z = 0, its front at y = -d / 2 looking to -y"""
     k.r = r = random.Random(seed); k.roof_z = H = fh * floors; f0 = -d / 2; on = lambda: r.random() < lit; b = 0 if far else .03
     for f in range(floors):                                                # the storeys, each a little further out
@@ -474,7 +474,7 @@ def casa(k, w=2.8, d=3.0, floors=3, wall="#f0c89a", roof_="#a5472f", trim="#f3e7
             for i, x in enumerate(xs):
                 if balcony and f == balcony and i == n // 2: continue
                 window_(k, x, fh * f + fh * .53, ww, fh * .54, on(), box=r.random() < box, hood=hood and f == 1, **kw)
-            if timber: _frame(k, w + jet * f, fh * f, fh, xs, ww, timber, r, far)
+            if timber: _frame(k, w + jet * f, fh * f, fh, xs, ww, timber, r, far, airy)
             if balcony == f: _balcony(k, xs[n // 2], fh * f, w / n * 1.5, on(), trim, wood, flowers, warm, day)
     with k.at((0, f0 - e / 2, 0)):
         if front == "gable":
@@ -511,13 +511,18 @@ def casa(k, w=2.8, d=3.0, floors=3, wall="#f0c89a", roof_="#a5472f", trim="#f3e7
             for f in range(floors):
                 with k.at((s * (w + jet * f) / 2, 0, 0), 90 * s):
                     for x in (-d * .24, d * .24): window_(k, x, fh * f + fh * .55, ww, fh * .52, on(), box=False, **{**kw, "shut": None})
-                    if timber and f: _frame(k, d + jet * f, fh * f, fh, (-d * .24, d * .24), ww, timber, r, far)
+                    if timber and f: _frame(k, d + jet * f, fh * f, fh, (-d * .24, d * .24), ww, timber, r, far, airy)
 
 
-def _frame(k, w, z, h, xs, ww, col, r, far):
-    """half-timbering of one storey"""
-    b = 0 if far else .010; t = .12; y = -.025; k.box((w, .08, t), (0, y, z + t / 2 + .04), col, mat="wood", bev=b); k.box((w, .08, t), (0, y, z + h - t / 2), col, mat="wood", bev=b)
-    P = sorted([-w / 2 + t / 2, w / 2 - t / 2] + [x + s * (ww / 2 + .13) for x in xs for s in (-1, 1)] if len(xs) < 4 else [-w / 2 + t / 2, w / 2 - t / 2] + [(a + c) / 2 for a, c in zip(xs[:-1], xs[1:])])
+def _frame(k, w, z, h, xs, ww, col, r, far, open_=False):
+    """half-timbering of one storey; open_: fewer beams, more wall"""
+    b = 0 if far else .010; t = .095 if open_ else .12; y = -.025; k.box((w, .08, t), (0, y, z + t / 2 + .04), col, mat="wood", bev=b); k.box((w, .08, t), (0, y, z + h - t / 2), col, mat="wood", bev=b); xs = sorted(xs); e = [-w / 2 + t / 2, w / 2 - t / 2]
+    if open_:
+        for x in e + [(a + c) / 2 for a, c in zip(xs[:-1], xs[1:])]: k.box((t, .075, h - .2), (x, y, z + h / 2), col, mat="wood", bev=b, j=.10)
+        k.box((w - .1, .06, .075), (0, y, z + h * .17), col, mat="wood", bev=b)
+        for s, x in ((-1, e[0]), (1, e[1])): k.beam((x, y, z + h * .52), (x - s * min(.42, w * .14), y, z + h * .19), .075, .055, col, bev=b)
+        return
+    P = sorted(e + [x + s * (ww / 2 + .13) for x in xs for s in (-1, 1)] if len(xs) < 4 else e + [(a + c) / 2 for a, c in zip(xs[:-1], xs[1:])])
     for i, x in enumerate(P): k.box((t, .075, h - .2), (x, y, z + h / 2), col, mat="wood", bev=b, j=.10)
     for i, (a, c) in enumerate(zip(P[:-1], P[1:])):
         m = (a + c) / 2
