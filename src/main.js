@@ -668,6 +668,7 @@ async function raiseStage() {
   fit();
   stage.run(true);
   canvas.classList.add("ready");
+  document.body.classList.add("staged");
   window.setTimeout(() => picture.remove(), 900);
 }
 
