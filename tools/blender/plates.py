@@ -2,7 +2,10 @@
 
 Writes the picture and its depth map, and, for worlds with things in them (spots.py), a sheet
 with a cutting of each thing: only the pixels that it changes, shadow and glow included. Where
-they belong goes to src/scene/spots.js."""
+they belong goes to src/scene/spots.js.
+
+python plates.py src dst world[,world] spots.js hd: the same picture and sheet at 1.5 times the size,
+landscape, with the places and the sheet of the usual size times 1.5. It has no depth maps."""
 import sys, json, math, os
 import numpy as np
 from PIL import Image, ImageFilter
@@ -34,20 +37,21 @@ def finish(im, inv, info):
     return Image.fromarray((np.clip(im, 0, 1) * 255).astype(np.uint8)), q
 
 
-def cutting(a, b, box):
+def cutting(a, b, box, k=1):
     """b where the thing changes a: from the clear differences on to all that hangs together with them. Another
     thing in the scene also changes the noise a little everywhere, and that is left out."""
     W, H = a.size; a, b = a.crop(box).convert("RGB"), b.crop(box).convert("RGB")
     far = lambda r: np.abs(np.asarray(a.filter(ImageFilter.GaussianBlur(r))).astype(int) - np.asarray(b.filter(ImageFilter.GaussianBlur(r)))).max(2)
+    odd = lambda n: int(n * k / 2) * 2 + 1
     pic = lambda m: Image.fromarray((m * 255).astype(np.uint8)); grow = lambda m, n: np.asarray(pic(m).filter(ImageFilter.MaxFilter(n))) > 0
-    d = far(2.5); weak = (d > 5) | (far(.8) > 16); m = np.asarray(pic(far(1) > 26).filter(ImageFilter.MinFilter(5))) > 0
-    for _ in range(80): m = grow(m, 5) & weak
-    m = np.asarray(pic(grow(m, 5)).filter(ImageFilter.GaussianBlur(2.5)))
+    d = far(2.5 * k); weak = (d > 5) | (far(.8 * k) > 16); m = np.asarray(pic(far(k) > 26).filter(ImageFilter.MinFilter(odd(5)))) > 0
+    for _ in range(80): m = grow(m, odd(5)) & weak
+    m = np.asarray(pic(grow(m, odd(5))).filter(ImageFilter.GaussianBlur(2.5 * k)))
     h, w = d.shape; y, x = np.mgrid[:h, :w]; r = np.full((h, w), 99.)     # the denoiser makes the last pixels of the box unlike a
     for q, inside in ((x, box[0] > 0), (w - 1 - x, box[2] < W), (y, box[1] > 0), (h - 1 - y, box[3] < H)):
         if inside: r = np.minimum(r, q)
-    lost = int(((m > 128) & (r > 10) & (r < 14)).sum())
-    return np.dstack([np.asarray(b), (m * np.clip(r / 10 - 1, 0, 1)).astype(np.uint8)]), lost
+    lost = int(((m > 128) & (r > 10 * k) & (r < 14 * k)).sum())
+    return np.dstack([np.asarray(b), (m * np.clip(r / 10 / k - 1, 0, 1)).astype(np.uint8)]), lost
 
 
 def piece(a, b, box):
@@ -69,6 +73,33 @@ def sheet(cuts):
 
 
 table = json.loads(open(SPOTS).read().split("SPOTS = ")[1].rstrip().rstrip(";")) if os.path.exists(SPOTS) else {}
+
+
+def save(im, path, most):
+    """as good as fits into so many bytes"""
+    for q in range(84, 50, -3):
+        im.save(path, quality=q, method=6)
+        if os.path.getsize(path) <= most: break
+    print(path, im.size, os.path.getsize(path), "quality", q, flush=True)
+
+
+def big(n, k=1.5):
+    info = json.load(open(f"{src}/{n}.json")); base = read(f"{src}/{n}-L"); pic, _ = finish(*base, info); H, W = base[1].shape
+    save(pic, f"{dst}/{n}-L-hd.webp", 600000); spots = table.get(n, {}).get("L")
+    if not spots: return
+    w, h = Image.open(f"{dst}/{n}-L-things.webp").size; out = np.zeros((round(h * k), round(w * k), 4), np.uint8)
+    for t, (x, y, w, h, u, v, *_) in {t: [int(q * k) for q in r] for t, r in spots.items()}.items():
+        x0, y0, x1, y1 = info["rects"]["L"][t]; one = read(f"{src}/{n}-L-{t}"); im, inv = base[0].copy(), base[1].copy(); s = np.s_[y0:y1, x0:x1]; im[s], inv[s] = one[0][s], one[1][s]
+        c, _ = cutting(pic, finish(im, inv, info)[0], (x0, y0, x1, y1), k); c = c[y - y0:y - y0 + h, x - x0:x - x0 + w].copy(); m = c[..., 3].astype(float); r = np.full((h, w), 9.); yy, xx = np.mgrid[:h, :w]
+        for q, inside in ((xx, x > 0), (w - 1 - xx, x + w < W), (yy, y > 0), (h - 1 - yy, y + h < H)):
+            if inside: r = np.minimum(r, q)
+        print(n, t, "cut off at the edge of its place:", int(((m > 60) & (r == 0)).sum()), flush=True); c[..., 3] = m * np.clip(r / 4, 0, 1); out[v:v + h, u:u + w] = c
+    save(Image.fromarray(out, "RGBA"), f"{dst}/{n}-L-things-hd.webp", 200000)
+
+
+if sys.argv[5:] == ["hd"]:
+    for n in names: big(n)
+    sys.exit()
 for n in names:
     info = json.load(open(f"{src}/{n}.json"))
     for v in "LP":
