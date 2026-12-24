@@ -444,14 +444,14 @@ def corner_attr(me, name, prop, n):
     return a.reshape(-1, n) if n > 1 else a
 
 
-def sharpen(ob, px, least=.8, steps=9, step=.1):
+def sharpen(ob, px, least=.8, steps=16, step=.1):
     """Colours live on the vertices, so the edge of a painted pattern is as jagged as the mesh is coarse.
     Cut the triangles there, and only there, until a side is shorter than `least` pixels, and ask the
-    colour function again.  The new vertices lie on the old faces and take over their normals: the shape
+    colour function again.  Thin lines are followed from there through triangles whose corners all miss them.  The new vertices lie on the old faces and take over their normals: the shape
     stays the same.  px = pixels per unit of the mesh.  Needs PATTERNS switched on while modelling."""
     me = ob.data
-    if "Pid" not in me.attributes or "Rest" not in me.attributes or "Col" not in me.color_attributes:
-        return 0
+    if "Pid" not in me.attributes or "Rest" not in me.attributes or "Col" not in me.color_attributes or me.color_attributes["Col"].domain != "POINT":
+        return 0                                          # colours per face (carved.py) have sharp borders already
     pid = corner_attr(me, "Pid", "value", 1)
     rest = corner_attr(me, "Rest", "vector", 3)
     col = corner_attr(me, "Col", "color", 4)
@@ -485,26 +485,39 @@ def sharpen(ob, px, least=.8, steps=9, step=.1):
     nl = np.empty(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get("vector", nl)
     nor = nl.reshape(-1, 3)[lo].reshape(-1, 3, 3).astype(float)
     mi = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get("material_index", mi); mi = mi[po]
-    was = len(tri)
+    was = len(tri); hot = np.zeros(len(co), bool); plain = np.empty(0, np.int64)
     for _ in range(steps):
         e = np.stack([tri, np.roll(tri, -1, 1)], 2)                       # side k: corner k to corner k + 1
         key = np.sort(e.reshape(-1, 2), 1)
         ed, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.reshape(-1, 3)
         a, b = ed.T
-        cut = (pid[a] == pid[b]) & (pid[a] > 0) & (np.linalg.norm(co[a] - co[b], axis=1) * px > least) & (np.abs(srgbish(col[a, :3]) - srgbish(col[b, :3])).max(1) > step)
+        side = np.linalg.norm(co[a] - co[b], axis=1) * px; can = (pid[a] == pid[b]) & (pid[a] > 0) & (side > least)
+        cut = can & (np.abs(srgbish(col[a, :3]) - srgbish(col[b, :3])).max(1) > step)
+        near = np.zeros(len(ed), bool); near[inv[hot[tri].any(1)]] = True; near &= can & ~cut & (side > 2 * least)
+        near = np.flatnonzero(near); name = a[near].astype(np.int64) << 32 | b[near]; new = ~np.isin(name, plain); near, name = near[new], name[new]
+        if len(near):                                     # sides that look plain from both ends
+            far = np.zeros(len(near))
+            for f in (.25, .5, .75):
+                far = np.maximum(far, np.abs(srgbish(ask(rest[a[near]] * (1 - f) + rest[b[near]] * f, pid[a[near]])) - srgbish(col[a[near], :3] * (1 - f) + col[b[near], :3] * f)).max(1))
+            plain = np.concatenate([plain, name[far <= step]]); near = near[far > step]
         w = np.flatnonzero(cut)
-        if not len(w):
+        if not len(w) and not len(near):
             break
         a, b = a[w], b[w]
         r = (rest[a] + rest[b]) / 2
         c = ask(r, pid[a])
         # a plain gradient is fine as it is
         bent = np.abs(srgbish(c) - srgbish((col[a, :3] + col[b, :3]) / 2)).max(1) > step * .4
-        w, a, b, r, c = w[bent], a[bent], b[bent], r[bent], c[bent]
+        w = np.concatenate([w[bent], near])
+        if len(near):
+            a, b = ed[near].T; q = (rest[a] + rest[b]) / 2; r, c = np.vstack([r[bent], q]), np.vstack([c[bent], ask(q, pid[a])])
+        else:
+            r, c = r[bent], c[bent]
+        a, b = ed[w].T
         if not len(w):
             break
         new = np.full(len(ed), -1); new[w] = len(co) + np.arange(len(w))
-        co = np.vstack([co, (co[a] + co[b]) / 2]); rest = np.vstack([rest, r]); pid = np.concatenate([pid, pid[a]])
+        co = np.vstack([co, (co[a] + co[b]) / 2]); rest = np.vstack([rest, r]); pid = np.concatenate([pid, pid[a]]); hot = np.concatenate([hot, np.ones(len(w), bool)])
         col = np.vstack([col, np.column_stack([c, np.ones(len(c))])])
         mid = new[inv]; k = (mid >= 0).sum(1)
         T, N, M = [tri[k == 0]], [nor[k == 0]], [mi[k == 0]]
