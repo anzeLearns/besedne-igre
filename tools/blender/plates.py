@@ -91,9 +91,13 @@ def big(n, k=1.5):
     for t, (x, y, w, h, u, v, *_) in {t: [int(q * k) for q in r] for t, r in spots.items()}.items():
         x0, y0, x1, y1 = info["rects"]["L"][t]; one = read(f"{src}/{n}-L-{t}"); im, inv = base[0].copy(), base[1].copy(); s = np.s_[y0:y1, x0:x1]; im[s], inv[s] = one[0][s], one[1][s]
         c, _ = cutting(pic, finish(im, inv, info)[0], (x0, y0, x1, y1), k); c = c[y - y0:y - y0 + h, x - x0:x - x0 + w].copy(); m = c[..., 3].astype(float); r = np.full((h, w), 9.); yy, xx = np.mgrid[:h, :w]
-        for q, inside in ((xx, x > 0), (w - 1 - xx, x + w < W), (yy, y > 0), (h - 1 - yy, y + h < H)):
-            if inside: r = np.minimum(r, q)
-        print(n, t, "cut off at the edge of its place:", int(((m > 60) & (r == 0)).sum()), flush=True); c[..., 3] = m * np.clip(r / 4, 0, 1); out[v:v + h, u:u + w] = c
+        soft = np.ones((h, w))
+        for q, inside, side, ax in ((xx, x > 0, m[:, 0], 0), (w - 1 - xx, x + w < W, m[:, -1], 0), (yy, y > 0, m[0], 1), (h - 1 - yy, y + h < H, m[-1], 1)):
+            if not inside: continue
+            r = np.minimum(r, q)
+            # where light or shadow goes on beyond the place it ends slowly, elsewhere the thing itself may be close to the edge
+            far = np.convolve(np.pad((side > 8).astype(float), 30, "edge"), np.hanning(61) / 30, "valid"); f = np.clip(q / (4 + 36 * np.clip(far * 2, 0, 1)[(slice(None), None) if ax == 0 else (None, slice(None))]), 0, 1); soft *= f * f * (3 - 2 * f)
+        print(n, t, "cut off at the edge of its place:", int(((m > 60) & (r == 0)).sum()), flush=True); c[..., 3] = m * soft; out[v:v + h, u:u + w] = c
     save(Image.fromarray(out, "RGBA"), f"{dst}/{n}-L-things-hd.webp", 200000)
 
 
