@@ -13,7 +13,7 @@ import { ALPHABET, createGameState, normalizeInput } from "./game/na-crko-state.
 import { loadIntroSeen, resetProfile, saveIntroSeen } from "./game/na-crko-storage.js";
 import { isNative, setupNative } from "./native.js";
 import { Picture, StillStage } from "./ui/fallback.js";
-import { SETS, Sound } from "./ui/sound.js";
+import { SAMPLE, SETS, Sound } from "./ui/sound.js";
 import { View } from "./ui/view.js";
 import { wheelCards } from "./ui/wardrobe.js";
 
@@ -415,7 +415,7 @@ function openChallenge() {
 const ACTIONS = {
   "toggle-sound"() {
     sound.toggle();
-    sound.play("button");
+    sound.play(SAMPLE); // so that it is clear what the button does
     render();
   },
   "choose-sound"({ sound: set }) {

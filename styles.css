@@ -142,13 +142,13 @@ button:disabled { cursor: default; }
 .wardrobe-button.shine { animation: nudge 1.2s ease-in-out; }
 
 /* pictures of hats, moustaches and scarves: cells of 6 x 3 */
-.pic { display: block; aspect-ratio: 13 / 10; background: url("./assets/icons/items.webp?51fc430a") 0 0 / 700% 800%; }
-.pic.worn { aspect-ratio: 1; background-image: url("./assets/icons/worn.webp?dd24ecc8"); }
+.pic { display: block; aspect-ratio: 13 / 10; background: url("./assets/icons/items.webp?39989663") 0 0 / 700% 800%; }
+.pic.worn { aspect-ratio: 1; background-image: url("./assets/icons/worn.webp?32a58acc"); }
 
 /* ------------------------------------------------------------- category */
-.category { container-type: inline-size; position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 54px; padding: 8px 12px 8px 8px; border-radius: 16px; background: var(--panel); }
+.category { container-type: inline-size; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; min-height: 54px; padding: 8px 12px 8px 8px; border-radius: 16px; background: var(--panel); }
 .category-icon { width: 46px; height: 46px; object-fit: contain; }
-.category-copy { min-width: 0; }
+.category-copy { flex: 1; min-width: 0; }
 .category h1 { font: 400 clamp(23px, 6.6vw, 34px)/1 var(--display); }
 .category-copy p { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 15px; font-weight: 800; }
 .category-copy b { display: grid; place-items: center; min-width: 1.6em; height: 1.6em; padding: 0 .3em; border-radius: 6px; background: var(--gold); color: var(--ink); font-weight: 1000; line-height: 1; }
@@ -163,14 +163,16 @@ button:disabled { cursor: default; }
 .steps.dots { display: grid; grid-template-columns: repeat(6, auto); }
 .steps.dots li { width: 13px; height: 13px; }
 
+/* one piece for every mistake that can be made, red once it is made */
+.mistakes { flex: 1 0 100%; display: flex; align-items: center; gap: 10px; padding-left: 4px; font-size: 15px; font-weight: 800; line-height: 1; white-space: nowrap; }
+.mistakes b { font-variant-numeric: tabular-nums; }
+.pips { flex: 1; display: flex; gap: 4px; }
+.pips i { flex: 1; height: 10px; border-radius: 3px; background: rgb(255 255 255 / .28); }
+.pips i.on { background: #ff5a4d; }
+.mistakes.pulse { animation: shake .4s ease; }
+
 /* ------------------------------------------------------------- stage */
 .stage { position: relative; min-height: 0; }
-.mistakes { position: absolute; left: 0; top: 0; padding: 6px 11px 8px; border-radius: 12px; background: var(--panel); font-size: 15px; line-height: 1.2; white-space: nowrap; }
-.mistakes b { font-variant-numeric: tabular-nums; }
-.pips { display: flex; gap: 4px; margin-top: 5px; }
-.pips i { width: 11px; height: 11px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .6); }
-.pips i.on { background: var(--bad); border-color: var(--bad); }
-.mistakes.pulse { animation: shake .4s ease; }
 
 /* ------------------------------------------------------------- the fight */
 .fight .steps { display: none; }
@@ -480,9 +482,9 @@ body:not(.staged) .wardrobe-view::after { content: ""; position: absolute; left:
   .sheet-badge { width: 60px; }
   .terms { margin: 10px 0; gap: 5px; font-size: 14px; }
   .key { border-radius: 7px; box-shadow: 0 3px 0 var(--tile-edge); }
-  /* the gallows need the whole height, so the counter moves up into the bar */
-  .mistakes { top: -36px; left: 262px; display: flex; align-items: center; gap: 9px; padding: 5px 10px; }
-  .pips { margin: 0; }
+  .category { row-gap: 3px; }
+  .mistakes { font-size: 13px; }
+  .pips i { height: 8px; }
   .status[data-tone="trap"] { padding: 5px 11px; font-size: 13px; }
   .result { padding: 9px 14px 11px; }
   .result-title { font-size: 20px; }
@@ -499,25 +501,26 @@ body:not(.staged) .wardrobe-view::after { content: ""; position: absolute; left:
   .stat dt, .level { font-size: 15px; }
   .stat dd { font-size: 27px; }
   .status, .category-copy p { font-size: 20px; }
-  .mistakes { font-size: 18px; }
-  .pips i { width: 14px; height: 14px; }
+  .mistakes { font-size: 20px; }
+  .pips i { height: 14px; }
 }
 @media (min-width: 2400px) and (min-height: 1300px) {
   .game { --gap: 26px; --key-gap: 12px; }
   .brand { font-size: 48px; }
   .hud { gap: 40px; }
-  .stat dt, .level, .mistakes { font-size: 24px; }
+  .stat dt, .level { font-size: 24px; }
   .stat dd { font-size: 42px; }
   .level { width: 320px; }
   .level-bar { height: 16px; }
-  .pips i { width: 20px; height: 20px; }
+  .pips { gap: 8px; }
+  .pips i { height: 20px; border-radius: 6px; }
   .round-button { width: 74px; height: 74px; font-size: 38px; }
   .wardrobe-button { --size: 104px; }
   .wardrobe-button em { font-size: 24px; padding: 4px 11px 6px; }
   .mode-button { height: 74px; padding: 0 7px; font-size: 30px; }
   .mode-button img { width: 60px; height: 60px; }
   .steps.dots li { width: 24px; height: 24px; }
-  .category-copy p, .status, .result-text { font-size: 32px; }
+  .category-copy p, .mistakes, .status, .result-text { font-size: 32px; }
   .key { border-radius: 16px; }
   .result { padding: 36px 44px 42px; }
   .result-title { font-size: 48px; }
@@ -543,7 +546,7 @@ body:not(.staged) .wardrobe-view::after { content: ""; position: absolute; left:
   .steps { gap: 3px; }
   .steps:not(.dots) li { width: 17px; height: 17px; font-size: 10px; }
   .category { padding: 6px 9px 6px 6px; }
-  .mistakes { padding: 5px 8px 7px; font-size: 13px; }
+  .mistakes { font-size: 13px; }
   .pips { gap: 3px; }
 }
 @media (max-width: 299px) {

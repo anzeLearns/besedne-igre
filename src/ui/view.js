@@ -49,13 +49,13 @@ const TEMPLATE = `
         <p><span class="lead" data-lead>Črka</span> <b data-letter></b><span data-step></span></p>
       </div>
       <ol class="steps" data-steps></ol>
-    </section>
-
-    <section class="stage" data-stage>
       <div class="mistakes" data-mistakes>
         <span>Napake <b data-mistake-text></b></span>
         <span class="pips" aria-hidden="true" data-pips></span>
       </div>
+    </section>
+
+    <section class="stage" data-stage>
       <p class="shout" aria-hidden="true" data-shout hidden></p>
     </section>
 

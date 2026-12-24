@@ -20,6 +20,14 @@ function load() {
   }
 }
 
+// Some browsers keep the short silence that every mp3 begins with, and all sounds then lie a little later.
+function shiftOf(sounds, set) {
+  const samples = sounds.getChannelData(0);
+  const first = Math.min(...Object.values(SOUNDS[set]).flat().map(([start]) => start));
+  const heard = samples.findIndex((sample) => Math.abs(sample) > 0.01) / sounds.sampleRate;
+  return Math.abs(heard - first) < 0.08 ? heard - first : 0;
+}
+
 export class Sound {
   constructor() {
     Object.assign(this, load());
@@ -27,7 +35,8 @@ export class Sound {
     this.buffers = new Map(); // set -> its sounds
     this.last = {};
     this.playing = new Set();
-    for (const type of ["pointerdown", "pointerup", "keydown"]) window.addEventListener(type, () => this.wake(), { capture: true, passive: true });
+    // An iPhone lets the sound start only at some of these.
+    for (const type of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) window.addEventListener(type, () => this.wake(), { capture: true, passive: true });
     document.addEventListener("visibilitychange", () => this.breathe());
   }
 
@@ -51,7 +60,7 @@ export class Sound {
 
   open(set = this.set) {
     if (!this.buffers.has(set)) {
-      const buffer = this.fetch(set).then((file) => this.context.decodeAudioData(file.slice(0)));
+      const buffer = this.fetch(set).then((file) => this.context.decodeAudioData(file.slice(0))).then((sounds) => ({ sounds, shift: shiftOf(sounds, set) }));
       buffer.then(() => this.files.delete(set), () => this.buffers.delete(set));
       this.buffers.set(set, buffer);
     }
@@ -61,12 +70,13 @@ export class Sound {
   wake() {
     if (!this.on || !window.AudioContext) return;
     if (!this.context) {
-      // Goes along with the music of the player and keeps to the silent switch of a phone.
-      if (navigator.audioSession) navigator.audioSession.type = "ambient";
       this.context = new AudioContext({ latencyHint: "interactive" });
       this.out = this.context.createGain();
-      this.out.gain.value = 0.8;
-      this.out.connect(this.context.destination);
+      this.out.gain.value = 0.85;
+      // Holds back the loudest moments, when several sounds come together.
+      const limit = this.context.createDynamicsCompressor();
+      Object.entries({ threshold: -8, knee: 6, ratio: 12, attack: 0.003, release: 0.15 }).forEach(([name, value]) => (limit[name].value = value));
+      this.out.connect(limit).connect(this.context.destination);
       this.open().catch(() => {});
     }
     this.breathe();
@@ -77,6 +87,8 @@ export class Sound {
     const { context } = this;
     if (!context) return;
     const wanted = this.on && !document.hidden;
+    // Else the silent switch of an iPhone mutes a page, though the button here says that the sound is on.
+    if (navigator.audioSession) navigator.audioSession.type = wanted ? "playback" : "auto";
     if (wanted && context.state !== "running") context.resume().catch(() => {});
     else if (!wanted && context.state === "running") context.suspend().catch(() => {});
   }
@@ -87,7 +99,8 @@ export class Sound {
     const { context, set } = this;
     const asked = performance.now();
     try {
-      const buffer = await this.open(set);
+      const { sounds, shift } = await this.open(set);
+      if (context.state !== "running") await context.resume();
       const late = (performance.now() - asked) / 1000;
       if (!this.on || set !== this.set || late > LATE + wait) return;
       const takes = SOUNDS[set][name];
@@ -98,7 +111,7 @@ export class Sound {
       this.last[name] = take;
       const [start, length] = takes[take];
       const source = context.createBufferSource();
-      source.buffer = buffer;
+      source.buffer = sounds;
       source.playbackRate.value = 2 ** (SCALE[Math.min(step, SCALE.length - 1)] / 12);
       const gain = context.createGain();
       gain.gain.value = volume;
@@ -108,7 +121,7 @@ export class Sound {
         this.playing.delete(source);
         gain.disconnect();
       };
-      source.start(context.currentTime + Math.max(0, wait - late), start, length);
+      source.start(context.currentTime + Math.max(0, wait - late), start + shift, length);
     } catch {
       // A game without a sound is still a game.
     }

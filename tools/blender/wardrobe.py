@@ -188,9 +188,9 @@ def novice():
     # folded boat: two walls that meet in the ridge, a cuff around the edge
     for s in (-1, 1): chunk([(-.78, 0, .04), (.78, 0, .04), (.42, s * .42, .03), (-.42, s * .42, .03), (0, s * .02, .74), (-.60, 0, .20), (.60, 0, .20)], [(3, 2, 4), (2, 1, 6, 4), (0, 3, 4, 5), (0, 1, 2, 3), (5, 4, 6, 1, 0)], lambda c, nn: A(rgb(P)) * (.86 if c[0] > .15 else 1), "matte", hi=.4, grad=.16, edge=.009, fold=15)
     for s in (-1, 1): chunk(*_thick([(-.84, s * .0, .02), (-.43, s * .436, -.03), (.43, s * .436, -.03), (.84, 0, .02), (.76, 0, .20), (.40, s * .386, .17), (-.40, s * .386, .17), (-.76, 0, .20)], [(0, 1, 6, 7), (1, 2, 5, 6), (2, 3, 4, 5)], .032 * s), "#fbf6ea", "matte", hi=.4, grad=.14, edge=.007, fold=15)
-    W = (("Č", .112), ("A", .128), ("S", .103), ("N", .126), ("I", .058), ("K", .124)); x = -sum(w + .008 for _, w in W) / 2      # title of the paper, on the front of the cuff
+    W = [(ch, w * .81) for ch, w in (("Z", .105), ("A", .128), ("Č", .112), ("E", .100), ("T", .108), ("N", .126), ("I", .058), ("K", .124))]; x = -sum(w + .008 for _, w in W) / 2      # who has no hat of his own is a beginner; on the front of the cuff
     for ch, w in W:
-        o = printed(ch, .155); low = min(v.co.z for v in o.data.vertices); xf(o, (0, 0, -.054 - low)); xf(o, rot=(-14, 0, 0)); xf(o, (x + w / 2, -.452, .066)); x += w + .008
+        o = printed(ch, .138); low = min(v.co.z for v in o.data.vertices); xf(o, (0, 0, -.062 - low)); xf(o, rot=(-14, 0, 0)); xf(o, (x + w / 2, -.452, .066)); x += w + .008
     f = onto(ALL[n])
     for x0, x1, zs in ((-.17, -.03, (.27, .315, .36, .405)), (.03, .17, (.27, .315, .36, .405))):
         for z in zs:
