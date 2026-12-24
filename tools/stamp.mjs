@@ -21,7 +21,7 @@ export function stamped(marks = stamps()) {
   const mark = (text) => text.replace(/\.\/assets\/([\w./-]+)(\?[0-9a-f]+)?/g, (all, path) => (marks[path] ? `./assets/${path}?${marks[path]}` : all));
   const list = Object.entries(marks).map(([path, hash]) => `  "${path}": "${hash}"`).join(",\n");
   return {
-    "src/assets.js": `// Written by tools/stamp.mjs (npm run stamp).\nconst STAMPS = {\n${list}\n};\n\nexport const asset = (path) => \`./assets/\${path}\${STAMPS[path] ? \`?\${STAMPS[path]}\` : ""}\`;\n`,
+    "src/assets.js": `// Written by tools/stamp.mjs (npm run stamp).\nconst STAMPS = {\n${list}\n};\n\nexport const asset = (path) => \`./assets/\${path}\${STAMPS[path] ? \`?\${STAMPS[path]}\` : ""}\`;\nexport const hasAsset = (path) => path in STAMPS;\n`,
     "styles.css": mark(read("styles.css")),
     "index.html": mark(read("index.html")),
     "manifest.webmanifest": mark(read("manifest.webmanifest"))

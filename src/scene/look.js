@@ -1,4 +1,5 @@
 import { BackSide, BufferAttribute, BufferGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3 } from "../../vendor/three.js";
+import { addGrain, measureGrain } from "./grain.js";
 
 export function prepareMaterials(root, lite) {
   const cache = new Map();
@@ -30,9 +31,15 @@ export function prepareMaterials(root, lite) {
           );
         };
       }
+      else if (!lite && !material.transparent && material.metalness < 0.5 && material.roughness > 0.5) {
+        material.userData.grain = true;
+        material.onBeforeCompile = (shader) => addGrain(shader);
+        material.customProgramCacheKey = () => "grain";
+      }
       if (material.transparent) material.depthWrite = false;
       cache.set(node.material, material);
     }
+    if (material.userData.grain) measureGrain(node);
     if (material.transparent) node.castShadow = false;
     node.material = material;
   });

@@ -17,7 +17,7 @@ await page.evaluate(async () => {
   const { Box3, Color, Group, PerspectiveCamera, Vector3 } = await import("./vendor/three.js");
   const stage = new Stage(document.querySelector("canvas"), { calm: true, full: true });
   await stage.load();
-  await stage.clothes;
+  await stage.loadClothes();
   for (const id of ["groga", "nace", "zala"]) await stage.loadBoss(id);
   stage.resize(780, 780, { x: 0, y: 0, width: 780, height: 780 });
   stage.world = "hrana";
@@ -26,7 +26,7 @@ await page.evaluate(async () => {
   stage.group.scale.setScalar(1);
   stage.group.position.setScalar(0);
   stage.placeLights();
-  await Promise.all([stage.moreClothes, stage.loadHeroine()]);
+  await stage.loadHeroine();
   const h = stage.hangman;
   const { ORDER } = await import("./src/ui/wardrobe.js");
   // The first 38 pictures show him, those after them her.

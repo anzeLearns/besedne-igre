@@ -4,32 +4,29 @@ import {
   PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, ShadowMaterial, SphereGeometry,
   Vector3, WebGLRenderer, WebGLRenderTarget, GLTFLoader, MeshoptDecoder
 } from "../../vendor/three.js";
-import { Backdrop, loadPlate } from "./backdrop.js";
+import { Backdrop, dropSharp, hasSharp, loadPlate, loadSharp } from "./backdrop.js";
 import { Chest } from "./chest.js";
 import { Effects, Motes } from "./effects.js";
-import { Hangman, PART_ORDER, partsFor } from "./hangman.js";
+import { FRAMES, PAN, frameView, orientationOf } from "./framing.js";
+import { size as grainSize } from "./grain.js";
+import { Hangman, NO_INK, PART_ORDER, partsFor } from "./hangman.js";
 import { prepareInk, prepareMaterials } from "./look.js";
 import { Props } from "./props.js";
 import { THIEVES } from "./thieves.js";
 import { letterTile } from "./tiles.js";
 import { Tweens, clamp, damp, ease } from "./tween.js";
-import { CAMERA, PLATES, SHOWN, WORLDS, pickItems } from "./worlds.js";
+import { CAMERA, SHOWN, WORLDS, pickItems } from "./worlds.js";
 
 const FIGHT_PARTS = new Set(PART_ORDER.filter((part) => part !== "face"));
 const FADE = 1.25;
-// What has to fit into the free area: from `left` to `right` and `low` to `low + height`.
-// `room` is the width that is kept free.
-const FRAMES = {
-  gallows: { left: -1.85, right: 1.95, low: 0, height: 5.32, room: 5.0 },
-  fight: { left: -1.85, right: 3.6, low: 0, height: 6.45, room: 5.7 },
-  wardrobe: { left: -0.98, right: 1.32, low: 0, height: 3.75, room: 2.7 }
-};
-const PAN = 0.22;
-// More pixels than this cost time and show nothing: the picture is soft and all text is drawn by the browser.
-const PIXELS = 2.3e6;
+// So many pixels are drawn at most. It starts with the first number, and as long as the
+// pictures come in time it goes on to the next, up to a sharp picture on a 4K screen.
+const PIXELS = [2.6e6, 4.2e6, 6.6e6];
 const WEAK_PIXELS = 0.32e6; // without a graphics card
+const SOFT = 2500; // pixels across a world, above which its usual picture is not sharp enough
 const SHORTEST = 9.5; // ms between two pictures; screens with 120 or more a second get every other one
 const RESTING = 30; // the same while nobody plays and only the gentle swaying is left
+const CLOTHES = ["wardrobe", "wardrobe-new"];
 const PATIENCE = 10000; // ms without a touch, a key or an animation until then
 const QUIET = 900; // ms after a move during which nothing heavy may happen
 
@@ -59,6 +56,7 @@ export class Stage {
     this.weak = !full && /swiftshader|llvmpipe|software|basic render/i.test(card ? gl.getParameter(card.UNMASKED_RENDERER_WEBGL) : "");
     this.lite = lite || this.weak;
     this.quality = 1; // lowered by tune()
+    this.level = 0; // raised by tune()
     this.hangmanThere = new Promise((resolve) => (this.arrived = resolve));
     this.lit = new Promise((resolve) => (this.lightsOn = resolve));
     this.pause = this.pause.bind(this);
@@ -73,7 +71,7 @@ export class Stage {
 
     this.sun = new DirectionalLight("#fff", 3);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.setScalar(this.lite ? 768 : 1536);
+    this.sun.shadow.mapSize.setScalar(this.lite ? 768 : 2048);
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.02;
     this.sun.shadow.radius = 5;
@@ -119,12 +117,12 @@ export class Stage {
     canvas.addEventListener("webglcontextrestored", () => { this.props.renew(); this.run(true); });
   }
 
+  // The player may be playing already, so everything is done in small pieces.
   async load() {
-    this.clothes = this.character("wardrobe").then(({ scene }) => this.loadWardrobe(scene));
-    this.moreClothes = this.clothes.then(() => this.character("wardrobe-new")).then(({ scene }) => this.loadWardrobe(scene));
-    for (const some of [this.clothes, this.moreClothes]) some.catch(() => {}); // they then wear their own
-    const file = await this.character("hangman");
-    this.hangman = new Hangman(file.scene, { lite: this.lite, tweens: this.tweens, fx: this.fx, calm: this.calm });
+    const { scene } = await this.character("hangman");
+    await prepareInk(scene.children.filter(({ name }) => !NO_INK.test(name)), this.lite ? 0.02 : 0.017, this.breathe());
+    await this.pause();
+    this.hangman = new Hangman(scene, { lite: this.lite, tweens: this.tweens, fx: this.fx, calm: this.calm });
     this.group.add(this.hangman.root);
     if (this.world) {
       this.hangman.setTufts(WORLDS[this.world].tufts);
@@ -132,17 +130,25 @@ export class Stage {
     }
     this.arrived();
     if (this.outfit.who === "kavbojka") await this.loadHeroine();
+    // Nobody waits for clothes that he does not wear.
+    const missing = () => Object.entries(this.outfit).some(([slot, id]) => slot !== "who" && id && !this.hangman.items?.[`${slot}_${id}`]);
+    for (const some of CLOTHES) if (missing()) await this.loadSome(some).catch(() => {}); // he then wears his own
     this.hangman.dress(this.outfit);
     // The shaders depend on the lights and the reflections, so those have to be there first.
     await Promise.race([this.lit, new Promise((resolve) => setTimeout(resolve, 5000))]);
-    this.warmUp();
+    await this.prepare(this.group);
+    await this.warmUp();
     if (this.posing) this.pose(true);
     else if (this.progress) this.setProgress(...this.progress, { instant: true });
-    // Nobody waits for clothes that he does not wear.
-    for (const some of [this.clothes, this.moreClothes]) {
-      const missing = ([slot, id]) => slot !== "who" && id && !this.hangman.items?.[`${slot}_${id}`];
-      if (Object.entries(this.outfit).some(missing)) await some;
-    }
+  }
+
+  loadSome(name) {
+    return this.once(name, () => this.character(name), (scene) => this.loadWardrobe(scene));
+  }
+
+  // The rest of the clothes. The wardrobe asks for them, or they come in a free moment.
+  async loadClothes() {
+    for (const some of CLOTHES) await this.loadSome(some);
   }
 
   // Without a graphics card every triangle counts, so there are lighter versions.
@@ -240,6 +246,16 @@ export class Stage {
     }
   }
 
+  // The same after every bit of work, however small the pieces are.
+  breathe(work = 8) {
+    let since = performance.now();
+    return async () => {
+      if (performance.now() - since < work) return;
+      await this.pause();
+      since = performance.now();
+    };
+  }
+
   calmNow() {
     return !this.tweens.list.length && performance.now() - (this.moved || 0) > QUIET;
   }
@@ -254,34 +270,50 @@ export class Stage {
     }
   }
 
-  // Draw every part once behind the loading screen. Otherwise the first drop of
-  // each part would stall while its shader compiles and its mesh is uploaded.
-  warmUp() {
-    const hidden = [];
-    const empty = [];
-    this.scene.traverse((node) => {
-      if (node.isInstancedMesh && !node.count) {
-        node.count = 1;
-        empty.push(node);
-      }
-      if (node.visible || node === this.backdrop.mesh) return;
-      node.visible = true;
-      hidden.push(node);
-    });
-    const frustum = [];
-    this.scene.traverse((node) => {
-      if (!node.isMesh || !node.frustumCulled) return;
+  // Draws every part once before the stage is shown, a few at a time. Otherwise the first
+  // drop of each part would stall while its shader compiles and its mesh is uploaded.
+  async warmUp() {
+    const nodes = [];
+    this.scene.traverse((node) => nodes.push({ node, visible: node.visible, frustumCulled: node.frustumCulled, count: node.count }));
+    const solid = nodes.map(({ node }) => node).filter((node) => (node.isMesh || node.isPoints) && node !== this.backdrop.mesh);
+    for (const { node, count } of nodes) {
+      if (node !== this.backdrop.mesh) node.visible = true;
       node.frustumCulled = false;
-      frustum.push(node);
-    });
-    // Twice, because the first shadow is drawn before the lights are counted, with another shader.
-    for (let i = 0; i < 2; i += 1) {
-      this.renderer.shadowMap.needsUpdate = true;
-      this.renderer.render(this.scene, this.camera);
+      if (node.isInstancedMesh && !count) node.count = 1;
     }
-    hidden.forEach((node) => (node.visible = false));
-    empty.forEach((node) => (node.count = 0));
-    frustum.forEach((node) => (node.frustumCulled = true));
+    for (const node of solid) node.layers.set(1); // not drawn
+    // It is only about the shaders and the meshes, so a corner of the picture is enough.
+    this.renderer.setScissorTest(true);
+    this.renderer.setScissor(0, 0, 8, 8);
+    while (solid.length) {
+      await this.pause();
+      const some = solid.splice(0, 16);
+      for (const node of some) node.layers.set(0);
+      // Twice, because the first shadow is drawn before the lights are counted, with another shader.
+      for (let i = 0; i < 2; i += 1) {
+        this.renderer.shadowMap.needsUpdate = true;
+        this.renderer.render(this.scene, this.camera);
+      }
+      for (const node of some) node.layers.set(1);
+      await this.drawn();
+    }
+    this.renderer.setScissorTest(false);
+    for (const { node, visible, frustumCulled, count } of nodes) {
+      Object.assign(node, { visible, frustumCulled });
+      if (node.isInstancedMesh) node.count = count;
+      node.layers.set(0);
+    }
+  }
+
+  // Waits until the graphics card is through with it. Otherwise the page stands still at the next picture.
+  async drawn() {
+    const gl = this.renderer.getContext();
+    const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    const late = performance.now() + 1500;
+    do await new Promise((resolve) => setTimeout(resolve, 8));
+    while (performance.now() < late && !gl.isContextLost() && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED);
+    gl.deleteSync(mark);
   }
 
   // The same for things that arrive during the game: the shaders are compiled in
@@ -321,6 +353,7 @@ export class Stage {
     if (on === this.running) return;
     this.running = on;
     if (on) {
+      this.sharpen();
       this.last = performance.now();
       this.raf = requestAnimationFrame(this.frame);
     } else {
@@ -362,15 +395,19 @@ export class Stage {
   }
 
   fitTo(width, height, rect) {
-    const orientation = width / height < 0.86 ? "P" : "L";
+    const orientation = orientationOf(width, height);
     const changed = orientation !== this.orientation;
     this.orientation = orientation;
     this.size = { width, height };
     this.rect = rect;
     // Setting the size throws the drawing buffer away, even if nothing changed.
-    const most = this.weak ? WEAK_PIXELS : PIXELS;
-    // Above 1.5 a phone screen shows no difference, but draws almost twice the pixels.
-    this.ratio = Math.min(window.devicePixelRatio || 1, this.lite ? 1.5 : 2, Math.sqrt(most / (width * height))) * this.quality;
+    // Above 1.5 the small screen of a phone shows no difference, but draws almost twice the pixels.
+    const screen = window.devicePixelRatio || 1;
+    const sharp = Math.min(screen, this.lite && Math.min(width, height) < 600 ? 1.5 : 2);
+    const most = this.weak ? WEAK_PIXELS : PIXELS[this.level];
+    const enough = Math.sqrt(most / (width * height));
+    this.ratio = Math.min(sharp, enough) * this.quality;
+    this.wanting = enough < sharp; // more would be better
     const buffer = `${width}x${height}@${this.ratio}`;
     if (this.buffer !== buffer) {
       this.buffer = buffer;
@@ -379,21 +416,9 @@ export class Stage {
     }
     this.motes.uniforms.px.value = 0;
 
-    const plate = PLATES[orientation];
-    const margin = PAN * 0.9;
-    const pw = plate.x1 - plate.x0 - margin * 2;
-    const ph = plate.y1 - plate.y0 - margin;
-    const px = Math.max(width / pw, height / ph);
-    const { box } = this;
-    const centre = (box.left + box.right) / 2;
-    const fit = Math.min((rect.height * 0.9) / (box.height * px), rect.width / (box.room * px));
-    const footX = rect.x + rect.width / 2;
-    const footY = rect.y + rect.height * 0.93 + box.low * fit * px;
-    const viewW = width / px;
-    const viewH = height / px;
-    const left = clamp(centre - footX / px, plate.x0 + margin, plate.x1 - margin - viewW);
-    const top = clamp(footY / px, plate.y0 + viewH + margin * 0.5, plate.y1 - margin * 0.5);
-    this.view = { left, right: left + viewW, top, bottom: top - viewH, plate, px };
+    const view = frameView(width, height, rect, this.box);
+    const { left, top, plate, px, fit, centre, footX, footY } = view;
+    this.view = view;
 
     // Stand on the ground exactly where the free area wants the feet.
     const y = Math.min(top - footY / px, CAMERA.height - 0.9);
@@ -406,13 +431,14 @@ export class Stage {
     this.floor.scale.set(24 * scale, 15 * scale, 1);
     this.floor.position.set(this.group.position.x + 0.5 * scale, 0, this.group.position.z - 3.5 * scale);
     this.fx.scale = scale;
+    grainSize.value = scale;
     this.unitPx = px * fit;
 
     const u = this.backdrop.uniforms;
     const W = plate.x1 - plate.x0;
     const H = plate.y1 - plate.y0;
-    u.crop.value.set((left - plate.x0) / W, (this.view.bottom - plate.y0) / H, viewW / W, viewH / H);
-    this.motes.uniforms.px.value = (height * this.ratio * CAMERA.distance) / viewH;
+    u.crop.value.set((left - plate.x0) / W, (view.bottom - plate.y0) / H, (view.right - left) / W, (top - view.bottom) / H);
+    this.motes.uniforms.px.value = this.ratio * CAMERA.distance * px;
 
     const reach = 5.5 * scale;
     const cam = this.sun.shadow.camera;
@@ -426,6 +452,38 @@ export class Stage {
       this.props.lay(plate, this.things);
       this.backdrop.show(plate);
     }).catch(() => {});
+    this.sharpen();
+  }
+
+  // On a large screen the world is shown first and then once more in greater detail.
+  // The figures are sharp anyhow, they are drawn anew for every picture.
+  async sharpen() {
+    const { view, world, orientation } = this;
+    if (this.sharpening || this.soft || this.lite || !this.running || !view || !world || !hasSharp(world, orientation) || navigator.connection?.saveData) return;
+    if ((view.plate.x1 - view.plate.x0) * view.px * this.ratio < SOFT) return;
+    this.sharpening = true;
+    try {
+      const plate = await loadPlate(world, orientation);
+      if (plate.sharp) return;
+      const sharp = await loadSharp(plate);
+      await this.pause();
+      this.renderer.initTexture(sharp.texture);
+      await this.pause();
+      const there = this.world === world && this.orientation === orientation;
+      plate.sharp = sharp;
+      if (!there) return dropSharp(plate);
+      this.tweens.finish("backdrop");
+      this.tweens.finish("things");
+      this.props.lay(plate, this.things);
+      this.backdrop.show(plate);
+      if (this.detailed) dropSharp(this.detailed);
+      this.detailed = plate;
+    } catch (error) {
+      this.soft = true; // not to be had now
+    } finally {
+      this.sharpening = false;
+      if (!this.soft && this.world !== world) this.sharpen();
+    }
   }
 
   updateCamera() {
@@ -474,7 +532,7 @@ export class Stage {
     card(sun.color, 7, sunPosition(sun), 6, 6);
     card(rim.color, 4, new Vector3(0.75, 0.35, -0.55).normalize(), 3, 9);
     card("#ffffff", 1.6, new Vector3(0.6, 0.25, 0.8).normalize(), 5, 7);
-    const target = this.pmrem.fromScene(scene, 0.02, 0.1, 100, { size: this.lite ? 64 : 128 }).texture;
+    const target = this.pmrem.fromScene(scene, 0.02, 0.1, 100, { size: this.lite ? 64 : 256 }).texture;
     this.envs.set(id, target);
     return target;
   }
@@ -530,9 +588,10 @@ export class Stage {
   }
 
   async setWorld(id, answer) {
-    if (this.world === id) return this.changeThings(id, answer);
-    const first = !this.world;
+    const first = !this.backdrop.mesh.visible;
+    if (this.world === id && !first) return this.answer === answer ? null : this.changeThings(id, answer);
     this.world = id;
+    this.answer = answer;
     this.things = pickItems(id, answer, SHOWN);
     const plate = await loadPlate(id, this.orientation || "L");
     if (this.world !== id) return;
@@ -541,11 +600,14 @@ export class Stage {
     if (first) this.backdrop.show(plate);
     else this.backdrop.fadeTo(plate, this.tweens, FADE);
     this.light(id, first ? 0 : FADE);
+    this.soft = false;
+    this.sharpen();
   }
 
   // Another word in the same world: other things. If only the one that would give the
   // word away went, that would give it away as well.
   async changeThings(id, answer) {
+    this.answer = answer;
     const things = (this.things = pickItems(id, answer, SHOWN));
     const plate = await loadPlate(id, this.orientation || "L");
     if (this.things !== things) return;
@@ -556,12 +618,12 @@ export class Stage {
   // Everything a world needs, prepared one piece at a time between frames so
   // that nothing is left to do during the change itself.
   preload(ids) {
-    this.queue = (this.queue || Promise.resolve()).then(async () => {
+    return (this.queue = (this.queue || Promise.resolve()).then(async () => {
       for (const id of ids) {
         try {
           await this.pause();
           const plate = await loadPlate(id, this.orientation || "L");
-          for (const texture of [plate.color, plate.depth]) {
+          for (const texture of [plate.color.texture, plate.depth.texture]) {
             await this.pause();
             this.renderer.initTexture(texture);
           }
@@ -571,7 +633,7 @@ export class Stage {
           // Tried again when the world is shown.
         }
       }
-    });
+    }));
   }
 
   tap(clientX) {
@@ -596,12 +658,12 @@ export class Stage {
   }
 
   // In the wardrobe he stands without the gallows, close to the viewer, and can be turned.
-  pose(on) {
+  pose(on, instant = !on) {
     this.posing = on;
-    this.setFrame(on ? "wardrobe" : this.fighting ? "fight" : "gallows", on ? 0.45 : 0);
+    this.setFrame(on ? "wardrobe" : this.fighting ? "fight" : "gallows", instant ? 0 : 0.45);
     const h = this.hangman;
     if (!h) return;
-    if (on) this.loadHeroine().catch(() => {});
+    if (on) this.hurried(Promise.all([this.loadHeroine(), this.loadClothes()])).catch(() => {});
     h.face(!on && Boolean(this.fighting));
     h.pose(on);
     if (on) h.setParts(new Set(["head", "torso", "arms", "legs"]), { instant: true });
@@ -789,9 +851,10 @@ export class Stage {
     // A single late picture must not make everything jump: the movement goes on from
     // where it was, at most a little faster than the usual pace of this device.
     this.pace = damp(this.pace || 0.017, Math.min(raw, 0.1), 3, Math.min(raw, 0.1));
-    this.step(clamp(raw, 0, Math.max(0.034, this.pace * 1.5)));
+    // Before it is drawn, because a new size empties the picture.
     if (this.resting) this.times = [];
     else this.tune(raw);
+    this.step(clamp(raw, 0, Math.max(0.034, this.pace * 1.5)));
   }
 
   quiet(time) {
@@ -849,11 +912,11 @@ export class Stage {
   // steps, so one step down may not help yet: only after two without any gain is the
   // limit somewhere else (low power mode runs at 30 frames), and it goes back.
   tune(raw) {
-    // A new size throws the picture away for a moment, so that waits until nothing moves.
+    // A new size takes a moment, so that waits until nothing moves.
     if (this.wish) {
       if (!this.calmNow()) return;
-      this.quality = this.wish;
-      this.wish = 0;
+      Object.assign(this, this.wish); // quality or level
+      this.wish = null;
       if (this.rect) this.fitTo(this.size.width, this.size.height, this.rect);
       return;
     }
@@ -863,14 +926,26 @@ export class Stage {
     if (this.times.length < 24) return;
     const middle = this.times.sort((a, b) => a - b)[12];
     this.times = [];
-    const set = (quality) => (this.wish = quality);
+    const set = (quality) => (this.wish = { quality });
     this.steps ||= [];
     const { steps } = this;
     if (steps.length > 1 && middle > steps.at(-2).middle * 0.88) {
       this.tuned = true;
       return set(steps.at(-2).quality);
     }
+    // Sharper as long as there is time left, and one step back as soon as there is none.
+    this.good = middle < 0.0185 ? (this.good || 0) + 1 : 0;
+    if (this.good > 2 && this.wanting && !this.weak && !steps.length && !this.highest && this.level < PIXELS.length - 1) {
+      this.good = 0;
+      this.wish = { level: this.level + 1 };
+      return;
+    }
     if (middle < 0.0215) return;
+    if (this.level) {
+      this.highest = true;
+      this.wish = { level: this.level - 1 };
+      return;
+    }
     if (this.ratio < 0.55) { // any less looks broken
       this.tuned = true;
       return;

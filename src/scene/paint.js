@@ -1,4 +1,5 @@
 import { Color } from "../../vendor/three.js";
+import { addGrain, measureGrain } from "./grain.js";
 
 // The gallows are painted in one calm colour that stands out from the picture
 // behind them and leaves the bright colours to the cowboy. The models keep their
@@ -39,7 +40,8 @@ export class Paint {
     this.done.set(key, copy);
     if (kind === "iron") Object.assign(copy, { metalness: 0.3, roughness: 0.5 });
     const uniforms = { tones: this.sets[kind], range: { value: TONES[kind] } };
-    copy.customProgramCacheKey = () => "paint";
+    const grain = kind === "wood" && material.userData.grain;
+    copy.customProgramCacheKey = () => (grain ? "paint, grain" : "paint");
     copy.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
       shader.fragmentShader = `uniform vec3 tones[3]; uniform float range[2];\n${shader.fragmentShader.replace("#include <color_fragment>", `
@@ -48,6 +50,7 @@ export class Paint {
         diffuseColor.rgb = bright < range[0]
           ? mix(tones[0], tones[1], pow(bright / range[0], 0.7))
           : mix(tones[1], tones[2], min(1.0, (bright - range[0]) / (range[1] - range[0])));`)}`;
+      if (grain) addGrain(shader, true);
     };
     return copy;
   }
@@ -55,7 +58,9 @@ export class Paint {
   // Every solid below `node`; its outline stays dark.
   dyeAll(node, kind) {
     node.traverse((mesh) => {
-      if (mesh.isMesh && mesh.name !== "ink") mesh.material = this.dye(mesh.material, isIron(mesh.material) ? "iron" : kind);
+      if (!mesh.isMesh || mesh.name === "ink") return;
+      if (mesh.material.userData.grain && kind === "wood") measureGrain(mesh, true);
+      mesh.material = this.dye(mesh.material, isIron(mesh.material) ? "iron" : kind);
     });
   }
 

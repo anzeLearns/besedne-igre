@@ -12,7 +12,7 @@ import {
 import { ALPHABET, createGameState, normalizeInput } from "./game/na-crko-state.js";
 import { loadIntroSeen, resetProfile, saveIntroSeen } from "./game/na-crko-storage.js";
 import { isNative, setupNative } from "./native.js";
-import { StillStage } from "./ui/fallback.js";
+import { Picture, StillStage } from "./ui/fallback.js";
 import { View } from "./ui/view.js";
 import { wheelCards } from "./ui/wardrobe.js";
 
@@ -45,7 +45,8 @@ let lockTimer = 0;
 let gameOverTimer = 0;
 let advanceTimer = 0;
 let advanceTicker = 0;
-let stage;
+let real = false; // whether it is the 3D stage
+let stage = new Picture(); // until the 3D stage is ready
 
 const wardrobe = loadWardrobe();
 let screen = ""; // "wardrobe", "chest" or "boss-intro" over the game
@@ -166,17 +167,25 @@ function advance() {
   enterRound();
 }
 
-function enterRound() {
-  const { boss, status } = state.round;
-  const world = boss ? BOSSES[boss.id].world : state === normal ? state.round.categoryId : "izziv";
+function worldNow() {
+  const { boss, categoryId } = state.round;
+  return boss ? BOSSES[boss.id].world : state === normal ? categoryId : "izziv";
+}
+
+function setScene() {
+  const { boss, status, answer } = state.round;
   if (boss) {
     const fight = { boards: boards(state.round), hatGone: wardrobe.hatGone, ownHat: clothesOf(wardrobe).hat, won: status === "boss-won", lost: status === "boss-lost", instant: screen !== "boss-intro" };
     Promise.resolve(stage.startFight(boss.id, fight)).catch(() => {});
   } else stage.endFight();
-  stage.setWorld(world, state.round.answer).catch(() => {});
+  stage.setWorld(worldNow(), answer).catch(() => {});
   syncStage();
+}
+
+function enterRound() {
+  setScene();
   renderWithEffects();
-  if (state !== normal || boss) return;
+  if (state !== normal || state.round.boss || !real) return;
   stage.preload([...new Set(state.run.selectedCategoryIds)]);
   loadFight();
 }
@@ -552,8 +561,8 @@ window.setInterval(() => view.shine(), 9000);
 function createStage() {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Loaded on demand so that the game still works where WebGL does not.
-  return import("./scene/stage.js")
-    .then(({ Stage }) => new Stage(canvas, { lite: LITE, calm }))
+  return Promise.all([import("./scene/stage.js"), import("../vendor/three.js")])
+    .then(([{ Stage }]) => new Stage(canvas, { lite: LITE, calm }))
     .catch((error) => {
       console.warn("3D ni na voljo, uporabljam slike.", error);
       return new StillStage(canvas);
@@ -613,30 +622,60 @@ async function start() {
       return goBack();
     }
   });
-  stage = await createStage();
+  // Only what the first screen needs: a picture of the world and the letters. All the rest
+  // comes while the game is played already.
   stage.setOutfit(outfitOf(wardrobe));
   layout();
-  syncStage();
-
-  const patience = new Promise((resolve) => window.setTimeout(resolve, 12000));
-  const assets = Promise.allSettled([stage.load(), stage.setWorld(state.round.categoryId, state.round.answer), document.fonts?.ready]);
-  await Promise.race([assets, patience]);
+  const fonts = Promise.all(["Titan One", "Nunito"].map((name) => document.fonts.load(`16px "${name}"`, "ačžš"))).then(layout);
+  const patience = new Promise((resolve) => window.setTimeout(resolve, 6000));
+  await Promise.race([Promise.allSettled([stage.setWorld(worldNow(), state.round.answer), fonts]), patience]);
+  render();
   layout();
-  stage.run(true);
+  finishBoot();
+  window.setTimeout(() => document.querySelector("#boot")?.remove(), 1000);
+  native.ready();
 
   const observer = new ResizeObserver(queueLayout);
   observer.observe(view.$("stage"));
   observer.observe(view.$("word"));
   window.addEventListener("resize", queueLayout);
 
-  render();
-  finishBoot();
-  window.setTimeout(() => document.querySelector("#boot")?.remove(), 1000);
-  native.ready();
-  stage.preload([...state.run.selectedCategoryIds, "izziv"]);
+  await raiseStage();
+  loadRest();
+}
+
+// Gets the 3D stage ready behind the picture and then puts it in its place.
+async function raiseStage() {
+  const next = await createStage();
+  const fit = () => next.resize(window.innerWidth, window.innerHeight, view.stageRect());
+  next.setOutfit(outfitOf(wardrobe));
+  fit();
+  // Without a connection the picture stays and it is tried again.
+  let loaded = false;
+  for (let round, shown; !loaded || !shown || state.round !== round;) {
+    if (round && (!loaded || !shown)) await new Promise((resolve) => window.setTimeout(resolve, 4000));
+    ({ round } = state); // another word may have come meanwhile
+    [loaded, shown] = await Promise.all([loaded || next.load(), next.setWorld(worldNow(), round.answer)]
+      .map((work) => Promise.resolve(work).then(() => true, () => false)));
+  }
+
+  const picture = stage;
+  stage = next;
+  real = true;
+  stage.setOutfit(outfitOf(wardrobe));
+  setScene();
+  if (screen === "wardrobe") stage.pose(true, true);
+  fit();
+  stage.run(true);
+  canvas.classList.add("ready");
+  window.setTimeout(() => picture.remove(), 900);
+}
+
+async function loadRest() {
+  await stage.loadClothes().catch(() => {});
+  await stage.preload([...state.run.selectedCategoryIds, "izziv"]);
   loadFight();
   loadAtlas().catch(() => (atlas = null));
-
   if (!isNative() && "serviceWorker" in navigator && window.isSecureContext) {
     keepForOffline().catch(() => {});
   }

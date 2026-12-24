@@ -64,7 +64,8 @@ button:disabled { cursor: default; }
 :focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px var(--ink); }
 [hidden] { display: none !important; }
 
-#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .7s ease; }
+#scene.ready { opacity: 1; }
 
 /* ------------------------------------------------------------- layout */
 .game {
@@ -376,16 +377,17 @@ button:disabled { cursor: default; }
 .next b { color: #ffb38f; font-variant-numeric: tabular-nums; }
 
 /* ------------------------------------------------------------- loading */
-.boot { position: fixed; inset: 0; z-index: 20; display: grid; place-content: center; justify-items: center; gap: 14px; background: #2a1430; transition: opacity .55s ease .25s; }
+.boot { position: fixed; inset: 0; z-index: 20; display: grid; place-content: center; justify-items: center; gap: 14px; background: #2a1430; transition: opacity .4s ease .12s; }
 .boot.done { opacity: 0; pointer-events: none; }
 .boot img { width: min(46vw, 220px); height: auto; }
 .boot-title { font: 400 38px/1 var(--display); }
 .boot-bar { width: 170px; height: 9px; border-radius: 9px; background: rgb(255 255 255 / .2); overflow: hidden; }
 /* Only ever forward: fast at first, then slower, and main.js runs it to the end. */
-.boot-bar i { display: block; height: 100%; background: var(--gold); transform-origin: left; will-change: transform; transition: transform .3s ease-out; animation: load 14s cubic-bezier(.08, .7, .3, 1) both; }
+.boot-bar i { display: block; height: 100%; background: var(--gold); transform-origin: left; will-change: transform; transition: transform .16s ease-out; animation: load 9s cubic-bezier(.08, .7, .3, 1) both; }
 
 /* ------------------------------------------------------------- still images when WebGL is missing */
-.still-world { position: fixed; inset: 0; z-index: -2; background: center / cover; transition: background-image 1.2s ease; }
+.still-world { position: fixed; z-index: -2; }
+.still-world img { position: absolute; inset: 0; width: 100%; height: 100%; animation: appear .6s ease both; }
 .still-figure { position: fixed; z-index: -1; object-fit: contain; object-position: bottom; pointer-events: none; }
 
 /* ------------------------------------------------------------- larger portrait screens */

@@ -1,4 +1,4 @@
-import { asset } from "../assets.js";
+import { asset, hasAsset } from "../assets.js";
 import { SPOTS } from "./spots.js";
 import { Mesh, NoColorSpace, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Texture, TextureLoader, Vector2, Vector4, LinearFilter } from "../../vendor/three.js";
 
@@ -71,6 +71,8 @@ async function loadTexture(url, colorSpace) {
 }
 
 // `sheet` has the cuttings of the things that can be laid on the picture (props.js).
+// A layer is one of its textures: `scale` is its size against the table in spots.js,
+// `from` says where in that table the place on the sheet is, `things` lie on it now.
 export function loadPlate(categoryId, orientation) {
   const key = `${categoryId}-${orientation}`;
   if (!cache.has(key)) {
@@ -79,12 +81,38 @@ export function loadPlate(categoryId, orientation) {
       loadTexture(asset(`worlds/${key}.webp`), SRGBColorSpace),
       loadTexture(asset(`worlds/${key}-depth.webp`), NoColorSpace),
       spots && openPicture(asset(`worlds/${key}-things.webp`)).catch(() => null)
-    ]).then(([color, depth, sheet]) => ({ color, depth, sheet: sheet?.image, spots, things: [] }));
+    ]).then(([color, depth, sheet]) => ({
+      key, spots, sharp: null,
+      color: { texture: color, sheet: sheet?.image, scale: 1, from: 4, things: [] },
+      depth: { texture: depth, sheet: sheet?.image, scale: 0.25, from: 6, things: [] }
+    }));
     promise.catch(() => cache.delete(key));
     cache.set(key, promise);
   }
   return cache.get(key);
 }
+
+export const hasSharp = (id, orientation) => hasAsset(`worlds/${id}-${orientation}-hd.webp`);
+
+// The same picture with half as many pixels again in each direction, for large screens.
+export async function loadSharp(plate) {
+  const [color, sheet] = await Promise.all([
+    loadTexture(asset(`worlds/${plate.key}-hd.webp`), SRGBColorSpace),
+    plate.spots && openPicture(asset(`worlds/${plate.key}-things-hd.webp`))
+  ]);
+  return { texture: color, sheet: sheet?.image, scale: 1.5, from: 4, things: [] };
+}
+
+// It takes a lot of memory, so it goes when the world does.
+export function dropSharp(plate) {
+  const { texture, sheet } = plate.sharp;
+  plate.sharp = null;
+  texture.dispose();
+  texture.image.close?.();
+  sheet?.close?.();
+}
+
+const picture = (plate) => (plate.sharp || plate.color).texture;
 
 export class Backdrop {
   constructor() {
@@ -107,8 +135,8 @@ export class Backdrop {
 
   show(plate) {
     const u = this.uniforms;
-    u.tA.value = u.tB.value = plate.color;
-    u.dA.value = u.dB.value = plate.depth;
+    u.tA.value = u.tB.value = picture(plate);
+    u.dA.value = u.dB.value = plate.depth.texture;
     u.blend.value = 0;
     this.mesh.visible = true;
   }
@@ -117,8 +145,8 @@ export class Backdrop {
     if (!this.mesh.visible) return this.show(plate);
     tweens.finish("backdrop");
     const u = this.uniforms;
-    u.tB.value = plate.color;
-    u.dB.value = plate.depth;
+    u.tB.value = picture(plate);
+    u.dB.value = plate.depth.texture;
     tweens.add({ tag: "backdrop", duration, fn: (t) => (u.blend.value = Math.max(t, 0.0001)), done: () => this.show(plate) });
   }
 }

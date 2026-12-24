@@ -31,7 +31,7 @@ const HELD = { fraca: [0.35, 0.79], zlica: [0.35, 0.79], kij: [0.35, 0.79], bana
 const AIMED = ["zlati", "banana"]; // never pointed at anybody, so they are put away for a fight
 const GALLOWS = ["base", "trapL", "trapR", "pole", "beam", "support"];
 const ROPE = ["ropeTop", "ropeLine", "nooseOpen", "nooseNeck"];
-const NO_INK = /^(eye|pupil|lid|tufts|ko)/;
+export const NO_INK = /^(eye|pupil|lid|tufts|ko)/;
 const LOOKS = {
   idle: { lid: -51, brow: 0, tilt: 0, mouth: 1 },
   happy: { lid: -47, brow: 0.05, tilt: -0.06, mouth: 1.1 },
@@ -424,7 +424,7 @@ export class Hangman {
 
   // Dragged sideways by so many pixels: he follows slowly and turns on a little.
   turn(dx) {
-    this.turnGoal = (this.steer === "drag" ? this.turnGoal : this.turned) + dx * 0.0085;
+    this.turnGoal = (this.steer === "drag" ? this.turnGoal : this.turned) + dx * 0.011;
     this.touchedAt = this.now;
     this.steer = "drag";
   }
@@ -438,12 +438,12 @@ export class Hangman {
   spin(dt, now) {
     const since = now - this.touchedAt;
     const front = Math.round(this.turned / (Math.PI * 2)) * Math.PI * 2;
-    if (since > 3.5) this.turnV = damp(this.turnV, clamp((front - this.turned) * 1.6, -1.3, 1.3), 4, dt);
-    else if (this.steer === "to") this.turnV = damp(this.turnV, clamp((this.turnGoal - this.turned) * 4, -2.6, 2.6), 10, dt);
-    else if (since < 0.12) this.turnV = damp(this.turnV, clamp((this.turnGoal - this.turned) * 12, -4.5, 4.5), 25, dt);
+    if (since > 3.5) this.turnV = damp(this.turnV, clamp((front - this.turned) * 2, -1.7, 1.7), 4, dt);
+    else if (this.steer === "to") this.turnV = damp(this.turnV, clamp((this.turnGoal - this.turned) * 5, -3.4, 3.4), 12, dt);
+    else if (since < 0.12) this.turnV = damp(this.turnV, clamp((this.turnGoal - this.turned) * 14, -6, 6), 28, dt);
     else {
       this.steer = "";
-      this.turnV = damp(clamp(this.turnV, -2.4, 2.4), 0, 2.2, dt);
+      this.turnV = damp(clamp(this.turnV, -3.1, 3.1), 0, 2.2, dt);
     }
     this.turned += this.turnV * dt;
   }

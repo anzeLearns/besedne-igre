@@ -14,9 +14,30 @@
     <link rel="icon" href="./assets/icons/icon-192.png?f7fb4253" type="image/png" />
     <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png?a1d66342" />
     <link rel="preload" href="./assets/fonts/titan-one-latin-400-normal.woff2?2f15f138" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./assets/fonts/titan-one-latin-ext-400-normal.woff2?6980ee0d" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./assets/fonts/nunito-latin-wght-normal.woff2?ba344451" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./assets/fonts/nunito-latin-ext-wght-normal.woff2?2c8d7928" as="font" type="font/woff2" crossorigin />
     <!-- Raise ?v= with every change, otherwise browsers mix old and new files. -->
-    <link rel="stylesheet" href="./styles.css?v=12" />
-    <link rel="modulepreload" href="./vendor/three.js" />
+    <link rel="stylesheet" href="./styles.css?v=13" />
+    <!-- The files of the first screen all at once; the 3D stage comes later. -->
+    <link rel="modulepreload" href="./src/assets.js" />
+    <link rel="modulepreload" href="./src/native.js" />
+    <link rel="modulepreload" href="./src/data/bosses.js" />
+    <link rel="modulepreload" href="./src/data/na-crko-data.js" />
+    <link rel="modulepreload" href="./src/game/na-crko-engine.js" />
+    <link rel="modulepreload" href="./src/game/na-crko-state.js" />
+    <link rel="modulepreload" href="./src/game/na-crko-storage.js" />
+    <link rel="modulepreload" href="./src/game/challenge.js" />
+    <link rel="modulepreload" href="./src/game/boss.js" />
+    <link rel="modulepreload" href="./src/game/word-level.js" />
+    <link rel="modulepreload" href="./src/game/wardrobe.js" />
+    <link rel="modulepreload" href="./src/scene/framing.js" />
+    <link rel="modulepreload" href="./src/scene/tween.js" />
+    <link rel="modulepreload" href="./src/scene/worlds.js" />
+    <link rel="modulepreload" href="./src/ui/fallback.js" />
+    <link rel="modulepreload" href="./src/ui/view.js" />
+    <link rel="modulepreload" href="./src/ui/rules.js" />
+    <link rel="modulepreload" href="./src/ui/wardrobe.js" />
   </head>
   <body>
     <canvas id="scene" aria-hidden="true"></canvas>
@@ -26,7 +47,7 @@
       <p class="boot-title">Vislice <span>Na črko</span></p>
       <div class="boot-bar"><i></i></div>
     </div>
-    <script type="module" src="./src/main.js?v=12"></script>
+    <script type="module" src="./src/main.js?v=13"></script>
     <!-- web-only:start -->
     <!-- Cloudflare Web Analytics -->
     <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "88d456dab2ed4710b69742639253938c"}'></script>
