@@ -86,9 +86,9 @@ def sheet(cuts):
 table = json.loads(open(SPOTS).read().split("SPOTS = ")[1].rstrip().rstrip(";")) if os.path.exists(SPOTS) else {}
 
 
-def save(im, path, most):
+def save(im, path, most, steps=(92, 90, 88, 86, *range(84, 50, -3))):
     """84 as the others, better if that costs little, less if it is too big"""
-    for q in (92, 90, 88, 86, *range(84, 50, -3)):
+    for q in steps:
         im.save(path, quality=q, method=6)
         if os.path.getsize(path) <= (most if q <= 84 else most * .8): break
     print(path, im.size, os.path.getsize(path), "quality", q, flush=True)
@@ -99,7 +99,7 @@ for n in names:
     for v in "LP":
         if not os.path.exists(f"{src}/{n}-{v}-raw.png"): continue
         base = read(f"{src}/{n}-{v}"); k = 1.5 if base[1].shape[1] > 3000 else 1; b8, b4 = round(8 * k), round(4 * k)
-        pic, dep = finish(*base, info, k); half(pic, k).save(f"{dst}/{n}-{v}.webp", quality=84, method=6); dep.save(f"{dst}/{n}-{v}-depth.webp", quality=80)
+        pic, dep = finish(*base, info, k); save(half(pic, k), f"{dst}/{n}-{v}.webp", 310000 if v == "L" else 225000, (84, 82, 80, 78, 76, 74)); dep.save(f"{dst}/{n}-{v}-depth.webp", quality=80)
         print(n, v, half(pic, k).size, dep.size, os.path.getsize(f"{dst}/{n}-{v}.webp"))
         if k > 1: save(pic, f"{dst}/{n}-{v}-hd.webp", 600000)
         cuts, large, places = {}, {}, {}
