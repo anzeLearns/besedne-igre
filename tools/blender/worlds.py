@@ -434,57 +434,14 @@ def predmet():
     return dict(fog=("#ffe2b8", 24, .012, .16), ev=.05)
 
 
-def isle(seed, r=1.0, c1="#8fd15a", c2="#5fae45"):
-    g = lathe([(0, .10), (.6, .09), (.92, .02), (1.0, -.06), (.93, -.16)], seg=80, sub=6, rough=.85); displace(g, .10, 2.4, 3, seed); paint(g, noisy(c1, c2, 3))
-    k = lathe([(.94, -.10), (.90, -.35), (.62, -.80), (.34, -1.25), (.10, -1.65), (0, -1.75)], seg=80, sub=8, rough=.95); displace(k, .42, 2.1, 4, seed + 1); paint(k, lambda q: mix(noisy("#b5795a", "#7a4a4c", 2.5, 1.2)(q), rgb("#e8b483"), .5 * smooth(.6, .9, np.sin(q[:, 2] * 16 + 3 * fbm(q, 2)))))
-    o = [g, k]
-    for i in range(9):
-        a = TAU * i / 9 + seed; o.append(tube([(math.cos(a) * .95, math.sin(a) * .95, -.05), (math.cos(a) * 1.0, math.sin(a) * 1.0, -.3), (math.cos(a) * .92, math.sin(a) * .92, -.45 - .3 * ((i * 7) % 5) / 5)], [.03, .022, .006], "#5fae45", seg=8))
-    return lib_(join(o))
+def isle(seed):
+    """the floating island under a small landmark (spots.py)"""
+    return __import__("drzava").isle(seed)
 
 
 def drzava():
-    sky("#5a3f9c", "#ff9f7a", "#ffd09a", 1.0, "#d56a9c")
-    sun(4.0, 14, -128, "#ffb070", 3)
-    area((-5, -14, 8), (0, 2, 1), 620, "#ffd3c0", 7)
-    edge = lambda x, y: math.hypot(x / 9.5, (y + 3) / 8.5) + .10 * _n(x, y, .4, 2)
-    def h(x, y):
-        e = edge(x, y); z = clearing(x, y, 3.6, 8) * (.30 * _n(x, y, .35, 5) + .15)
-        return z - 6 * float(smooth(.92, 1.25, e)) - .15 * float(smooth(.82, .95, e))
-    def col(q):
-        n = fbm(q, .6, 3, 2); c = mix(np.tile(np.array(rgb("#8fce5a")), (len(q), 1)), rgb("#4f9e4c"), np.clip(.5 + n, 0, 1))
-        d = np.hypot(q[:, 0] * .85, (q[:, 1] + .4) * .9) + .6 * fbm(q, .9, 2, 6); c = mix(c, rgb("#e3bd86"), smooth(3.6, 3.1, d))
-        return mix(c, noisy("#b5795a", "#7a4a4c", 1.6)(q), smooth(-.35, -.75, q[:, 2]))
-    terrain(h, col, -24, 26, -14, 14, 420, 320, rough=.9)
-    # sea of clouds
-    C = [cloud(i, "#fff0e6", "#f3a6b4", 18, .42) for i in range(5)]
-    for i in range(150):
-        y = R.uniform(12, 95); d = (y + D) / D; x = R.uniform(-5.5, 10) * d; inst(R.choice(C), (x, y, -3.2 - .035 * y + R.uniform(-.7, .5)), R.uniform(-20, 20) + 180 * (i % 2), R.uniform(2.0, 3.8) * (.7 + .012 * y))
-    for x, y, z, s in ((-7, 40, 9.5, 1.8), (4, 52, 12.5, 2.4), (15, 48, 11.4, 2.4), (24, 56, 13, 3), (-14, 50, 11, 2.2), (9.5, 34, 9.0, 1.3)): inst(C[int(s * 3) % 5], (x, y, z), 0, s)
-    IS = [isle(i) for i in range(4)]
-    def land(name, x, y, z, s, k, ry=0, ks=1.5):
-        o = inst(IS[k], (x, y, z), x * 47, s); inst(item(name), (x, y, z + .03 * s), ry, s * ks); 
-        for j in range(5):
-            a = TAU * j / 5 + x; t = TR[j % 3]; inst(t, (x + .74 * s * math.cos(a), y + .74 * s * math.sin(a), z + .03 * s), a * 57, s * R.uniform(.9, 1.4))
-    TR = [lib_(tree(.3, ("#3f8f3a", "#a5cf4a"), 1)), lib_(tree(.32, ("#c9562e", "#ffb04a"), 2)), lib_(pine(.42))]
-    land("eiffel", -4.3, 13, 1.3, 2.2, 0, 0, 2.2); land("pyramid", 5.0, 16, .8, 2.8, 1, 0, 1.25); land("bigben", 9.8, 12.5, 1.0, 1.9, 2, 0, 2.0); land("torii", .9, 24, 2.2, 2.5, 3, 0, 1.45); land("windmill", 14.6, 21, 2.0, 2.9, 0, 0, 1.7)
-    land("eiffel", 19, 40, 5, 3.0, 1, 30, 1.9); land("castle", -9.5, 32, 3.4, 3.4, 2, 0, 1.5); land("torii", 8.6, 38, 4.6, 2.7, 3, 0, 1.4); land("pyramid", -2.6, 46, 4.6, 3.6, 1)
-    b = item("balloon")
-    for x, y, z, s in ((-2.6, 17, 5.6, 1.6), (7.4, 11.5, 5.2, 1.3), (12.8, 17, 6.8, 2.0), (5.5, 28, 7.6, 1.8), (-6.6, 26, 7.4, 1.8), (17.5, 30, 8.8, 2.0), (.6, 36, 8.6, 1.6)): inst(b, (x, y, z - .6), x * 40, s)
-    # foreground props: globe, suitcases, signpost with flag bunting
-    inst(item("globe"), (7.0, 1.6, h(7, 1.6)), -20, 2.2)
-    def case(c, w, d, hh, loc, rz):
-        g = [box((w, d, hh), (0, 0, hh / 2), c, bev=.08, seg=5, rough=.5)] + [box((.10, d + .03, hh + .03), (x, 0, hh / 2), "#5b3518", bev=.02, rough=.6) for x in (-w * .28, w * .28)] + [tube([(-.16, 0, hh), (-.13, 0, hh + .13), (.13, 0, hh + .13), (.16, 0, hh)], .028, "#5b3518")] + [box((.09, .02, .10), (x, -d / 2 - .02, hh * .62), "#ffd36b", bev=.01, rough=.25, metal=.9) for x in (-w * .28, w * .28)]
-        for k, (x, z, cc) in enumerate(((-.02, .3, "#ffd23f"), (.05, .62, "#38b6e8"), (-w * .42, .7, "#ffffff"))): g.append(place(prism(circ(.085, 24), .008, cc, bev=.001), (x * 1, -d / 2 - .006, hh * z)))
-        place(join(g), loc, (0, 0, rz))
-    case("#c0632a", 1.25, .42, .86, (-3.5, 1.9, 0), 16); case("#2a8f8a", .95, .40, .66, (-3.55, 1.85, .87), 6); case("#d8484a", .95, .38, 1.05, (5.4, 1.3, h(5.4, 1.3)), -14)
-    tube([(4.0, 3.0, -.2), (4.02, 3.0, 2.9)], .07, "#8a5a36", sub=2)
-    for z, r, c, s in ((2.55, 8, "#ffcf4d", 1), (2.1, -10, "#ff7a5a", -1), (1.65, 5, "#5fc9c0", 1)): place(prism([(-.62, -.16), (.50, -.16), (.72, 0), (.50, .16), (-.62, .16)], .08, c, bev=.02, rough=.6), (4.0 + .2 * s, 2.92, z), (0, 0, r + (180 if s < 0 else 0)))
-    ok = lambda x, y: clearing(x, y, 3.2, 4.6) > .45 and edge(x, y) < .84
-    scatter(TR, 26, h, (-8, 10), (1.5, 5.5), (2.6, 4.6), lambda x, y: clearing(x, y, 4.4, 6) > .7 and edge(x, y) < .86 and not (3 < x < 8.6 and y < 3.5) and not (.5 < x < 3.2))
-    scatter([tuft(("#4f9e3f", "#c4e06a")) for _ in range(4)], 1300, h, (-9, 10), (-11, 5), (.7, 1.3), ok); scatter([flower(c) for c in ("#ffffff", "#ff7a9c", "#ffd23f", "#b58bff")], 190, h, (-9, 10), (-11, 5), (.9, 1.6), ok); scatter(rocks("#c99a7c", "#8a5f5c"), 24, h, (-9, 10), (-10, 5), (.4, 1.2), ok, .03)
-    ell(4.6, (-2.0, 120, 15), "#fff0c4", n=60, emit=6)
-    return dict(fog=("#ffb394", 22, .013, .72))
+    """the islands in the sky live in a file of their own"""
+    return __import__("drzava").world()
 
 
 def poklic():
