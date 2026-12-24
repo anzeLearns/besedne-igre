@@ -8,7 +8,7 @@ from lib import *
 import carved as K; K.FLAT = True
 from carved import loft, cham, limb, slab, xf, timber
 
-D, CZ = 17.0, 2.1
+D, CZ = 11.0, 2.1
 X = lambda x, y: x * (y + D) / D
 Z = lambda z, y: CZ + (z - CZ) * (y + D) / D
 SNOW, SNOW2, LOG, LOG2, DARK = "#dfeaf8", "#a9c0e4", "#8a5647", "#5a3548", "#33264a"

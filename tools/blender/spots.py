@@ -19,7 +19,7 @@ import json, os
 from lib import *
 import items as I
 
-D, CZ = 17.0, 2.1
+D, CZ = 11.0, 2.1
 TILT = dict(pizza=(0, 14, 0), cheese=(12, 0, 0), carrot=(0, 24, 0), donut=(58, 0, 0), melon=(0, -14, 0), umbrella=(18, 20, 0), bulb=(0, 12, 0), key=(0, 32, 0),
             book=(20, 0, 0), ball=(0, 0, 0), pencil=(0, 32, 0), cup=(18, 0, -20), pyramid=(14, 0, 18), eiffel=(0, 0, 25), torii=(0, 0, 18), windmill=(0, 0, 20), bigben=(0, 0, 28), maple=(0, 10, 16),
             chefhat=(10, -8, 0), hardhat=(14, 0, 28), firehat=(16, 0, 25), palette=(-10, 0, 10), camera=(8, 0, -22), castle=(12, 0, 0), dragon=(0, 0, 18), bridge=(14, 0, 24), tram=(8, 0, 28),

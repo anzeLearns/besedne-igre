@@ -5,14 +5,15 @@ only in its place from spots.js), then plates.py with hd.
 The plates of the game: scale .85 for the worlds with things in them (spots.py), 1 for the others.
 
 The camera is level (no pitch) with lens shift, so the game can rebuild exactly
-the same projection for any crop:  camera at (0,-17,2.1), image plane at y=0."""
+the same projection for any crop:  camera at (0,-11,2.1), image plane at y=0.
+It stands close, so it sees far to the sides behind the stage: a world has to be full there as well."""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *
 import items as I
 from items import vgrad, noisy, ring, circ, star_pts, tree, pine, house
 
-D, CZ = 17.0, 2.1
+D, CZ = 11.0, 2.1
 WINDOWS = {"L": (-3.52, 8.21, -1.32, 5.28, 2560, 1440), "P": (-2.8125, 2.8125, -4.5, 5.5, 1440, 2560)}
 R = random.Random(11)
 FOG = None
@@ -699,7 +700,7 @@ def obracun():
     s2.rotation_euler = Vector((.10, 1, .22)).to_track_quat("Z", "Y").to_euler(); bpy.context.collection.objects.link(s2)
     area((-7, -14, 9), (0, 2, 1), 1700, "#c79cff", 9); area((9, -12, 8), (6, 6, 1), 900, "#ff9ab0", 8)
     # painted sky: rays, clouds and the sun in flat rings
-    cx, cz, Y = X(.75, 100), CZ + .55 * 117 / 17, 100
+    cx, cz, Y = X(.75, 100), CZ + .55 * (100 + D) / D, 100
     def flat(V, F, col, e=1.0):
         o = make(V, F, smooth_shade=False); o.data.materials.clear(); o.data.materials.append(material(1, 0, e)); paint(o, col); return o
     ramp = lambda q: mix(mix(mix(np.tile(np.array(rgb("#ff9a3c")), (len(q), 1)), rgb("#e4573f"), smooth(4, 16, q[:, 2])), rgb("#a62f5c"), smooth(12, 26, q[:, 2])), rgb("#4c2069"), smooth(24, 42, q[:, 2]))
@@ -711,7 +712,7 @@ def obracun():
     for r, c, e, y in ((14.6, "#ffb63c", .75, 6), (12.6, "#ffd566", .85, 4), (10.4, "#fff0b0", 1.0, 2)):
         P = [(cx + math.cos(TAU * i / 22) * r * r_.uniform(.975, 1.02), Y + y, cz + math.sin(TAU * i / 22) * r * r_.uniform(.975, 1.02)) for i in range(22)]; flat(P, [tuple(range(22))[::-1]], c, e)
     for x, z, w, c in ((-2.9, 4.3, 1.5, "#c03a5e"), (-.6, 4.95, 1.0, "#b43a6a"), (2.7, 4.55, 1.3, "#e8674a"), (4.6, 5.0, 1.9, "#8a2f6a"), (7.0, 4.2, 1.6, "#d9534f"), (5.6, 3.7, .9, "#f08a4a"), (-1.9, 3.55, .8, "#f08a4a"), (.9, 5.3, .8, "#9a3568")):
-        k = 117 / 17; w *= k; x, z = x * k, CZ + (z - 2.1) * k
+        k = (100 + D) / D; w *= k; x, z = x * k, CZ + (z - 2.1) * k
         V = [(x - w * .5, Y - 4, z), (x - w * .22, Y - 4, z + w * .055), (x - w * .05, Y - 4, z + w * .10), (x + w * .16, Y - 4, z + w * .085), (x + w * .30, Y - 4, z + w * .035), (x + w * .52, Y - 4, z + w * .008), (x + w * .18, Y - 4, z - w * .030), (x - w * .2, Y - 4, z - w * .022)]
         flat(V, [tuple(range(8))], c, .62)
     # ground: broad flat patches, a wheel track that leads into town

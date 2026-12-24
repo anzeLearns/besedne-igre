@@ -22,9 +22,9 @@ def read(pre):
 
 def finish(im, inv, info):
     fogc, start, k, mx = info["fog"]
-    z = 17 / np.maximum(inv, 1e-3)
+    z = 11 / np.maximum(inv, 1e-3) + 6                           # distance behind the stage + 17
     f = np.minimum(mx, 1 - np.exp(-np.maximum(z - start, 0) * k))
-    sky = np.clip((.20 - inv) / .04, 0, 1)                      # beyond ~100 units: sky, sun, moon, stars
+    sky = np.clip((z - 85) / 21, 0, 1)                          # beyond ~80 units: sky, sun, moon, stars
     f = (f * (1 - sky) + info.get("skyfog", 0) * sky * np.linspace(0, 1, f.shape[0])[:, None] ** .6)[..., None]
     im = im * (1 - f) + hexc(fogc) * f
     lum = np.clip((im - .72) / .28, 0, 1) * im
