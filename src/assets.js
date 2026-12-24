@@ -64,6 +64,8 @@ const STAMPS = {
   "worlds/hrana-P-things.webp": "620ef91d",
   "worlds/hrana-P.webp": "cf0156a5",
   "worlds/izziv-L-depth.webp": "41a75c94",
+  "worlds/izziv-L-hd.webp": "11284ad8",
+  "worlds/izziv-L-things-hd.webp": "9be42eb0",
   "worlds/izziv-L-things.webp": "2c24b8ee",
   "worlds/izziv-L.webp": "6480adbe",
   "worlds/izziv-P-depth.webp": "a0a60e3f",
