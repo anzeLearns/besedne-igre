@@ -76,10 +76,10 @@ table = json.loads(open(SPOTS).read().split("SPOTS = ")[1].rstrip().rstrip(";"))
 
 
 def save(im, path, most):
-    """as good as fits into so many bytes"""
-    for q in range(84, 50, -3):
+    """84 as the others, better if that costs little, less if it is too big"""
+    for q in (92, 90, 88, 86, *range(84, 50, -3)):
         im.save(path, quality=q, method=6)
-        if os.path.getsize(path) <= most: break
+        if os.path.getsize(path) <= (most if q <= 84 else most * .8): break
     print(path, im.size, os.path.getsize(path), "quality", q, flush=True)
 
 
