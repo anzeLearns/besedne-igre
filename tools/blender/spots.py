@@ -15,6 +15,7 @@ options
   z     hangs or flies: height of the lowest point on the stage plane
   sink  how much of it is stuck in the ground, share of its height
 """
+import json, os
 from lib import *
 import items as I
 
@@ -62,6 +63,11 @@ SPOTS = {
 # The platform of the gallows can stand anywhere in here (x0, x1, y0, y1), on any
 # screen; what is nearer must end below `low` on the stage plane.
 STAGE = {"L": (-2.45, 2.05, -5.0, .85, -.80), "P": (-1.62, 1.66, -3.95, .75, -.65)}
+
+
+def placed():
+    """what plates.py found: the place of every thing in the pictures and on the sheets"""
+    return json.loads(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../src/scene/spots.js")).read().split("SPOTS = ")[1].rstrip().rstrip(";"))
 
 
 def seen(ob):

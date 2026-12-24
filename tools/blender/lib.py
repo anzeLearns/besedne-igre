@@ -87,6 +87,9 @@ def set_coords(ob, co):
     ob.data.update()
 
 
+PATTERNS = None                                    # a list: paint() keeps its colour functions for sharpen()
+
+
 def paint(ob, color):
     """color: hex / linear tuple / f(coords)->(n,3) linear."""
     me = ob.data
@@ -97,6 +100,11 @@ def paint(ob, color):
     at.data.foreach_set("color", np.clip(c, 0, 1).ravel())
     me.color_attributes.active_color = at
     me.color_attributes.render_color_index = me.color_attributes.find("Col")
+    if PATTERNS is not None:
+        if callable(color):
+            PATTERNS.append(color)
+        for name, kind, prop, v in (("Pid", "INT", "value", np.full(n, len(PATTERNS) if callable(color) else 0, np.int32)), ("Rest", "FLOAT_VECTOR", "vector", coords(ob).ravel())):
+            (me.attributes.get(name) or me.attributes.new(name, kind, "POINT")).data.foreach_set(prop, v)
     return ob
 
 
@@ -423,3 +431,128 @@ def preview(path, cam=(0, -8, 2), look=(0, 0, 1.5), fov=30, res=(700, 900), samp
     sc.view_settings.look = "AgX - Medium High Contrast"
     sc.render.filepath = path
     bpy.ops.render.render(write_still=True)
+
+
+# ---------------------------------------------------------------- sharp patterns
+def srgbish(c):
+    return np.sqrt(np.clip(c, 0, 1))
+
+
+def corner_attr(me, name, prop, n):
+    a = np.empty(len(me.vertices) * n, np.float32 if n > 1 else np.int32)
+    me.attributes[name].data.foreach_get(prop, a)
+    return a.reshape(-1, n) if n > 1 else a
+
+
+def sharpen(ob, px, least=.8, steps=16, step=.1):
+    """Colours live on the vertices, so the edge of a painted pattern is as jagged as the mesh is coarse.
+    Cut the triangles there, and only there, until a side is shorter than `least` pixels, and ask the
+    colour function again.  Thin lines are followed from there through triangles whose corners all miss them.  The new vertices lie on the old faces and take over their normals: the shape
+    stays the same.  px = pixels per unit of the mesh.  Needs PATTERNS switched on while modelling."""
+    me = ob.data
+    if "Pid" not in me.attributes or "Rest" not in me.attributes or "Col" not in me.color_attributes or me.color_attributes["Col"].domain != "POINT":
+        return 0                                          # colours per face (carved.py) have sharp borders already
+    pid = corner_attr(me, "Pid", "value", 1)
+    rest = corner_attr(me, "Rest", "vector", 3)
+    col = corner_attr(me, "Col", "color", 4)
+    state = random.getstate(), np.random.get_state()
+
+    def ask(q, p):
+        out = np.full((len(q), 3), np.nan)
+        for i in np.unique(p[p > 0]):
+            s = p == i
+            try:
+                out[s] = np.clip(PATTERNS[i - 1](q[s].copy()), 0, 1)
+            except Exception:
+                pass
+        return out
+    # only patterns that give the colours of today again (nothing random, nothing painted over)
+    now = ask(rest, pid)
+    good = np.abs(now - col[:, :3]).max(1) < 2e-3
+    for i in np.unique(pid[pid > 0]):
+        s = pid == i
+        if good[s].mean() < .999:
+            pid[s] = 0
+    if not (pid > 0).any():
+        random.setstate(state[0]); np.random.set_state(state[1])
+        return 0
+    co = coords(ob).astype(float)
+    me.calc_loop_triangles()
+    m = len(me.loop_triangles)
+    tri = np.empty(m * 3, np.int32); me.loop_triangles.foreach_get("vertices", tri); tri = tri.reshape(-1, 3)
+    lo = np.empty(m * 3, np.int32); me.loop_triangles.foreach_get("loops", lo)
+    po = np.empty(m, np.int32); me.loop_triangles.foreach_get("polygon_index", po)
+    nl = np.empty(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get("vector", nl)
+    nor = nl.reshape(-1, 3)[lo].reshape(-1, 3, 3).astype(float)
+    mi = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get("material_index", mi); mi = mi[po]
+    was = len(tri); hot = np.zeros(len(co), bool); plain = np.empty(0, np.int64)
+    for _ in range(steps):
+        e = np.stack([tri, np.roll(tri, -1, 1)], 2)                       # side k: corner k to corner k + 1
+        key = np.sort(e.reshape(-1, 2), 1)
+        ed, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.reshape(-1, 3)
+        a, b = ed.T
+        side = np.linalg.norm(co[a] - co[b], axis=1) * px; can = (pid[a] == pid[b]) & (pid[a] > 0) & (side > least)
+        cut = can & (np.abs(srgbish(col[a, :3]) - srgbish(col[b, :3])).max(1) > step)
+        near = np.zeros(len(ed), bool); near[inv[hot[tri].any(1)]] = True; near &= can & ~cut & (side > 2 * least)
+        near = np.flatnonzero(near); name = a[near].astype(np.int64) << 32 | b[near]; new = ~np.isin(name, plain); near, name = near[new], name[new]
+        if len(near):                                     # sides that look plain from both ends
+            far = np.zeros(len(near))
+            for f in (.25, .5, .75):
+                far = np.maximum(far, np.abs(srgbish(ask(rest[a[near]] * (1 - f) + rest[b[near]] * f, pid[a[near]])) - srgbish(col[a[near], :3] * (1 - f) + col[b[near], :3] * f)).max(1))
+            plain = np.concatenate([plain, name[far <= step]]); near = near[far > step]
+        w = np.flatnonzero(cut)
+        if not len(w) and not len(near):
+            break
+        a, b = a[w], b[w]
+        r = (rest[a] + rest[b]) / 2
+        c = ask(r, pid[a])
+        # a plain gradient is fine as it is
+        bent = np.abs(srgbish(c) - srgbish((col[a, :3] + col[b, :3]) / 2)).max(1) > step * .4
+        w = np.concatenate([w[bent], near])
+        if len(near):
+            a, b = ed[near].T; q = (rest[a] + rest[b]) / 2; r, c = np.vstack([r[bent], q]), np.vstack([c[bent], ask(q, pid[a])])
+        else:
+            r, c = r[bent], c[bent]
+        a, b = ed[w].T
+        if not len(w):
+            break
+        new = np.full(len(ed), -1); new[w] = len(co) + np.arange(len(w))
+        co = np.vstack([co, (co[a] + co[b]) / 2]); rest = np.vstack([rest, r]); pid = np.concatenate([pid, pid[a]]); hot = np.concatenate([hot, np.ones(len(w), bool)])
+        col = np.vstack([col, np.column_stack([c, np.ones(len(c))])])
+        mid = new[inv]; k = (mid >= 0).sum(1)
+        T, N, M = [tri[k == 0]], [nor[k == 0]], [mi[k == 0]]
+
+        def turned(s, first):
+            i = (first[:, None] + np.arange(3)) % 3
+            return np.take_along_axis(tri[s], i, 1), np.take_along_axis(mid[s], i, 1), np.take_along_axis(nor[s], i[..., None], 1)
+
+        def add(s, pts, nrm, faces):
+            for f in faces:
+                T.append(np.stack([pts[q] for q in f], 1)); N.append(np.stack([nrm[q] for q in f], 1)); M.append(mi[s])
+        for n in (1, 2, 3):
+            s = k == n
+            if not s.any():
+                continue
+            first = np.argmax(mid[s] >= 0, 1) if n == 1 else (np.argmin(mid[s] >= 0, 1) + 1) % 3 if n == 2 else np.zeros(s.sum(), int)
+            t, h, q = turned(s, first)
+            pts = [t[:, 0], t[:, 1], t[:, 2], h[:, 0], h[:, 1], h[:, 2]]
+            nrm = [q[:, 0], q[:, 1], q[:, 2], (q[:, 0] + q[:, 1]) / 2, (q[:, 1] + q[:, 2]) / 2, (q[:, 2] + q[:, 0]) / 2]
+            add(s, pts, nrm, {1: [(0, 3, 2), (3, 1, 2)], 2: [(3, 1, 4), (0, 3, 4), (0, 4, 2)], 3: [(0, 3, 5), (3, 1, 4), (5, 4, 2), (3, 4, 5)]}[n])
+        tri, nor, mi = np.vstack(T), np.concatenate(N), np.concatenate(M)
+    random.setstate(state[0]); np.random.set_state(state[1])
+    if len(tri) == was:
+        return 0
+    out = bpy.data.meshes.new(me.name + "-sharp")
+    out.vertices.add(len(co)); out.vertices.foreach_set("co", co.astype(np.float32).ravel())
+    out.loops.add(len(tri) * 3); out.loops.foreach_set("vertex_index", tri.astype(np.int32).ravel())
+    out.polygons.add(len(tri)); out.polygons.foreach_set("loop_start", np.arange(0, len(tri) * 3, 3, dtype=np.int32))
+    for t in me.materials:
+        out.materials.append(t)
+    out.polygons.foreach_set("material_index", mi.astype(np.int32)); out.polygons.foreach_set("use_smooth", np.ones(len(tri), bool))
+    out.update(calc_edges=True)
+    at = out.color_attributes.new("Col", "FLOAT_COLOR", "POINT"); at.data.foreach_set("color", col.astype(np.float32).ravel())
+    out.color_attributes.active_color = at; out.color_attributes.render_color_index = 0
+    nor /= np.linalg.norm(nor, axis=2, keepdims=True) + 1e-12
+    out.normals_split_custom_set(nor.reshape(-1, 3).tolist())
+    me.user_remap(out)                                                    # all copies of the thing
+    return len(tri) - was

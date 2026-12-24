@@ -1,6 +1,6 @@
 // Offline support. Big, rarely changing art is served from the cache first;
 // everything else comes from the network with the cache as a fallback.
-const CACHE = "vislice-v13";
+const CACHE = "vislice-v14";
 const SHELL = [
   "./", "./index.html", "./styles.css", "./manifest.webmanifest", "./vendor/three.js",
   "./src/main.js", "./src/assets.js", "./src/native.js",
