@@ -433,174 +433,24 @@ def predmet():
     return dict(fog=("#ffe2b8", 24, .012, .16), ev=.05)
 
 
-def isle(seed, r=1.0, c1="#8fd15a", c2="#5fae45"):
-    g = lathe([(0, .10), (.6, .09), (.92, .02), (1.0, -.06), (.93, -.16)], seg=80, sub=6, rough=.85); displace(g, .10, 2.4, 3, seed); paint(g, noisy(c1, c2, 3))
-    k = lathe([(.94, -.10), (.90, -.35), (.62, -.80), (.34, -1.25), (.10, -1.65), (0, -1.75)], seg=80, sub=8, rough=.95); displace(k, .42, 2.1, 4, seed + 1); paint(k, lambda q: mix(noisy("#b5795a", "#7a4a4c", 2.5, 1.2)(q), rgb("#e8b483"), .5 * smooth(.6, .9, np.sin(q[:, 2] * 16 + 3 * fbm(q, 2)))))
-    o = [g, k]
-    for i in range(9):
-        a = TAU * i / 9 + seed; o.append(tube([(math.cos(a) * .95, math.sin(a) * .95, -.05), (math.cos(a) * 1.0, math.sin(a) * 1.0, -.3), (math.cos(a) * .92, math.sin(a) * .92, -.45 - .3 * ((i * 7) % 5) / 5)], [.03, .022, .006], "#5fae45", seg=8))
-    return lib_(join(o))
+def isle(seed):
+    """the floating island under a small landmark (spots.py)"""
+    return __import__("drzava").isle(seed)
 
 
 def drzava():
-    sky("#5a3f9c", "#ff9f7a", "#ffd09a", 1.0, "#d56a9c")
-    sun(4.0, 14, -128, "#ffb070", 3)
-    area((-5, -14, 8), (0, 2, 1), 620, "#ffd3c0", 7)
-    edge = lambda x, y: math.hypot(x / 9.5, (y + 3) / 8.5) + .10 * _n(x, y, .4, 2)
-    def h(x, y):
-        e = edge(x, y); z = clearing(x, y, 3.6, 8) * (.30 * _n(x, y, .35, 5) + .15)
-        return z - 6 * float(smooth(.92, 1.25, e)) - .15 * float(smooth(.82, .95, e))
-    def col(q):
-        n = fbm(q, .6, 3, 2); c = mix(np.tile(np.array(rgb("#8fce5a")), (len(q), 1)), rgb("#4f9e4c"), np.clip(.5 + n, 0, 1))
-        d = np.hypot(q[:, 0] * .85, (q[:, 1] + .4) * .9) + .6 * fbm(q, .9, 2, 6); c = mix(c, rgb("#e3bd86"), smooth(3.6, 3.1, d))
-        return mix(c, noisy("#b5795a", "#7a4a4c", 1.6)(q), smooth(-.35, -.75, q[:, 2]))
-    terrain(h, col, -24, 26, -14, 14, 420, 320, rough=.9)
-    # sea of clouds
-    C = [cloud(i, "#fff0e6", "#f3a6b4", 18, .42) for i in range(5)]
-    for i in range(150):
-        y = R.uniform(12, 95); d = (y + D) / D; x = R.uniform(-5.5, 10) * d; inst(R.choice(C), (x, y, -3.2 - .035 * y + R.uniform(-.7, .5)), R.uniform(-20, 20) + 180 * (i % 2), R.uniform(2.0, 3.8) * (.7 + .012 * y))
-    for x, y, z, s in ((-7, 40, 9.5, 1.8), (4, 52, 12.5, 2.4), (15, 48, 11.4, 2.4), (24, 56, 13, 3), (-14, 50, 11, 2.2), (9.5, 34, 9.0, 1.3)): inst(C[int(s * 3) % 5], (x, y, z), 0, s)
-    IS = [isle(i) for i in range(4)]
-    def land(name, x, y, z, s, k, ry=0, ks=1.5):
-        o = inst(IS[k], (x, y, z), x * 47, s); inst(item(name), (x, y, z + .03 * s), ry, s * ks); 
-        for j in range(5):
-            a = TAU * j / 5 + x; t = TR[j % 3]; inst(t, (x + .74 * s * math.cos(a), y + .74 * s * math.sin(a), z + .03 * s), a * 57, s * R.uniform(.9, 1.4))
-    TR = [lib_(tree(.3, ("#3f8f3a", "#a5cf4a"), 1)), lib_(tree(.32, ("#c9562e", "#ffb04a"), 2)), lib_(pine(.42))]
-    land("eiffel", -4.3, 13, 1.3, 2.2, 0, 0, 2.2); land("pyramid", 5.0, 16, .8, 2.8, 1, 0, 1.25); land("bigben", 9.8, 12.5, 1.0, 1.9, 2, 0, 2.0); land("torii", .9, 24, 2.2, 2.5, 3, 0, 1.45); land("windmill", 14.6, 21, 2.0, 2.9, 0, 0, 1.7)
-    land("eiffel", 19, 40, 5, 3.0, 1, 30, 1.9); land("castle", -9.5, 32, 3.4, 3.4, 2, 0, 1.5); land("torii", 8.6, 38, 4.6, 2.7, 3, 0, 1.4); land("pyramid", -2.6, 46, 4.6, 3.6, 1)
-    b = item("balloon")
-    for x, y, z, s in ((-2.6, 17, 5.6, 1.6), (7.4, 11.5, 5.2, 1.3), (12.8, 17, 6.8, 2.0), (5.5, 28, 7.6, 1.8), (-6.6, 26, 7.4, 1.8), (17.5, 30, 8.8, 2.0), (.6, 36, 8.6, 1.6)): inst(b, (x, y, z - .6), x * 40, s)
-    # foreground props: globe, suitcases, signpost with flag bunting
-    inst(item("globe"), (7.0, 1.6, h(7, 1.6)), -20, 2.2)
-    def case(c, w, d, hh, loc, rz):
-        g = [box((w, d, hh), (0, 0, hh / 2), c, bev=.08, seg=5, rough=.5)] + [box((.10, d + .03, hh + .03), (x, 0, hh / 2), "#5b3518", bev=.02, rough=.6) for x in (-w * .28, w * .28)] + [tube([(-.16, 0, hh), (-.13, 0, hh + .13), (.13, 0, hh + .13), (.16, 0, hh)], .028, "#5b3518")] + [box((.09, .02, .10), (x, -d / 2 - .02, hh * .62), "#ffd36b", bev=.01, rough=.25, metal=.9) for x in (-w * .28, w * .28)]
-        for k, (x, z, cc) in enumerate(((-.02, .3, "#ffd23f"), (.05, .62, "#38b6e8"), (-w * .42, .7, "#ffffff"))): g.append(place(prism(circ(.085, 24), .008, cc, bev=.001), (x * 1, -d / 2 - .006, hh * z)))
-        place(join(g), loc, (0, 0, rz))
-    case("#c0632a", 1.25, .42, .86, (-3.5, 1.9, 0), 16); case("#2a8f8a", .95, .40, .66, (-3.55, 1.85, .87), 6); case("#d8484a", .95, .38, 1.05, (5.4, 1.3, h(5.4, 1.3)), -14)
-    tube([(4.0, 3.0, -.2), (4.02, 3.0, 2.9)], .07, "#8a5a36", sub=2)
-    for z, r, c, s in ((2.55, 8, "#ffcf4d", 1), (2.1, -10, "#ff7a5a", -1), (1.65, 5, "#5fc9c0", 1)): place(prism([(-.62, -.16), (.50, -.16), (.72, 0), (.50, .16), (-.62, .16)], .08, c, bev=.02, rough=.6), (4.0 + .2 * s, 2.92, z), (0, 0, r + (180 if s < 0 else 0)))
-    ok = lambda x, y: clearing(x, y, 3.2, 4.6) > .45 and edge(x, y) < .84
-    scatter(TR, 26, h, (-8, 10), (1.5, 5.5), (2.6, 4.6), lambda x, y: clearing(x, y, 4.4, 6) > .7 and edge(x, y) < .86 and not (3 < x < 8.6 and y < 3.5) and not (.5 < x < 3.2))
-    scatter([tuft(("#4f9e3f", "#c4e06a")) for _ in range(4)], 1300, h, (-9, 10), (-11, 5), (.7, 1.3), ok); scatter([flower(c) for c in ("#ffffff", "#ff7a9c", "#ffd23f", "#b58bff")], 190, h, (-9, 10), (-11, 5), (.9, 1.6), ok); scatter(rocks("#c99a7c", "#8a5f5c"), 24, h, (-9, 10), (-10, 5), (.4, 1.2), ok, .03)
-    ell(4.6, (-2.0, 120, 15), "#fff0c4", n=60, emit=6)
-    return dict(fog=("#ffb394", 22, .013, .72))
-
-
-def cobbles(q, a, b, gap, s=1.5):
-    d = np.empty(len(q)); c = np.empty(len(q))
-    for i, (x, y, z) in enumerate(q): d[i], c[i] = cobble(x, y, s)
-    k = mix(np.tile(np.array(rgb(a)), (len(q), 1)), rgb(b), np.clip(np.abs(c) % 1, 0, 1)); return mix(k, rgb(gap), smooth(.13, .04, d)), d
-
-
-def paved(a, b, gap, s=1.5, yb=9):
-    g = terrain(lambda x, y: 0, "#888", -14, 24, -13, yb, 760, 640, rough=.7); q = coords(g); c, d = cobbles(q, a, b, gap, s); paint(g, lambda _: c); q[:, 2] -= .055 * smooth(.20, .02, d); set_coords(g, q); return g
+    """the islands in the sky live in a file of their own"""
+    return __import__("drzava").world()
 
 
 def poklic():
-    sky("#2aa5c9", "#c9f0ea", "#ffe7bf", 1.0, "#7ad3df")
-    sun(4.2, 38, -44, "#ffeecd", 3)
-    paved("#e0b98a", "#c99561", "#8f6240", 1.35, 24)
-    H = lambda x, y: 0
-    def shop(x, y, rz, s, wall, roof, aw, sign, fl=2, ss=1.0):
-        o = lib_(house(wall, roof, aw, fl, .62, .5)); inst(o, (x, y, 0), rz, s)
-        g = []; n = 12
-        for k in range(n): g.append(grid(lambda u, v, k=k: (-.31 + .62 * (k + u) / n, -.25 - .16 * v, .225 - .07 * v - .006 * math.sin(u * math.pi) * -1), 4, 8, color=aw if k % 2 else "#fff8ea", rough=.7))
-        a = lib_(join(g)); modify(a, "SOLIDIFY", thickness=.006); inst(a, (x, y, 0), rz, s)
-        a_ = math.radians(rz); z = (.22 * fl + .30) * s; it = inst(item(sign), (x, y, z), rz, s * .38 * ss)
-    shop(-4.9, 5.6, 26, 4.6, "#ffd9a0", "#b8452c", "#e63946", "chefhat", 2); shop(-1.6, 9.8, 8, 4.8, "#a9ddd0", "#7a4a8f", "#ff8a1f", "palette", 2); shop(2.6, 10.4, -3, 5.2, "#ffb59c", "#2f6f8f", "#2f86eb", "camera", 3); shop(7.0, 9.6, -12, 5.2, "#fff0c9", "#c8502e", "#2fae66", "scissors", 2); shop(11.4, 7.4, -24, 5.6, "#c4d8f5", "#8a3f2a", "#e63969", "stetho", 3)
-    shop(15.8, 12, -20, 6, "#ffd9a0", "#2f7a6b", "#ff8a1f", "firehat", 2); shop(-8.6, 11, 30, 6, "#d7c4f2", "#b8452c", "#2fae66", "camera", 3)
-    # fire station with engine
-    R_ = "#d8362c"
-    e = [box((2.1, .95, .70), (.25, 0, .72), R_, bev=.09, seg=5, rough=.25, coat=.6), box((.85, .97, .98), (-1.15, 0, .86), R_, bev=.13, seg=5, rough=.25, coat=.6), box((3.1, .98, .10), (-.12, 0, .46), "#ffffff", bev=.03), box((.60, 1.0, .36), (-1.18, 0, 1.08), "#bfe9ff", bev=.05, rough=.08, coat=1), box((.05, .80, .38), (-1.58, 0, 1.08), "#bfe9ff", bev=.02, rough=.08, coat=1)]
-    e += [tube([(-.75, y, 1.22), (1.55, y, 1.32)], .035, "#e3e8ed", rough=.25, metal=.9, sub=2) for y in (-.18, .18)] + [tube([(x, -.18, 1.245 + (x + .4) * .04), (x, .18, 1.245 + (x + .4) * .04)], .022, "#e3e8ed", rough=.25, metal=.9, sub=1) for x in np.linspace(-.6, 1.45, 11)]
-    e += [ell((.11, .11, .10), (-1.15, y, 1.39), c, n=24, emit=2.0) for y, c in ((-.2, "#4aa8ff"), (.2, "#4aa8ff"))] + [box((.42, .02, .34), (x, -.485, .74), "#e3e8ed", bev=.02, rough=.3, metal=.8) for x in (-.35, .20, .75)]
-    for x in (-1.05, .80):
-        for y in (-.44, .44): w = lathe([(0, .06), (.12, .06), (.14, .09), (.25, .09), (.28, .05), (.28, -.07), (0, -.07)], seg=50, sub=3, rough=.5); paint(w, lambda q: mix(np.tile(np.array(rgb("#26282e")), (len(q), 1)), rgb("#eef1f4"), np.hypot(q[:, 0], q[:, 1]) < .15)); place(w, (x, y, .30), (90 if y < 0 else -90, 0, 0)); e.append(w)
-    e += [ell((.03, .09, .09), (-1.60, y, .60), "#fff3c0", n=20, emit=1.5) for y in (-.32, .32)]
-    place(join(e), (6.6, 3.6, 0), (0, 0, 16), 1.25)
-    # tower crane
-    Y = "#ffb81c"
-    def truss(p, q, w, n, c=Y):
-        p, q = np.array(p, float), np.array(q, float); d = (q - p) / np.linalg.norm(q - p); a = np.cross(d, (0, 1, 0)); a /= np.linalg.norm(a); b = np.cross(d, a); o = []
-        cs = [a * sx * w / 2 + b * sy * w / 2 for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-        for c_ in cs: o.append(tube([p + c_, q + c_], w * .075, c, seg=8, sub=1, rough=.4))
-        for i in range(n):
-            t0, t1 = p + (q - p) * i / n, p + (q - p) * (i + 1) / n
-            for k in range(4): o.append(tube([t0 + cs[k], t1 + cs[(k + 1) % 4]], w * .05, c, seg=6, sub=1, rough=.4)); o.append(tube([t1 + cs[k], t1 + cs[(k + 1) % 4]], w * .05, c, seg=6, sub=1, rough=.4))
-        return o
-    truss((-2.6, 21, 0), (-2.6, 21, 9.0), .8, 11); truss((-6.6, 21, 9.4), (6.2, 21, 9.4), .7, 18); tube([(-2.6, 21, 9.6), (-2.6, 21, 11.2)], .12, Y); [tube([(-2.6, 21, 11.1), (x, 21, 9.7)], .035, "#39404a", seg=6, sub=1) for x in (-6, 2.4, 5.6)]
-    box((1.0, .9, 1.0), (-2.0, 20.6, 8.8), "#ff8a1f", bev=.1); box((1.4, .9, 1.0), (-6.0, 21, 8.8), "#8d97a3", bev=.08); tube([(3.6, 21, 9.1), (3.6, 21, 6.9)], .03, "#39404a", seg=6, sub=1); inst(item("hammer"), (3.6, 21, 5.4), 0, 1.7)
-    # building under construction + scaffold
-    for f in range(4):
-        box((4.6, 2.6, .18), (13.4, 22, .2 + f * 2.0), "#d9d2c4", bev=.02); [box((.22, .22, 2.0), (13.4 + x, 22 + y, 1.2 + f * 2), "#c4bcab", bev=.02) for x in (-2.1, 0, 2.1) for y in (-1.1, 1.1) if f < 3]
-    # skyline
-    for i in range(24):
-        y = R.uniform(27, 46); x = R.uniform(-4.2, 9.2) * (y + D) / D; w, hh = R.uniform(1.8, 3.4), R.uniform(3.0, 7.6) * (.8 + y * .008); c = R.choice(["#8ecfd0", "#a5dcd2", "#ffd2a8", "#f7b79c", "#b9c9e8"]); box((w, 2, hh), (x, y, hh / 2), c, bev=.06, rough=.8)
-        for a in np.arange(-w / 2 + .35, w / 2 - .2, .5):
-            for z in np.arange(.8, hh - .4, .7): box((.26, .05, .38), (x + a, y - 1.0, z), "#fff4cf" if R.random() < .5 else "#6fa8bd", bev=0, seg=1, rough=.3)
-    # street props
-    cone = lib_(join([box((.42, .42, .05), (0, 0, .025), "#ff7a1a", bev=.02), lathe([(.16, .04), (.035, .60), (0, .61)], "#ff7a1a", seg=40, sharp=True, rough=.5), lathe([(.118, .22), (.082, .38)], "#ffffff", seg=40, sharp=True, rough=.5)]))
-    for x, y, s in ((3.6, 2.0, 1.1), (4.4, .9, 1.0), (-3.5, 1.4, 1.1), (9.0, .4, 1.1)): inst(cone, (x, y, 0), x * 20, s)
-    cr = [box((1, .8, .05), (0, 0, .03), "#c98a4a", bev=.01)] + [box((1, .05, .16), (0, s * .39, .15 + k * .2), "#d99a55", bev=.012) for s in (-1, 1) for k in range(3)] + [box((.05, .8, .16), (s * .49, 0, .15 + k * .2), "#d99a55", bev=.012) for s in (-1, 1) for k in range(3)] + [box((.08, .08, .70), (a * .47, b * .37, .35), "#a86a34", bev=.012) for a in (-1, 1) for b in (-1, 1)]
-    cr = lib_(join(cr)); inst(cr, (-3.7, 2.9, 0), 20, 1.2); inst(cr, (-2.12, 2.5, 0), -8, .9); inst(cr, (4.3, 4.0, 0), -20, 1.2); inst(item("hammer"), (4.3, 3.9, .55), 0, 1.1); inst(cr, (9.6, 2.2, 0), 10, 1.3); inst(item("camera"), (9.6, 2.1, .86), 14, 1.1)
-    tb = [box((1.62, .62, .07), (0, 0, .60), "#d99a55", bev=.02, rough=.6)] + [box((.07, .60, .07), (s * .62, 0, .54), "#a86a34", bev=.015) for s in (-1, 1)] + [box((.07, .07, .62), (s * .62, t * .20, .29), "#a86a34", rot=(t * 11, 0, 0), bev=.015) for s in (-1, 1) for t in (-1, 1)]
-    place(join(tb), (1.97, 3.0, 0), (0, 0, -3), (1, 1, 1))
-    lp = item("lamp"); [inst(lp, (x, y, 0), 0, s) for x, y, s in ((-2.9, 5.4, 2.6), (4.7, 6.6, 2.7), (9.3, 5.0, 2.7))]
-    pt = [lathe([(0, 0), (.28, 0), (.36, .40), (.40, .42), (.36, .46), (0, .42)], "#d9693f", seg=40, sharp=True, rough=.7)] + [tree(1.0, ("#2f8f4a", "#8fd15a"), 4)]; place(pt[1], (0, 0, .35)); pt = lib_(join(pt)); [inst(pt, (x, y, 0), x * 50, s) for x, y, s in ((-3.3, 6.0, 1.3), (.2, 7.6, 1.5), (4.9, 7.4, 1.5), (9.0, 6.4, 1.6), (8.3, 1.0, 1.2))]
-    # bunting
-    cols = ["#e63946", "#ffd23f", "#2fae66", "#38b6e8", "#ff8a1f"]
-    for (a, b, sg) in (((-4.4, 4.6, 5.0), (3.2, 7.4, 5.6), .9), ((3.2, 7.4, 5.6), (10.6, 5.0, 5.2), .9)):
-        P = lambda t: np.array(a) * (1 - t) + np.array(b) * t - np.array((0, 0, 4 * sg * t * (1 - t))); tube([P(t) for t in np.linspace(0, 1, 12)], .014, "#ffffff", seg=6)
-        for k in range(22): p = P((k + .5) / 22); prism([(-.13, 0), (.13, 0), (0, -.30)], .012, cols[k % 5], bev=.002, loc=tuple(p))
-    C = [cloud(i, "#ffffff", "#cfeaf0") for i in range(3)]; [inst(C[i % 3], p[:3], 0, p[3]) for i, p in enumerate(((-9, 50, 12.4, 3), (5, 56, 14.6, 3.4), (15, 52, 12, 3), (26, 56, 13.6, 4), (-2, 60, 11.5, 2.6)))]
-    g = [tuft(("#5fae45", "#b7ea72"), h=.2) for _ in range(3)]; scatter(g, 90, H, (-4, 12), (-9, 7), (.6, 1), lambda x, y: clearing(x, y, 3, 4) > .6)
-    return dict(fog=("#bfe9ec", 27, .014, .55), ev=-.18)
+    """the square of the craftsmen lives in a file of its own"""
+    return __import__("poklic").world()
 
 
 def mesto():
-    sky("#0f1f52", "#e8896f", "#ffc58f", .62, "#5b4d93")
-    sun(3.4, 17, -62, "#ffa58a", 4)
-    area((-7, -14, 9), (0, 1, 1), 430, "#8fa8ff", 7)
-    g = paved("#8c86a0", "#6d6a88", "#3c3a5c", 1.35, 6.4)
-    H = lambda x, y: 0
-    # lake with a quay
-    w = grid(lambda u, v: (-60 + 130 * u, 6.2 + 62 * v ** 1.5, -.16), 260, 260, color="#2b5a96", rough=.045, coat=1); q = coords(w); q[:, 2] += .020 * fbm(q * (.8, 2.6, 1), 1.0, 3); set_coords(w, q)
-    for x in np.arange(-9, 20, 1.02): box((1.0, .55, .34), (x, 6.3, -.02), mix(rgb("#a59db5"), rgb("#7f7896"), R.random()), bev=.05, rough=.8); box((1.0, .4, .8), (x, 6.45, -.45), "#5d5876", bev=.04)
-    isl = item("bled")
-    # church island without its little water disc
-    is_ = lathe([(0, .25), (.8, .25), (1.25, .05), (1.4, -.2), (0, -.3)], seg=80, sub=6); displace(is_, .15, 1.6); paint(is_, noisy("#5f9a4a", "#2f5f3c", 2)); place(is_, (2.1, 26, -.05), scale=2.3)
-    ch = lib_(I.church()); inst(ch, (2.1, 25.8, .45), 22, 3.6)
-    TR = [lib_(tree(.4, ("#2c6a42", "#6fae4a"), s)) for s in (1, 2, 3)]; PN = [lib_(pine(.5)), lib_(pine(.6, ("#173f3c", "#3f7f5a")))]
-    for i in range(22): a = R.uniform(0, TAU); r = R.uniform(1.4, 2.8); (abs(math.cos(a) * r) < .9 and math.sin(a) < 0) or inst(R.choice(TR + PN), (2.1 + math.cos(a) * r, 26.2 + math.sin(a) * r, .36), a * 57, R.uniform(2.6, 4.2))
-    for k, a in enumerate((0, 1)): light((2.1 + (a * 2 - 1) * 1.2, 23.6, 1.2), 160, "#ffc36b", .3)
-    # castle cliff
-    cf = lathe([(0, 5.2), (1.6, 5.1), (2.4, 4.2), (2.9, 2.2), (3.8, .5), (4.6, -1), (0, -1.2)], seg=90, sub=8, rough=.95); displace(cf, 1.0, .75, 5, 2); paint(cf, lambda q: mix(noisy("#a79fb0", "#5d5674", .9, 1.3)(q), rgb("#46804a"), .8 * smooth(.1, .4, fbm(q, .6, 3, 7) + .08 * q[:, 2] - .15))); place(cf, (11.6, 30, -.3), scale=1.15)
-    inst(item("castle"), (11.5, 29.4, 4.7), 0, 3.4); light((9.8, 26, 6.6), 420, "#ffc36b", .4); light((13, 26, 6.6), 300, "#ffc36b", .4)
-    cf2 = copy(cf, (0, 0, 0)); place(cf2, (-19.5, 4, -1.2)); [inst(R.choice(PN + TR), (-7.9 + R.uniform(-3, 3), 33 + R.uniform(-3, 1), 3.4 + R.uniform(-1, .5)), 0, 3.6) for _ in range(16)]
-    # far shore + alps
-    for i in range(170): y = R.uniform(44, 56); x = R.uniform(-4.5, 10) * (y + D) / D; inst(R.choice(PN), (x, y, -.6 + (y - 44) * .10), 0, R.uniform(4, 7.5))
-    sh = grid(lambda u, v: (-40 + 100 * u, 42 + 24 * v, -.8 + 3.2 * v), 60, 20, color="#24463f", rough=1)
-    M = [mountain(i, "#8a86b8", "#565488", "#fff0ee", 16, 15, .20) for i in range(3)]
-    for x, y, s, k in ((-16, 76, .98, 0), (-3, 82, 1.12, 1), (9, 78, .92, 2), (20, 84, 1.24, 0), (34, 80, 1.05, 1), (-30, 82, 1.05, 2), (46, 84, 1.1, 2)): inst(M[k], (x, y, 1.0), x * 31, s)
-    # town houses framing the square
-    hs = [lib_(house(*a)) for a in (("#ffcf8a", "#a8452f", "#2f8a72", 3), ("#8ed0c4", "#7d3a35", "#e0603a", 3), ("#ffab91", "#8a3f3a", "#3f6fb0", 2), ("#f4e3b8", "#a8452f", "#7a4a8f", 3), ("#c9b4ec", "#7d3a35", "#2f8a72", 2))]
-    for k, x, y, r, s in ((0, -5.0, 3.6, 32, 4.4), (1, -7.0, 1.2, 40, 4.6), (3, 9.7, 4.2, -26, 5.0), (2, 11.8, 1.8, -34, 5.4), (4, 7.6, 5.1, -12, 4.0), (2, -4.2, 5.3, 20, 3.6)): inst(hs[k], (x, y, 0), r, s); light((x + (1.6 if x < 0 else -1.6), y - 1.7, 1.5), 34, "#ffb75e", .2)
-    lp = item("lamp")
-    for x, y, s in ((-3.2, 1.7, 2.7), (3.5, 5.0, 2.8), (6.5, 1.2, 2.9), (-2.4, 5.4, 2.5), (8.4, -1.4, 2.9)): inst(lp, (x, y, 0), 0, s); light((x, y - .3, s * 1.0), 85, "#ffc067", .15)
-    dg = item("dragon"); inst(dg, (5.2, 4.3, 0), -8, 2.4); light((5.0, 2.2, .5), 30, "#ffd08a", .2)
-    # string lights
-    for a, b, sg in (((-4.2, 2.6, 5.2), (3.5, 5.0, 3.3), .5), ((3.5, 5.0, 3.3), (9.0, 2.8, 5.6), .7), ((-3.2, 1.7, 3.0), (-6, -3, 5.4), .5)):
-        P = lambda t: np.array(a) * (1 - t) + np.array(b) * t - np.array((0, 0, 4 * sg * t * (1 - t))); tube([P(t) for t in np.linspace(0, 1, 12)], .010, "#22233a", seg=6)
-        for k in range(20): p = P((k + .5) / 20); ell((.05, .05, .065), p - (0, 0, .07), R.choice(["#ffd98a", "#ffd98a", "#ff9f6b", "#ffe9b8"]), n=14, emit=9)
-    # pletna boats, bench, flower tubs
-    for x, y, r, s in ((-1.4, 11, 14, 1.0), (6.4, 15, -20, 1.0), (-3.4, 18, 8, 1.0)):
-        bt = grid(lambda u, v: ((u - .5) * 3, (v - .5) * .95 * math.sin(math.pi * (.08 + .84 * u)) ** .6 * 1.5, .35 * (2 * v - 1) ** 2 + .35 * (2 * u - 1) ** 4), 40, 16, color="#8a4f2e"); modify(bt, "SOLIDIFY", thickness=.06); cn = grid(lambda u, v: ((u - .5) * 1.7, (v - .5) * 1.1, 1.0 + .22 * math.sin(math.pi * v)), 10, 12, rough=.8); paint(cn, lambda q: mix(np.tile(np.array(rgb("#e4572e")), (len(q), 1)), rgb("#fff2d6"), np.sin(q[:, 0] * 12) > 0)); modify(cn, "SOLIDIFY", thickness=.03)
-        j = join([bt, cn] + [tube([(sx * .8, sy * .45, .1), (sx * .8, sy * .5, 1.02)], .025, "#fff2d6", seg=6, sub=1) for sx in (-1, 1) for sy in (-1, 1)] + [ell(.09, (1.25, 0, .75), "#ffd98a", n=14, emit=8)]); place(j, (x, y, -.24), (0, 0, r), s)
-    tb = [lathe([(0, 0), (.36, 0), (.42, .40), (.36, .42), (0, .36)], "#8a5a3f", seg=30, sharp=True)] + [ell(R.uniform(.07, .11), (R.gauss(0, .17), R.gauss(0, .17), .45 + R.uniform(0, .14)), R.choice(["#ff4d6d", "#ff8fab", "#ffffff", "#c77dff", "#4f9a4a", "#4f9a4a"]), n=12) for _ in range(46)]; tb = lib_(join(tb)); [inst(tb, (x, y, 0), x * 50, s) for x, y, s in ((-3.3, .6, 1.0), (-2.7, 5.6, 1.1), (4.1, 5.5, 1.1), (6.6, 5.5, 1.1), (7.4, .8, 1.2), (3.6, 4.0, .9))]
-    # stars + moon
-    for _ in range(260): y = 130; x = R.uniform(-4, 9.5) * 8.6; ell(R.uniform(.04, .12), (x, y, R.uniform(17, 34)), "#ffffff", n=6, emit=R.uniform(1, 5))
-    ell(2.0, (30, 125, 26), "#fff4dc", n=40, emit=5)
-    return dict(fog=("#8f86c4", 40, .007, .42), ev=.35)
+    """the lake town lives in a file of its own"""
+    return __import__("mesto").world()
 
 
 def _own(name):
