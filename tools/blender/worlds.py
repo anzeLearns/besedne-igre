@@ -821,8 +821,24 @@ def _own(name):
 W_ = dict(postaja=_own("postaja"), prelaz=_own("prelaz"), obracun=obracun, izziv=izziv, hrana=hrana, zival=zival, predmet=predmet, drzava=drzava, poklic=poklic, mesto=mesto)
 
 
+def fine(sc, px):
+    """sharp edges for the painted patterns; px = pixels per unit at the distance D"""
+    import time
+    t = time.time(); most = {}
+    for o in sc.objects:
+        if o.type != "MESH": continue
+        d = min((o.matrix_world @ Vector(c)).y for c in o.bound_box) + D
+        most[o.data] = max(most.get(o.data, 0), px * D / max(d, 4) * max(o.matrix_world.to_scale()))
+    n = {}
+    for me, k in most.items():
+        o = next(o for o in sc.objects if o.type == "MESH" and o.data == me); m = sharpen(o, k)
+        if m: n[o.name] = m
+    print("SHARP", len(n), "meshes", sum(n.values()), "triangles", f"{time.time() - t:.0f}s", sorted(n.items(), key=lambda i: -i[1])[:12], flush=True)
+
+
 def render(name, outd, which, scale, samples, what="all"):
     import json
+    import lib; lib.PATTERNS = [] if scale > 1.2 else None      # the big pictures show how coarse a painted mesh is
     sc = reset(); _c.clear(); random.seed(3); np.random.seed(3); R.seed(11)
     info = W_[name]()
     # low prop so stage objects never cover library originals
@@ -852,6 +868,7 @@ def render(name, outd, which, scale, samples, what="all"):
         cam.data.sensor_fit = "AUTO"; cam.data.angle = 2 * math.atan(big / 2 / D); cam.data.shift_x = ((x0 + x1) / 2) / big; cam.data.shift_y = ((z0 + z1) / 2 - CZ) / big
         sc.render.resolution_x, sc.render.resolution_y = rw, rh; sc.render.resolution_percentage = 100; sc.render.image_settings.file_format = "PNG"
         gone = P.sweep(v); things = P.build(name, v) if name in P.SPOTS and what != "base" and what[:5] != "patch" else []
+        if scale > 1.2: bpy.context.view_layer.update(); fine(sc, rw / (x1 - x0))
         if what == "look":                                 # everything at once, for a quick look
             for _, o, _ in things: o.hide_render = False
         if what in ("look", "base", "all"): shoot(v, f"{outd}/{name}-{v}")
