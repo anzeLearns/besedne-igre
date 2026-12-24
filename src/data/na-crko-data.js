@@ -9,18 +9,18 @@ function entries(words, difficulty) {
 const WORDS = {
   hrana: {
     easy: [
-      "ananas", "banana", "bučka", "čaj", "čebula", "fižol", "goba", "grah", "hruška", "jabolko",
+      "ananas", "banana", "buča", "čaj", "čebula", "fižol", "goba", "grah", "hruška", "jabolko",
       "jogurt", "kava", "korenje", "kruh", "limona", "med", "mleko", "olje", "oreh", "paprika",
       "pica", "piškot", "riba", "riž", "sir", "sol", "sok", "šunka", "torta", "voda",
       "zelje", "žemlja", "juha", "kaša", "kivi", "krompir", "maslo", "meso", "repa", "sliva"
     ],
     medium: [
       "ajvar", "avokado", "borovnica", "brokoli", "cvetača", "česen", "čips", "čufti", "golaž", "govedina",
-      "hrenovka", "jota", "klobasa", "kumarica", "lešnik", "lazanja", "marmelada", "marelica", "nektarina", "omaka",
+      "hrenovka", "jota", "klobasa", "kumara", "lešnik", "lazanja", "marmelada", "marelica", "nektarina", "omaka",
       "pašteta", "pečenka", "pomaranča", "prepečenec", "radič", "rezanci", "salama", "sendvič", "skuta", "sladoled",
       "smetana", "špinača", "testenine", "vanilija", "zavitek", "zelenjava", "žganci", "jagoda", "malina", "češnja",
-      "breskev", "paradižnik", "jajce", "sladkor", "moka", "kvas", "poper", "kostanj", "buča", "puding",
-      "lizika", "bonbon", "kokos", "mango", "mandarina", "slanina", "kis", "korenček"
+      "breskev", "paradižnik", "jajce", "sladkor", "moka", "kvas", "poper", "kostanj", "puding",
+      "lizika", "bonbon", "kokos", "mango", "mandarina", "slanina", "kis"
     ],
     hard: [
       "baklava", "brancin", "čemaž", "dagnje", "gibanica", "hobotnica", "karamela", "kaviar", "kuskus", "losos",
@@ -29,14 +29,14 @@ const WORDS = {
       "bageta", "bograč", "blitva", "burek", "cimet", "cmoki", "čili", "čičerika", "čokolada", "črni ribez",
       "čevapčiči", "datelj", "drobtine", "drobnjak", "dunajski zrezek", "džem", "divjačina", "enolončnica", "endivija", "ementalec",
       "espreso", "francoska solata", "figa", "flancati", "granatno jabolko", "grenivka", "gobova juha", "gorčica", "hren", "hamburger",
-      "ingver", "idrijski žlikrofi", "indijski orešček", "jetrca", "jajčevec", "jabolčni zavitek", "koriander", "kranjska klobasa", "kremna rezina", "kislo zelje",
-      "krof", "kuhano vino", "leča", "lisičke", "lovor", "lignji", "limonada", "lubenica", "muškatni orešček", "majaron",
+      "ingver", "idrijski žlikrofi", "jetra", "jajčevec", "jabolčni zavitek", "koriander", "kranjska klobasa", "kremna rezina", "kislo zelje",
+      "krof", "kuhano vino", "leča", "lisičke", "lovor", "lignji", "limonada", "lubenica", "majaron",
       "mocarela", "mandelj", "malinovec", "marcipan", "musaka", "narezek", "oregano", "oliva", "oslič", "obara",
       "orehova potica", "parmezan", "polenta", "potica", "pistacija", "palačinka", "prekmurska gibanica", "praženec", "pesto", "pehtran",
       "peteršilj", "rabarbara", "redkev", "rižota", "rukola", "ravioli", "ribez", "rozine", "sarma", "suši",
       "sezam", "soja", "sirovi štruklji", "smokva", "sladki krompir", "škampi", "školjke", "šmoren", "špageti", "štruklji",
       "šipek", "šampinjon", "tartuf", "tofu", "timijan", "tortelini", "tortilja", "tuna", "umešana jajca", "vaflji",
-      "vampi", "vanilijev rogljiček", "vinski kis", "zelena", "zrezek", "zdrob", "zelenjavna juha", "žlikrofi", "žajbelj", "žitarice",
+      "vampi", "vinski kis", "zelena", "zrezek", "zdrob", "zelenjavna juha", "žlikrofi", "žajbelj", "žitarice",
       "čokoladna torta", "pečen krompir", "goveja juha", "paradižnikova omaka", "kisla smetana", "bela kava", "sadna solata", "svinjska pečenka", "ocvrti sir", "pire krompir",
       "sladkorna pena", "ocvrto jajce", "jabolčni sok", "pomarančni sok", "mlečni riž", "zelena solata", "fižolova juha", "bučno olje", "oljčno olje", "arašidovo maslo",
       "vanilijev puding", "žvečilni gumi", "ribja juha", "zeliščni čaj", "zelenjavna lazanja", "sadni jogurt", "kisla repa", "krompirjeva solata", "čokoladni puding", "goveji zrezek",
@@ -76,7 +76,7 @@ const WORDS = {
   predmet: {
     easy: [
       "barvica", "blazina", "brisača", "čevlji", "čopič", "dežnik", "denarnica", "glavnik", "gumb", "igla",
-      "kapa", "ključ", "knjiga", "kocka", "kolo", "koš", "kozarec", "lonček", "lonec", "luč",
+      "kapa", "ključ", "knjiga", "kocka", "kolo", "koš", "kozarec", "lonec", "luč",
       "majica", "metla", "milo", "miza", "nogavica", "nož", "odeja", "papir", "pisalo", "ravnilo",
       "skleda", "slika", "stol", "svinčnik", "telefon", "torba", "ura", "vaza", "vilica", "zvezek",
       "žlica", "žoga"
@@ -97,13 +97,13 @@ const WORDS = {
       "ventilator", "alarm", "akvarij", "antena", "album", "adapter", "avtosedež", "akumulator", "blagajna", "boben",
       "bojler", "brizga", "cedilo", "cilinder", "cev", "cvetlični lonec", "čoln", "časopis", "čajnik", "črpalka",
       "črtna koda", "dežni plašč", "dron", "drsalke", "daljinski upravljalnik", "dvigalo", "duda", "džezva", "enciklopedija", "etiketa",
-      "etui", "ekran", "flavta", "frnikola", "fotelj", "filter", "fascikel", "gugalnik", "glasbena skrinjica", "garderobna omara",
+      "etui", "ekran", "flavta", "frnikola", "fotelj", "filter", "fascikel", "gugalnik", "garderobna omara",
       "harfa", "hladilna torba", "igralna konzola", "igralne karte", "jadrnica", "jermen", "jopič", "jedilni pribor", "jakna", "jadro",
       "jeklenka", "kljuka", "klarinet", "krožna žaga", "kuhinjska tehtnica", "klešče", "kopalni plašč", "ključavnica", "kotalke", "lupa",
       "lestenec", "lopata", "lutka", "likalna deska", "lepilni trak", "lok", "lestev", "lijak", "merilni trak", "modem",
-      "mikrofon", "motika", "mlinček", "magnet", "motorna žaga", "mikrovalovna pečica", "naglavne slušalke", "naočniki", "namizna svetilka", "nalivno pero",
+      "mikrofon", "motika", "magnet", "motorna žaga", "mikrovalovna pečica", "naglavne slušalke", "naočniki", "namizna svetilka", "nalivno pero",
       "orgle", "orglice", "obesek", "okvir", "ovratnica", "osvežilec zraka", "otroški voziček", "opekač", "pinceta", "podmornica",
-      "pralni stroj", "padalo", "pomivalni stroj", "ptičja hišica", "prenosni računalnik", "radiator", "revolver", "roleta", "ribežen", "ribiška palica",
+      "pralni stroj", "padalo", "pomivalni stroj", "prenosni računalnik", "radiator", "revolver", "roleta", "ribežen", "ribiška palica",
       "radio", "rolka", "razglednica", "stetoskop", "sončna ura", "sekira", "saksofon", "sod", "sidro", "semafor",
       "svečnik", "spalna vreča", "snežne verige", "solnica", "šestilo", "šivalni stroj", "šilček", "šotor", "šahovnica", "šal",
       "škatla", "šivanka", "škropilnica", "ščipalka", "teleskop", "termometer", "trobenta", "tehtnica", "trampolin", "tiskalnik",
@@ -111,9 +111,9 @@ const WORDS = {
       "veriga", "vodna tehtnica", "voziček", "vreča", "viseča mreža", "zavora", "zemljevid", "zavesa", "zobnik", "zvon",
       "zaponka", "zračna blazina", "zrcalo", "žaga", "žebelj", "žica", "žepni nož", "žimnica", "žepna svetilka", "žepna ura",
       "zibelka", "zobna pasta", "toaletni papir", "sušilnik za lase", "kuhinjski nož", "kavni avtomat", "mobilni telefon", "sončna očala", "plavalna očala", "kolesarska čelada",
-      "gorsko kolo", "smučarski čevlji", "šolska torba", "nogometna žoga", "teniški lopar", "košarkarska žoga", "plišasti medvedek", "ročna ura", "stenska ura", "kreditna kartica",
+      "gorsko kolo", "smučarski čevlji", "šolska torba", "nogometna žoga", "teniški lopar", "košarkarska žoga", "ročna ura", "stenska ura", "kreditna kartica",
       "osebna izkaznica", "potni list", "vozniško dovoljenje", "vrtna ograja", "kuhinjska krpa", "pralni prašek", "deska za rezanje", "knjižna polica", "jedilna miza", "električna kitara",
-      "športni copati", "zimska jakna", "poročni prstan", "nočna omarica", "vrtna miza", "zobna nitka", "kopalna brisača", "usnjena torba", "papirnata vrečka", "dežni škornji",
+      "športni copati", "zimska jakna", "poročni prstan", "vrtna miza", "zobna nitka", "kopalna brisača", "usnjena torba", "papirnata vreča", "dežni škornji",
       "božična smreka", "voščilnica", "šolski zvezek", "barvni svinčnik", "otroška postelja", "lesena žlica", "električni skiro"
     ]
   },

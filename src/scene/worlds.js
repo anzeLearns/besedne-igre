@@ -29,7 +29,7 @@ export const WORLDS = {
       apple: ["JABOLKO", "JABOLČNI ZAVITEK", "JABOLČNI SOK"],
       icecream: ["SLADOLED", "VANILIJA"],
       cheese: ["SIR", "OCVRTI SIR", "PARMEZAN", "EMENTALEC", "MOCARELA"],
-      carrot: ["KORENJE", "KORENČEK"],
+      carrot: ["KORENJE"],
       donut: ["KROF"],
       melon: ["LUBENICA"]
     }
@@ -66,7 +66,7 @@ export const WORLDS = {
       book: ["KNJIGA", "UČBENIK", "ENCIKLOPEDIJA", "KNJIŽNA POLICA"],
       ball: ["ŽOGA", "NOGOMETNA ŽOGA", "KOŠARKARSKA ŽOGA"],
       pencil: ["SVINČNIK", "ŠILČEK", "RADIRKA", "BARVICA", "PISALO", "BARVNI SVINČNIK", "PERESNICA"],
-      cup: ["SKODELICA", "LONČEK"]
+      cup: ["SKODELICA"]
     }
   },
   drzava: {
